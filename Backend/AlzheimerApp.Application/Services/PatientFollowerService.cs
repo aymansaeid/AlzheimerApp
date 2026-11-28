@@ -231,9 +231,10 @@ public class PatientFollowerService : IPatientFollowerService
         if (patient == null) throw new Exception("Patient not found.");
 
         var lastLocation = await _locationRepository.GetLatestLocationAsync(patientId);
-        var alerts = await _alertRepository.GetPatientAlertsAsync(patientId);
-        var unreadCount = alerts.Count(a => !a.IsRead);
-        var latestAlert = alerts.OrderByDescending(a => a.SentAt).FirstOrDefault();
+        var alerts = await _alertRepository.GetPatientAlertsAsync(patientId); // newest first
+        var readIds = await _alertRepository.GetReadAlertIdsAsync(patientId, followerId); // read state is per user
+        var unreadCount = alerts.Count(a => !readIds.Contains(a.Id));
+        var latestAlert = alerts.FirstOrDefault();
         var todayLogs = await _medicineLogService.GetDailyLogsAsync(patientId, DateTime.UtcNow);
 
         return new FollowerDashboardResponse
@@ -255,9 +256,11 @@ public class PatientFollowerService : IPatientFollowerService
             LatestAlert = latestAlert != null ? new AlertResponse
             {
                 Id = latestAlert.Id,
+                PatientId = latestAlert.PatientId,
+                AlertType = latestAlert.AlertType,
                 Message = latestAlert.Message,
                 SentAt = latestAlert.SentAt,
-                IsRead = latestAlert.IsRead
+                IsRead = readIds.Contains(latestAlert.Id)
             } : null,
             TotalMedsToday = todayLogs.Count,
             MedsTakenToday = todayLogs.Count(l => l.Status == MedicineStatus.Taken),

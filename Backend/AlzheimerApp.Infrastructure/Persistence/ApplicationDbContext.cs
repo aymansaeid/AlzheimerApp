@@ -17,6 +17,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Medicine> Medicines { get; set; }
     public DbSet<MedicineLog> MedicineLogs { get; set; }
     public DbSet<AlertHistory> AlertHistories { get; set; }
+    public DbSet<AlertRead> AlertReads { get; set; }
     public DbSet<PatientInvite> PatientInvites { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -76,6 +77,19 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<MedicineLog>()
             .HasIndex(ml => new { ml.MedicineId, ml.ScheduledAt })
             .IsUnique();
+
+        // Per-user read state of alerts: one row per (alert, user).
+        modelBuilder.Entity<AlertRead>(e =>
+        {
+            e.HasKey(r => new { r.AlertId, r.UserId });
+            e.HasOne(r => r.Alert).WithMany(a => a.Reads).HasForeignKey(r => r.AlertId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(r => r.User).WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(r => r.UserId);
+        });
+
+        // Notification center: alerts of a patient, newest first.
+        modelBuilder.Entity<AlertHistory>()
+            .HasIndex(a => new { a.PatientId, a.SentAt });
 
     }
 }

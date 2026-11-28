@@ -187,6 +187,13 @@ final appRouter = GoRouter(
           create: (_) => getIt<MedicineBloc>(),
           child: MedicineFormScreen(medicationId: id, patientId: patientId),
         );
+      path: '/user/:id',
+      name: 'user_detail',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) {
+        final id = state.pathParameters['id']!;
+        final patientId = state.uri.queryParameters['patientId'];
+        return UserDetailScreen(userId: id, patientId: patientId);
       },
     ),
 
@@ -403,17 +410,6 @@ final appRouter = GoRouter(
               path: '/caregiver/network',
               name: 'caregiver_network',
               builder: (context, state) => const CareNetworkScreen(),
-              routes: [
-                GoRoute(
-                  path: 'user/:id',
-                  name: 'user_detail',
-                  builder: (context, state) {
-                    final id = state.pathParameters['id']!;
-                    final patientId = state.uri.queryParameters['patientId'];
-                    return UserDetailScreen(userId: id, patientId: patientId);
-                  },
-                ),
-              ],
             ),
           ],
         ),

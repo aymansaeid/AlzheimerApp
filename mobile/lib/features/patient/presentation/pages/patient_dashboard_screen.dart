@@ -8,9 +8,11 @@ import '../../../../core/widgets/section_title.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
+import '../../../care_network/domain/entities/care_team_member.dart';
 import '../../../medication/presentation/bloc/medicine_bloc.dart';
 import '../../../medication/presentation/bloc/medicine_event.dart';
 import '../../../medication/presentation/bloc/medicine_state.dart';
+import '../../../memory_content/features/feed/presentation/bloc/memory_bloc.dart';
 import '../bloc/patient_dashboard_bloc.dart';
 import '../widgets/loved_ones_grid.dart';
 import '../widgets/patient_medication_card.dart';
@@ -142,6 +144,7 @@ class PatientDashboardView extends StatelessWidget {
                                 name: m.medicineName,
                                 time: timeStr,
                                 isTaken: m.status == 1,
+                                isMissed: m.status == 2,
                                 isFuture: isFuture,
                                 onTap: () async {
                                   final medicineBloc = context
@@ -200,7 +203,36 @@ class PatientDashboardView extends StatelessWidget {
                           LovedOnesGrid(
                             lovedOnes: dashboard.lovedOnes,
                             constraints: constraints,
-                            onMemoryPersonTapped: (_) {},
+                            onMemoryPersonTapped: (lovedOne) {
+                              final authState = context.read<AuthBloc>().state;
+                              final patientId = authState is AuthAuthenticated
+                                  ? authState.user.id
+                                  : '';
+                              final member = CareTeamMember(
+                                id: lovedOne.followerId,
+                                fullName: lovedOne.fullName,
+                                role: lovedOne.isPrimary ? 'Admin' : 'Viewer',
+                                joinedAt:
+                                    DateTime.tryParse(lovedOne.joinedAt) ??
+                                    DateTime.now(),
+                                phoneNumber: lovedOne.phone,
+                                avatarUrl: lovedOne.profilePhotoUrl,
+                                relationshipType: lovedOne.relationshipType,
+                              );
+                              context.pushNamed(
+                                'user_detail',
+                                pathParameters: {'id': lovedOne.followerId},
+                                queryParameters: {
+                                  if (patientId.isNotEmpty)
+                                    'patientId': patientId,
+                                },
+                                extra: {
+                                  'user': member,
+                                  'isPatientView': true,
+                                  'memoryBloc': context.read<MemoryBloc>(),
+                                },
+                              );
+                            },
                           ),
                       ],
                     ),

@@ -41,8 +41,14 @@ class MedicationCard extends StatelessWidget {
 
     return Card(
       elevation: 2,
+      color: isMissed ? Colors.red.shade50 : null,
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: isMissed
+            ? BorderSide(color: Colors.red.shade300, width: 1.5)
+            : BorderSide.none,
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
@@ -61,16 +67,16 @@ class MedicationCard extends StatelessWidget {
                       color: isTaken
                           ? Colors.green.withValues(alpha: 0.1)
                           : isMissed
-                              ? Colors.red.withValues(alpha: 0.1)
+                              ? Colors.red.shade100
                               : Theme.of(context).primaryColor.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      Icons.medication,
+                      isMissed ? Icons.warning_amber_rounded : Icons.medication,
                       color: isTaken
                           ? Colors.green
                           : isMissed
-                              ? Colors.red
+                              ? Colors.red.shade700
                               : Theme.of(context).primaryColor,
                       size: 28,
                     ),
@@ -84,15 +90,21 @@ class MedicationCard extends StatelessWidget {
                       children: [
                         Text(
                           medication.medicineName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
+                            color: isMissed ? Colors.red.shade900 : null,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           medication.dosage,
-                          style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: isMissed
+                                ? Colors.red.shade700
+                                : Colors.grey[600],
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -106,7 +118,9 @@ class MedicationCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: Theme.of(context).primaryColor,
+                      color: isMissed
+                          ? Colors.red.shade700
+                          : Theme.of(context).primaryColor,
                     ),
                   ),
                 ],
@@ -186,12 +200,64 @@ class MedicationCard extends StatelessWidget {
                       label: 'Alındı',
                       color: Colors.green,
                     )
-                  else if (isMissed)
-                    _buildStatusBadge(
-                      icon: Icons.error,
-                      label: 'Kaçırıldı',
-                      color: Colors.red,
-                    ),
+                  else if (isMissed) ...[
+                    if (isPatient) ...[
+                      Expanded(
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.error_outline_rounded,
+                              color: Colors.red,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'İlaç kaçırıldı',
+                                style: TextStyle(
+                                  color: Colors.red.shade700,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton.icon(
+                        onPressed: isFuture ? null : onMarkAsTaken,
+                        icon: const Icon(
+                          Icons.check,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                        label: const Text(
+                          'Alındı Yap',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.red.shade600,
+                          disabledBackgroundColor: Colors.grey.shade300,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                        ),
+                      ),
+                    ] else
+                      _buildStatusBadge(
+                        icon: Icons.error,
+                        label: 'Kaçırıldı',
+                        color: Colors.red,
+                      ),
+                  ],
                 ],
               ),
             ],

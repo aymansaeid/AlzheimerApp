@@ -11,7 +11,6 @@ class PatientSectionCard extends StatelessWidget {
   final String? currentUserId;
   final VoidCallback onInvitePressed;
   final VoidCallback onLeavePressed;
-  final Function(CareTeamMember) onRemoveMemberPressed;
   final Function(CareTeamMember) onMemberTapped;
 
   const PatientSectionCard({
@@ -22,7 +21,6 @@ class PatientSectionCard extends StatelessWidget {
     this.currentUserId,
     required this.onInvitePressed,
     required this.onLeavePressed,
-    required this.onRemoveMemberPressed,
     required this.onMemberTapped,
   });
 
@@ -112,7 +110,6 @@ class PatientSectionCard extends StatelessWidget {
                     member: member,
                     isMe: isMe,
                     isCurrentUserAdmin: isAdmin,
-                    onRemovePressed: () => onRemoveMemberPressed(member),
                     onTap:
                         (member.role.toLowerCase() == 'patient' ||
                             member.id.isEmpty)

@@ -13,6 +13,7 @@ class AudioPostCard extends StatefulWidget {
   final Duration? audioDuration;
   final bool canDelete;
   final VoidCallback? onDelete;
+  final VoidCallback? onAuthorTap;
 
   const AudioPostCard({
     super.key,
@@ -20,6 +21,7 @@ class AudioPostCard extends StatefulWidget {
     this.audioDuration,
     this.canDelete = false,
     this.onDelete,
+    this.onAuthorTap,
   });
 
   factory AudioPostCard.fromPost({
@@ -27,6 +29,7 @@ class AudioPostCard extends StatefulWidget {
     required Post post,
     bool canDelete = false,
     VoidCallback? onDelete,
+    VoidCallback? onAuthorTap,
   }) {
     return AudioPostCard(
       key: key,
@@ -45,6 +48,7 @@ class AudioPostCard extends StatefulWidget {
       audioDuration: post.audioDuration,
       canDelete: canDelete,
       onDelete: onDelete,
+      onAuthorTap: onAuthorTap,
     );
   }
 
@@ -55,6 +59,9 @@ class AudioPostCard extends StatefulWidget {
 class _AudioPostCardState extends State<AudioPostCard> {
   late final AudioPlayer _player;
   late final FeedAudioCoordinator _coordinator;
+  late final Key _visibilityKey = ValueKey(
+    'audio_memory_${widget.memory.id}_${identityHashCode(this)}',
+  );
 
   bool _isInit = false;
   bool _isDragging = false;
@@ -134,7 +141,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
         widget.memory.description!.trim().isNotEmpty;
 
     return VisibilityDetector(
-      key: Key('audio_memory_${widget.memory.id}'),
+      key: _visibilityKey,
       onVisibilityChanged: (info) {
         if (info.visibleFraction == 0.0 && _player.playing) {
           _player.pause();
@@ -154,6 +161,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
               createdAt: createdAt,
               canDelete: widget.canDelete,
               onDelete: widget.onDelete,
+              onProfileTap: widget.onAuthorTap,
             ),
             if (hasTitle || hasDescription)
               Padding(

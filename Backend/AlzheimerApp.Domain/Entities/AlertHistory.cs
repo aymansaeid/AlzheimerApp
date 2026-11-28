@@ -11,6 +11,12 @@ public class AlertHistory
 
     public AlertType AlertType { get; set; }
     public string Message { get; set; } = string.Empty;
+
+    /// <summary>LEGACY, not used anymore. Read state is per user: see <see cref="Reads"/>.</summary>
     public bool IsRead { get; set; }
+
     public DateTime SentAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Who has read this alert (one row per user).</summary>
+    public List<AlertRead> Reads { get; set; } = new();
 }

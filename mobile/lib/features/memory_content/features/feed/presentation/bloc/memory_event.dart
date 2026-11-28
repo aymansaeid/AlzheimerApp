@@ -14,32 +14,47 @@ class LoadMemories extends MemoryEvent {
   final String patientId;
   final String currentUserId;
   final bool isPrimaryAdmin;
+  final String? uploaderId;
 
   const LoadMemories({
     required this.patientId,
     required this.currentUserId,
     required this.isPrimaryAdmin,
+    this.uploaderId,
   });
 
   @override
-  List<Object?> get props => [patientId, currentUserId, isPrimaryAdmin];
+  List<Object?> get props => [
+    patientId,
+    currentUserId,
+    isPrimaryAdmin,
+    uploaderId,
+  ];
 }
 
 class RefreshMemories extends MemoryEvent {
   final String? patientId;
   final String? currentUserId;
   final bool? isPrimaryAdmin;
+  final String? uploaderId;
   final bool silent;
 
   const RefreshMemories({
     this.patientId,
     this.currentUserId,
     this.isPrimaryAdmin,
+    this.uploaderId,
     this.silent = false,
   });
 
   @override
-  List<Object?> get props => [patientId, currentUserId, isPrimaryAdmin, silent];
+  List<Object?> get props => [
+    patientId,
+    currentUserId,
+    isPrimaryAdmin,
+    uploaderId,
+    silent,
+  ];
 }
 
 class RefreshMemoriesIfStale extends MemoryEvent {
@@ -111,4 +126,13 @@ class AddMemoryContentEvent extends MemoryEvent {
 
   @override
   List<Object?> get props => [memory];
+}
+
+class RemoveMemoryLocally extends MemoryEvent {
+  final String memoryId;
+
+  const RemoveMemoryLocally(this.memoryId);
+
+  @override
+  List<Object?> get props => [memoryId];
 }

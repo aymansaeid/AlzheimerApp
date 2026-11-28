@@ -47,9 +47,27 @@ namespace AlzheimerApp.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PatientId");
+                    b.HasIndex("PatientId", "SentAt");
 
                     b.ToTable("AlertHistories");
+                });
+
+            modelBuilder.Entity("AlzheimerApp.Domain.Entities.AlertRead", b =>
+                {
+                    b.Property<Guid>("AlertId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("AlertId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AlertReads");
                 });
 
             modelBuilder.Entity("AlzheimerApp.Domain.Entities.LocationLog", b =>
@@ -379,6 +397,25 @@ namespace AlzheimerApp.Infrastructure.Migrations
                     b.Navigation("Patient");
                 });
 
+            modelBuilder.Entity("AlzheimerApp.Domain.Entities.AlertRead", b =>
+                {
+                    b.HasOne("AlzheimerApp.Domain.Entities.AlertHistory", "Alert")
+                        .WithMany("Reads")
+                        .HasForeignKey("AlertId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AlzheimerApp.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Alert");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("AlzheimerApp.Domain.Entities.LocationLog", b =>
                 {
                     b.HasOne("AlzheimerApp.Domain.Entities.User", "Patient")
@@ -475,6 +512,11 @@ namespace AlzheimerApp.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Patient");
+                });
+
+            modelBuilder.Entity("AlzheimerApp.Domain.Entities.AlertHistory", b =>
+                {
+                    b.Navigation("Reads");
                 });
 
             modelBuilder.Entity("AlzheimerApp.Domain.Entities.Medicine", b =>
