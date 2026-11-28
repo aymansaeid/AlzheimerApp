@@ -12,6 +12,8 @@ class MedicineDetailActionButtons extends StatelessWidget {
   final bool isPrimaryAdmin;
   final bool isFuture;
   final DateTime selectedDate;
+  final String? patientIdOverride;
+  final bool useRootFormRoute;
 
   const MedicineDetailActionButtons({
     super.key,
@@ -20,6 +22,8 @@ class MedicineDetailActionButtons extends StatelessWidget {
     this.isPrimaryAdmin = false,
     required this.isFuture,
     required this.selectedDate,
+    this.patientIdOverride,
+    this.useRootFormRoute = false,
   });
 
   @override
@@ -188,7 +192,9 @@ class MedicineDetailActionButtons extends StatelessWidget {
                   : medication.id;
               bloc.add(DeleteMedicineEvent(idToDelete));
               Navigator.pop(dialogContext);
-              context.pop(true); // Go back to list with true
+              if (!useRootFormRoute) {
+                context.pop(true); // Go back to list with true
+              }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             child: const Text('Sil', style: TextStyle(color: Colors.white)),
