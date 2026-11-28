@@ -187,6 +187,9 @@ final appRouter = GoRouter(
           create: (_) => getIt<MedicineBloc>(),
           child: MedicineFormScreen(medicationId: id, patientId: patientId),
         );
+      },
+    ),
+    GoRoute(
       path: '/user/:id',
       name: 'user_detail',
       parentNavigatorKey: _rootNavigatorKey,

@@ -64,7 +64,6 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
           backgroundColor: Colors.grey[50], // Soft background
           appBar: AppBar(
             title: const Text('İlaç Detayı'),
-            backgroundColor: Colors.transparent,
             elevation: 0,
           ),
           body: BlocConsumer<MedicineBloc, MedicineState>(
@@ -137,7 +136,8 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                   widget.medicationId.isNotEmpty &&
                   widget.medicationId != emptyGuid) {
                 final initialLog = widget.initialMedicationLog;
-                final isSameDayAsInitial = initialLog == null ||
+                final isSameDayAsInitial =
+                    initialLog == null ||
                     (state.selectedDate.year ==
                             initialLog.scheduledAt.toLocal().year &&
                         state.selectedDate.month ==

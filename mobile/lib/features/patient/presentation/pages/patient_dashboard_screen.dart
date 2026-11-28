@@ -81,9 +81,7 @@ class PatientDashboardView extends StatelessWidget {
 
             // Only show un-taken medicines on the dashboard, sorted by local schedule time.
             final sortedMedicines =
-                dashboard.todayMedicines
-                    .where((m) => m.status != 1)
-                    .toList()
+                dashboard.todayMedicines.where((m) => m.status != 1).toList()
                   ..sort(
                     (a, b) => a.scheduledAt.toLocal().compareTo(
                       b.scheduledAt.toLocal(),
@@ -98,146 +96,157 @@ class PatientDashboardView extends StatelessWidget {
                   LoadPatientDashboardEvent(),
                 );
               },
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  return SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 8),
-                        _buildHeader(
-                          theme,
-                          dashboard.patientName,
-                          dashboard.profilePhotoUrl,
-                        ),
-                        const SizedBox(height: 20),
-                        _buildSOSButton(theme),
-                        const SizedBox(height: 20),
-                        const SectionTitle(text: 'Bugünkü İlaçlar'),
-                        if (sortedMedicines.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 20.0),
-                            child: Center(
-                              child: Text(
-                                dashboard.todayMedicines.isNotEmpty
-                                    ? 'Bugünkü tüm ilaçlarınızı aldınız.'
-                                    : 'Bugün için planlanmış ilaç yok.',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+              child: Scaffold(
+                appBar: AppBar(toolbarHeight: 0),
+                body: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 8),
+                          _buildHeader(
+                            theme,
+                            dashboard.patientName,
+                            dashboard.profilePhotoUrl,
+                          ),
+                          const SizedBox(height: 20),
+                          _buildSOSButton(theme),
+                          const SizedBox(height: 20),
+                          const SectionTitle(text: 'Bugünkü İlaçlar'),
+                          if (sortedMedicines.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 20.0,
+                              ),
+                              child: Center(
+                                child: Text(
+                                  dashboard.todayMedicines.isNotEmpty
+                                      ? 'Bugünkü tüm ilaçlarınızı aldınız.'
+                                      : 'Bugün için planlanmış ilaç yok.',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
-                            ),
-                          )
-                        else
-                          ...sortedMedicines.map((m) {
-                            final scheduledLocal = m.scheduledAt.toLocal();
-                            final isFuture = scheduledLocal.isAfter(now);
-                            final timeStr = DateFormat(
-                              'HH:mm',
-                            ).format(scheduledLocal);
+                            )
+                          else
+                            ...sortedMedicines.map((m) {
+                              final scheduledLocal = m.scheduledAt.toLocal();
+                              final isFuture = scheduledLocal.isAfter(now);
+                              final timeStr = DateFormat(
+                                'HH:mm',
+                              ).format(scheduledLocal);
 
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: PatientMedicationCard(
-                                name: m.medicineName,
-                                time: timeStr,
-                                isTaken: m.status == 1,
-                                isMissed: m.status == 2,
-                                isFuture: isFuture,
-                                onTap: () async {
-                                  final medicineBloc = context
-                                      .read<MedicineBloc>();
-                                  if (medicineBloc.state is MedicineInitial) {
-                                    final authState = context
-                                        .read<AuthBloc>()
-                                        .state;
-                                    if (authState is AuthAuthenticated) {
-                                      medicineBloc.add(
-                                        LoadDailyMedicinesEvent(
-                                          authState.user.id,
-                                          DateTime.now(),
-                                          loadMedicinesList: true,
-                                        ),
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: PatientMedicationCard(
+                                  name: m.medicineName,
+                                  time: timeStr,
+                                  isTaken: m.status == 1,
+                                  isMissed: m.status == 2,
+                                  isFuture: isFuture,
+                                  onTap: () async {
+                                    final medicineBloc = context
+                                        .read<MedicineBloc>();
+                                    if (medicineBloc.state is MedicineInitial) {
+                                      final authState = context
+                                          .read<AuthBloc>()
+                                          .state;
+                                      if (authState is AuthAuthenticated) {
+                                        medicineBloc.add(
+                                          LoadDailyMedicinesEvent(
+                                            authState.user.id,
+                                            DateTime.now(),
+                                            loadMedicinesList: true,
+                                          ),
+                                        );
+                                      }
+                                    }
+                                    final result = await context
+                                        .pushNamed<bool>(
+                                          'patient_medication_detail',
+                                          pathParameters: {'id': m.id},
+                                          queryParameters: {
+                                            'date': DateTime.now()
+                                                .toIso8601String(),
+                                          },
+                                          extra: m,
+                                        );
+                                    if (result == true && context.mounted) {
+                                      context.read<PatientDashboardBloc>().add(
+                                        const LoadPatientDashboardEvent(),
                                       );
                                     }
-                                  }
-                                  final result = await context.pushNamed<bool>(
-                                    'patient_medication_detail',
-                                    pathParameters: {'id': m.id},
-                                    queryParameters: {
-                                      'date': DateTime.now().toIso8601String(),
-                                    },
-                                    extra: m,
-                                  );
-                                  if (result == true && context.mounted) {
+                                  },
+                                  onMarkAsTaken: () {
                                     context.read<PatientDashboardBloc>().add(
-                                      const LoadPatientDashboardEvent(),
+                                      DashboardMedicineTakenEvent(m.id, 1),
                                     );
-                                  }
-                                },
-                                onMarkAsTaken: () {
-                                  context.read<PatientDashboardBloc>().add(
-                                    DashboardMedicineTakenEvent(m.id, 1),
-                                  );
-                                },
+                                  },
+                                ),
+                              );
+                            }),
+                          const SizedBox(height: 20),
+                          const SectionTitle(text: 'Sevdiklerin'),
+                          if (dashboard.lovedOnes.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 20.0,
                               ),
-                            );
-                          }),
-                        const SizedBox(height: 20),
-                        const SectionTitle(text: 'Sevdiklerin'),
-                        if (dashboard.lovedOnes.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 20.0),
-                            child: Center(
-                              child: Text(
-                                'Henüz eklenmiş bir yakınınız yok.',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+                              child: Center(
+                                child: Text(
+                                  'Henüz eklenmiş bir yakınınız yok.',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
+                            )
+                          else
+                            LovedOnesGrid(
+                              lovedOnes: dashboard.lovedOnes,
+                              constraints: constraints,
+                              onMemoryPersonTapped: (lovedOne) {
+                                final authState = context
+                                    .read<AuthBloc>()
+                                    .state;
+                                final patientId = authState is AuthAuthenticated
+                                    ? authState.user.id
+                                    : '';
+                                final member = CareTeamMember(
+                                  id: lovedOne.followerId,
+                                  fullName: lovedOne.fullName,
+                                  role: lovedOne.isPrimary ? 'Admin' : 'Viewer',
+                                  joinedAt:
+                                      DateTime.tryParse(lovedOne.joinedAt) ??
+                                      DateTime.now(),
+                                  phoneNumber: lovedOne.phone,
+                                  avatarUrl: lovedOne.profilePhotoUrl,
+                                  relationshipType: lovedOne.relationshipType,
+                                );
+                                context.pushNamed(
+                                  'user_detail',
+                                  pathParameters: {'id': lovedOne.followerId},
+                                  queryParameters: {
+                                    if (patientId.isNotEmpty)
+                                      'patientId': patientId,
+                                  },
+                                  extra: {
+                                    'user': member,
+                                    'isPatientView': true,
+                                    'memoryBloc': context.read<MemoryBloc>(),
+                                  },
+                                );
+                              },
                             ),
-                          )
-                        else
-                          LovedOnesGrid(
-                            lovedOnes: dashboard.lovedOnes,
-                            constraints: constraints,
-                            onMemoryPersonTapped: (lovedOne) {
-                              final authState = context.read<AuthBloc>().state;
-                              final patientId = authState is AuthAuthenticated
-                                  ? authState.user.id
-                                  : '';
-                              final member = CareTeamMember(
-                                id: lovedOne.followerId,
-                                fullName: lovedOne.fullName,
-                                role: lovedOne.isPrimary ? 'Admin' : 'Viewer',
-                                joinedAt:
-                                    DateTime.tryParse(lovedOne.joinedAt) ??
-                                    DateTime.now(),
-                                phoneNumber: lovedOne.phone,
-                                avatarUrl: lovedOne.profilePhotoUrl,
-                                relationshipType: lovedOne.relationshipType,
-                              );
-                              context.pushNamed(
-                                'user_detail',
-                                pathParameters: {'id': lovedOne.followerId},
-                                queryParameters: {
-                                  if (patientId.isNotEmpty)
-                                    'patientId': patientId,
-                                },
-                                extra: {
-                                  'user': member,
-                                  'isPatientView': true,
-                                  'memoryBloc': context.read<MemoryBloc>(),
-                                },
-                              );
-                            },
-                          ),
-                      ],
-                    ),
-                  );
-                },
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
             );
           }

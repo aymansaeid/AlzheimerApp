@@ -51,6 +51,9 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen>
     final theme = Theme.of(context);
 
     return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 0,
+      ),
       body: SafeArea(
         child: BlocConsumer<DashboardBloc, DashboardState>(
           listener: (context, state) {
