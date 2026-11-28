@@ -158,14 +158,28 @@ import '../../features/memory_content/features/feed/presentation/bloc/feed_bloc.
     as _i86;
 import '../../features/memory_content/features/feed/presentation/bloc/memory_bloc.dart'
     as _i426;
+import '../../features/notifications/data/datasources/alert_remote_data_source.dart'
+    as _i67;
 import '../../features/notifications/data/datasources/notification_local_data_source.dart'
     as _i481;
 import '../../features/notifications/data/datasources/notification_remote_data_source.dart'
     as _i757;
+import '../../features/notifications/data/repositories/alert_repository_impl.dart'
+    as _i54;
 import '../../features/notifications/data/repositories/notification_repository_impl.dart'
     as _i362;
+import '../../features/notifications/domain/repositories/alert_repository.dart'
+    as _i376;
 import '../../features/notifications/domain/repository/notification_repository.dart'
     as _i1068;
+import '../../features/notifications/domain/usecases/get_patient_alerts.dart'
+    as _i833;
+import '../../features/notifications/domain/usecases/mark_alert_as_read.dart'
+    as _i857;
+import '../../features/notifications/domain/usecases/mark_all_alerts_as_read.dart'
+    as _i224;
+import '../../features/notifications/presentation/bloc/alert_bloc.dart'
+    as _i181;
 import '../../features/notifications/presentation/bloc/notification_permission_cubit.dart'
     as _i1030;
 import '../../features/notifications/service/notification_service.dart'
@@ -249,6 +263,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i847.ProfileRemoteDataSource>(
       () => _i847.ProfileRemoteDataSourceImpl(gh<_i361.Dio>()),
+    );
+    gh.lazySingleton<_i67.AlertRemoteDataSource>(
+      () => _i67.AlertRemoteDataSourceImpl(gh<_i361.Dio>()),
     );
     gh.lazySingleton<_i757.NotificationRemoteDataSource>(
       () => _i757.NotificationRemoteDataSourceImpl(),
@@ -367,6 +384,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i320.GetFeedUseCase>(
       () => _i320.GetFeedUseCase(gh<_i315.FeedRepository>()),
     );
+    gh.lazySingleton<_i376.AlertRepository>(
+      () => _i54.AlertRepositoryImpl(gh<_i67.AlertRemoteDataSource>()),
+    );
     gh.lazySingleton<_i1048.MedicineLogRepository>(
       () => _i370.MedicineLogRepositoryImpl(
         gh<_i640.MedicineLogRemoteDataSource>(),
@@ -434,6 +454,15 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i960.LocationPermissionService>(),
       ),
     );
+    gh.lazySingleton<_i833.GetPatientAlerts>(
+      () => _i833.GetPatientAlerts(gh<_i376.AlertRepository>()),
+    );
+    gh.lazySingleton<_i857.MarkAlertAsRead>(
+      () => _i857.MarkAlertAsRead(gh<_i376.AlertRepository>()),
+    );
+    gh.lazySingleton<_i224.MarkAllAlertsAsRead>(
+      () => _i224.MarkAllAlertsAsRead(gh<_i376.AlertRepository>()),
+    );
     gh.lazySingleton<_i188.LoginUseCase>(
       () => _i188.LoginUseCase(gh<_i787.AuthRepository>()),
     );
@@ -480,6 +509,13 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i647.GetPatientDashboardUseCase>(
       () => _i647.GetPatientDashboardUseCase(gh<_i233.PatientRepository>()),
+    );
+    gh.factory<_i181.AlertBloc>(
+      () => _i181.AlertBloc(
+        getPatientAlerts: gh<_i833.GetPatientAlerts>(),
+        markAlertAsRead: gh<_i857.MarkAlertAsRead>(),
+        markAllAlertsAsRead: gh<_i224.MarkAllAlertsAsRead>(),
+      ),
     );
     gh.lazySingleton<_i702.AcceptInviteUseCase>(
       () => _i702.AcceptInviteUseCase(gh<_i1019.FollowerRepository>()),
@@ -530,6 +566,13 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i314.FileStorageRepository>(),
       ),
     );
+    gh.factory<_i784.RecordAudioCubit>(
+      () => _i784.RecordAudioCubit(
+        gh<_i492.AudioRecordService>(),
+        gh<_i165.PermissionService>(),
+        gh<_i400.AddPostUseCase>(),
+      ),
+    );
     gh.factory<_i844.DashboardBloc>(
       () => _i844.DashboardBloc(
         getFollowedPatients: gh<_i1031.GetFollowedPatients>(),
@@ -538,14 +581,8 @@ extension GetItInjectableX on _i174.GetIt {
         careNetworkRepository: gh<_i83.CareNetworkRepository>(),
         followerRepository: gh<_i1019.FollowerRepository>(),
         medicineRepository: gh<_i185.MedicineRepository>(),
+        alertRepository: gh<_i376.AlertRepository>(),
         notificationService: gh<_i105.NotificationService>(),
-      ),
-    );
-    gh.factory<_i784.RecordAudioCubit>(
-      () => _i784.RecordAudioCubit(
-        gh<_i492.AudioRecordService>(),
-        gh<_i165.PermissionService>(),
-        gh<_i400.AddPostUseCase>(),
       ),
     );
     gh.lazySingleton<_i797.AuthBloc>(

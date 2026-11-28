@@ -20,6 +20,7 @@ import '../../features/medication/presentation/pages/medicine_list_screen.dart';
 import '../../features/medication/presentation/pages/medicine_detail_screen.dart';
 import '../../features/medication/presentation/pages/medicine_form_screen.dart';
 import '../../features/medication/presentation/bloc/medicine_bloc.dart';
+import '../../features/medication/presentation/bloc/medicine_event.dart';
 import '../../features/memory_content/features/feed/presentation/bloc/memory_bloc.dart';
 import '../../features/caregiver/presentation/bloc/dashboard_bloc.dart';
 import '../../features/onboarding/presentation/pages/patient_setup_screen.dart';
@@ -31,6 +32,7 @@ import '../../features/care_network/presentation/bloc/care_network_bloc.dart';
 import '../../features/map_viewer/presentation/bloc/tracker_map_bloc.dart';
 import '../../features/map_viewer/presentation/pages/tracker_map_page.dart';
 import '../../features/map_viewer/presentation/widgets/patient_location_guard.dart';
+import '../../features/notifications/presentation/pages/notifications_screen.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'root',
@@ -109,6 +111,83 @@ final appRouter = GoRouter(
       path: '/caregiver_setup',
       name: 'caregiver_setup',
       builder: (context, state) => const CaregiverSetupScreen(),
+    ),
+    GoRoute(
+      path: '/caregiver/notifications',
+      name: 'caregiver_notifications',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) {
+        final patientId = state.uri.queryParameters['patientId'] ?? '';
+        final patientName = state.uri.queryParameters['patientName'];
+        final isPrimaryAdmin =
+            state.uri.queryParameters['isPrimaryAdmin'] == 'true';
+        return NotificationsScreen(
+          patientId: patientId,
+          patientName: patientName,
+          isPrimaryAdmin: isPrimaryAdmin,
+        );
+      },
+    ),
+    GoRoute(
+      path: '/caregiver/notifications/medication-detail/:id',
+      name: 'notification_medication_detail',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) {
+        final id = state.pathParameters['id']!;
+        final patientId = state.uri.queryParameters['patientId'] ?? '';
+        final isPrimaryAdmin =
+            state.uri.queryParameters['isPrimaryAdmin'] == 'true';
+        final dateStr = state.uri.queryParameters['date'];
+        final initialLog = state.extra is MedicineLog
+            ? state.extra as MedicineLog
+            : null;
+        final targetDate =
+            initialLog?.scheduledAt.toLocal() ??
+            (dateStr != null ? DateTime.tryParse(dateStr) : null) ??
+            DateTime.now();
+
+        return BlocProvider(
+          create: (_) => getIt<MedicineBloc>()
+            ..add(
+              LoadDailyMedicinesEvent(
+                patientId,
+                targetDate,
+                loadMedicinesList: true,
+              ),
+            ),
+          child: MedicineDetailScreen(
+            medicationId: id,
+            initialMedicationLog: initialLog,
+            isPrimaryAdminOverride: isPrimaryAdmin,
+            patientIdOverride: patientId,
+            useRootFormRoute: true,
+          ),
+        );
+      },
+    ),
+    GoRoute(
+      path: '/caregiver/notifications/medication-form',
+      name: 'notification_medication_form',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) {
+        final id = state.uri.queryParameters['id'];
+        final patientId = state.uri.queryParameters['patientId'] ?? '';
+        final existingBloc = state.extra is MedicineBloc
+            ? state.extra as MedicineBloc
+            : null;
+
+        if (existingBloc != null) {
+          return BlocProvider.value(
+            value: existingBloc,
+            child: MedicineFormScreen(medicationId: id, patientId: patientId),
+          );
+        }
+
+        return BlocProvider(
+          create: (_) => getIt<MedicineBloc>(),
+          child: MedicineFormScreen(medicationId: id, patientId: patientId),
+        );
+      },
     ),
 
     // Patient StatefulShellRoute
@@ -234,7 +313,13 @@ final appRouter = GoRouter(
             GoRoute(
               path: '/caregiver/medications',
               name: 'caregiver_medications',
-              builder: (context, state) => const MedicineListScreen(),
+              builder: (context, state) {
+                final dateStr = state.uri.queryParameters['date'];
+                final parsedDate = dateStr != null
+                    ? DateTime.tryParse(dateStr)
+                    : null;
+                return MedicineListScreen(initialDate: parsedDate);
+              },
               routes: [
                 GoRoute(
                   path: 'detail/:id',

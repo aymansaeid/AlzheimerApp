@@ -1,0 +1,79 @@
+import 'dart:async';
+import 'package:dartz/dartz.dart';
+import 'package:injectable/injectable.dart';
+import '../../../../core/errors/exceptions.dart';
+import '../../../../core/errors/failures.dart';
+import '../../domain/entities/alert_entity.dart';
+import '../../domain/repositories/alert_repository.dart';
+import '../datasources/alert_remote_data_source.dart';
+
+@LazySingleton(as: AlertRepository)
+class AlertRepositoryImpl implements AlertRepository {
+  final AlertRemoteDataSource remoteDataSource;
+  final StreamController<String> _alertsChangedController =
+      StreamController<String>.broadcast();
+
+  AlertRepositoryImpl(this.remoteDataSource);
+
+  @override
+  Stream<String> get onAlertsChanged => _alertsChangedController.stream;
+
+  @override
+  Future<Either<Failure, List<AlertEntity>>> getPatientAlerts(
+    String patientId,
+  ) async {
+    try {
+      final alerts = await remoteDataSource.getPatientAlerts(patientId);
+      return Right(alerts);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> markAlertAsRead(String alertId) async {
+    try {
+      await remoteDataSource.markAlertAsRead(alertId);
+      _alertsChangedController.add(alertId);
+      return const Right(unit);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<String>>> markAllAlertsAsRead(
+    List<String> alertIds,
+  ) async {
+    if (alertIds.isEmpty) {
+      return const Right([]);
+    }
+
+    final succeededIds = <String>[];
+    String? lastError;
+
+    for (final alertId in alertIds) {
+      try {
+        await remoteDataSource.markAlertAsRead(alertId);
+        succeededIds.add(alertId);
+      } on ServerException catch (e) {
+        lastError = e.message;
+      } catch (e) {
+        lastError = e.toString();
+      }
+    }
+
+    if (succeededIds.isNotEmpty) {
+      _alertsChangedController.add('bulk');
+      return Right(succeededIds);
+    }
+
+    return Left(
+      ServerFailure(lastError ?? 'Bildirimler okundu olarak işaretlenemedi.'),
+    );
+  }
+}
