@@ -164,8 +164,16 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                               width: 120,
                               height: 120,
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: medication.status == 2
+                                    ? Colors.red.shade50
+                                    : Colors.white,
                                 shape: BoxShape.circle,
+                                border: medication.status == 2
+                                    ? Border.all(
+                                        color: Colors.red.shade300,
+                                        width: 2,
+                                      )
+                                    : null,
                                 boxShadow: [
                                   BoxShadow(
                                     color: Colors.black.withValues(
@@ -177,12 +185,16 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                                 ],
                               ),
                               child: Icon(
-                                Icons.medication,
+                                medication.status == 2
+                                    ? Icons.warning_amber_rounded
+                                    : Icons.medication,
                                 size: 64,
-                                color: Theme.of(context).primaryColor,
+                                color: medication.status == 2
+                                    ? Colors.red.shade700
+                                    : Theme.of(context).primaryColor,
                               ),
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 12),
 
                             // Name
                             Text(
@@ -194,7 +206,7 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                               ),
                               textAlign: TextAlign.center,
                             ),
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 24),
 
                             // Info Chips
                             Row(
@@ -214,7 +226,7 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 24),
 
                             // Status Info Card
                             MedicineStatusInfoCard(
@@ -284,7 +296,7 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                     // Bottom Action Buttons
                     if (isPatient || isPrimaryAdmin)
                       Padding(
-                        padding: const EdgeInsets.all(24.0),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                         child: MedicineDetailActionButtons(
                           medication: medication,
                           isPatient: isPatient,

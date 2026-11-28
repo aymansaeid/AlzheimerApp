@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 class AppCard extends StatelessWidget {
   final Widget child;
   final Color? color;
+  final BorderSide? borderSide;
   final EdgeInsetsGeometry? padding;
   final BorderRadius? borderRadius;
   final VoidCallback? onTap;
@@ -11,6 +12,7 @@ class AppCard extends StatelessWidget {
     super.key,
     required this.child,
     this.color,
+    this.borderSide,
     this.padding,
     this.borderRadius,
     this.onTap,
@@ -24,7 +26,7 @@ class AppCard extends StatelessWidget {
       color: color ?? theme.colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: borderRadius ?? BorderRadius.circular(16),
-        side: BorderSide(color: theme.colorScheme.outlineVariant, width: 1),
+        side: borderSide ?? BorderSide(color: theme.colorScheme.outlineVariant, width: 1),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
