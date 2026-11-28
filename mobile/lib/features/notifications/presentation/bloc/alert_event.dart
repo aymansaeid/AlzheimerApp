@@ -37,5 +37,10 @@ class MarkAlertReadRequested extends AlertEvent {
 }
 
 class MarkAllAlertsReadRequested extends AlertEvent {
-  const MarkAllAlertsReadRequested();
+  final String patientId;
+
+  const MarkAllAlertsReadRequested(this.patientId);
+
+  @override
+  List<Object?> get props => [patientId];
 }

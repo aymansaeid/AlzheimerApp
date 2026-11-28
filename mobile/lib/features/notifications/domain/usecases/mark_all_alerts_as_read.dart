@@ -9,7 +9,7 @@ class MarkAllAlertsAsRead {
 
   MarkAllAlertsAsRead(this.repository);
 
-  Future<Either<Failure, List<String>>> call(List<String> alertIds) {
-    return repository.markAllAlertsAsRead(alertIds);
+  Future<Either<Failure, int>> call(String patientId) {
+    return repository.markAllAlertsAsRead(patientId);
   }
 }

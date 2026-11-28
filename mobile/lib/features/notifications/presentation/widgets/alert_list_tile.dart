@@ -194,25 +194,19 @@ class AlertListTile extends StatelessWidget {
         return _AlertVisual(
           icon: Icons.location_off_rounded,
           color: theme.colorScheme.error,
-          label: 'Güvenli Bölge Uyarısı',
-        );
-      case 1:
-        return _AlertVisual(
-          icon: Icons.warning_amber_rounded,
-          color: theme.colorScheme.error,
-          label: 'Acil Durum Uyarısı',
+          label: 'Güvenli Bölge İhlali',
         );
       case 2:
         return const _AlertVisual(
           icon: Icons.medication_rounded,
           color: Color(0xFFD97706),
-          label: 'İlaç Gecikmesi Uyarısı',
+          label: 'İlaç Kaçırıldı',
         );
       case 3:
-        return const _AlertVisual(
-          icon: Icons.battery_alert_rounded,
-          color: Color(0xFFEA580C),
-          label: 'Düşük Pil Uyarısı',
+        return _AlertVisual(
+          icon: Icons.sos_rounded,
+          color: theme.colorScheme.error,
+          label: 'Acil Durum (SOS)',
         );
       default:
         return _AlertVisual(

@@ -46,34 +46,15 @@ class AlertRepositoryImpl implements AlertRepository {
   }
 
   @override
-  Future<Either<Failure, List<String>>> markAllAlertsAsRead(
-    List<String> alertIds,
-  ) async {
-    if (alertIds.isEmpty) {
-      return const Right([]);
-    }
-
-    final succeededIds = <String>[];
-    String? lastError;
-
-    for (final alertId in alertIds) {
-      try {
-        await remoteDataSource.markAlertAsRead(alertId);
-        succeededIds.add(alertId);
-      } on ServerException catch (e) {
-        lastError = e.message;
-      } catch (e) {
-        lastError = e.toString();
-      }
-    }
-
-    if (succeededIds.isNotEmpty) {
+  Future<Either<Failure, int>> markAllAlertsAsRead(String patientId) async {
+    try {
+      final marked = await remoteDataSource.markAllAlertsAsRead(patientId);
       _alertsChangedController.add('bulk');
-      return Right(succeededIds);
+      return Right(marked);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
     }
-
-    return Left(
-      ServerFailure(lastError ?? 'Bildirimler okundu olarak işaretlenemedi.'),
-    );
   }
 }

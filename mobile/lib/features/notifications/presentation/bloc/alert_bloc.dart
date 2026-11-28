@@ -145,11 +145,6 @@ class AlertBloc extends Bloc<AlertEvent, AlertState> {
       return;
     }
 
-    final unreadIds = currentState.alerts
-        .where((a) => !a.isRead)
-        .map((a) => a.id)
-        .toList();
-
     emit(
       currentState.copyWith(
         isMarkingAllRead: true,
@@ -157,7 +152,7 @@ class AlertBloc extends Bloc<AlertEvent, AlertState> {
       ),
     );
 
-    final result = await markAllAlertsAsRead(unreadIds);
+    final result = await markAllAlertsAsRead(event.patientId);
 
     final latestState = state;
     if (latestState is! AlertLoaded) return;
@@ -171,24 +166,16 @@ class AlertBloc extends Bloc<AlertEvent, AlertState> {
           ),
         );
       },
-      (succeededIds) {
-        final succeededSet = succeededIds.toSet();
-        final updatedAlerts = latestState.alerts.map((alert) {
-          if (succeededSet.contains(alert.id)) {
-            return alert.copyWith(isRead: true);
-          }
-          return alert;
-        }).toList();
+      (_) {
+        final updatedAlerts = latestState.alerts
+            .map((alert) => alert.isRead ? alert : alert.copyWith(isRead: true))
+            .toList();
 
-        final allSucceeded = succeededIds.length == unreadIds.length;
         emit(
           latestState.copyWith(
             alerts: _sortAlerts(updatedAlerts),
             isMarkingAllRead: false,
-            actionError: allSucceeded
-                ? null
-                : 'Bazı bildirimler işaretlenemedi.',
-            clearActionError: allSucceeded,
+            clearActionError: true,
           ),
         );
       },

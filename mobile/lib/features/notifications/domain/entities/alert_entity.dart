@@ -21,6 +21,7 @@ class AlertEntity extends Equatable {
 
   bool get isSafeZoneAlert => alertType == 0;
   bool get isMedicationAlert => alertType == 2;
+  bool get isEmergencyAlert => alertType == 3;
 
   AlertEntity copyWith({
     String? id,

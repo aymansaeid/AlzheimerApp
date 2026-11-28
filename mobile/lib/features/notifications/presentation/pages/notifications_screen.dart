@@ -221,7 +221,7 @@ class _NotificationsView extends StatelessWidget {
                           onPressed: state.isMarkingAllRead
                               ? null
                               : () => context.read<AlertBloc>().add(
-                                  const MarkAllAlertsReadRequested(),
+                                  MarkAllAlertsReadRequested(patientId),
                                 ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: theme.colorScheme.primary,

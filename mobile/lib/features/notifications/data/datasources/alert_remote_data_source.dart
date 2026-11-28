@@ -7,6 +7,7 @@ import '../models/alert_model.dart';
 abstract class AlertRemoteDataSource {
   Future<List<AlertModel>> getPatientAlerts(String patientId);
   Future<void> markAlertAsRead(String alertId);
+  Future<int> markAllAlertsAsRead(String patientId);
 }
 
 @LazySingleton(as: AlertRemoteDataSource)
@@ -52,6 +53,29 @@ class AlertRemoteDataSourceImpl implements AlertRemoteDataSource {
     } catch (e, stack) {
       debugPrint(
         'AlertRemoteDataSource [markAlertAsRead] Generic Exception: $e\n$stack',
+      );
+      throw ServerException(message: e.toString());
+    }
+  }
+
+  @override
+  Future<int> markAllAlertsAsRead(String patientId) async {
+    try {
+      final response = await dio.put('/api/Alerts/patient/$patientId/read-all');
+      if (response.data is Map<String, dynamic>) {
+        final data = response.data as Map<String, dynamic>;
+        return (data['marked'] as num?)?.toInt() ?? 0;
+      }
+      return 0;
+    } on DioException catch (e) {
+      final parsedMsg = _parseProblemDetails(e);
+      debugPrint(
+        'AlertRemoteDataSource [markAllAlertsAsRead] DioException: $parsedMsg',
+      );
+      throw ServerException(message: parsedMsg);
+    } catch (e, stack) {
+      debugPrint(
+        'AlertRemoteDataSource [markAllAlertsAsRead] Generic Exception: $e\n$stack',
       );
       throw ServerException(message: e.toString());
     }
