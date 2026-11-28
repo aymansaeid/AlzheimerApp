@@ -128,21 +128,25 @@ class _NotificationPermissionGuardState
   Widget build(BuildContext context) {
     return BlocProvider.value(
       value: _cubit,
-      child: BlocListener<NotificationPermissionCubit, NotificationPermissionState>(
-        listener: (context, state) {
-          // Splash ekranındaysak hiçbir işlem yapma
-          if (_isAtSplashScreen()) {
-            return;
-          }
+      child:
+          BlocListener<
+            NotificationPermissionCubit,
+            NotificationPermissionState
+          >(
+            listener: (context, state) {
+              // Splash ekranındaysak hiçbir işlem yapma
+              if (_isAtSplashScreen()) {
+                return;
+              }
 
-          if (state is NotificationPermissionDenied) {
-            _showModal();
-          } else if (state is NotificationPermissionGranted) {
-            _closeModal();
-          }
-        },
-        child: widget.child,
-      ),
+              if (state is NotificationPermissionDenied) {
+                _showModal();
+              } else if (state is NotificationPermissionGranted) {
+                _closeModal();
+              }
+            },
+            child: widget.child,
+          ),
     );
   }
 }

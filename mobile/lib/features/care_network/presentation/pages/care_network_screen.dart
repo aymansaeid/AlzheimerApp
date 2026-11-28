@@ -13,6 +13,7 @@ import 'package:mobile/features/medication/presentation/bloc/medicine_bloc.dart'
 import 'package:mobile/features/medication/presentation/bloc/medicine_event.dart';
 import 'package:mobile/features/care_network/domain/entities/care_team_member.dart';
 import 'package:mobile/features/caregiver/domain/entities/followed_patient.dart';
+import 'package:mobile/features/memory_content/features/feed/presentation/bloc/memory_bloc.dart';
 
 class CareNetworkScreen extends StatelessWidget {
   const CareNetworkScreen({super.key});
@@ -82,7 +83,8 @@ class CareNetworkView extends StatelessWidget {
                       (p) => p?.patientId == entry.key,
                       orElse: () => null,
                     );
-                if (existing != null && existing.isPrimaryAdmin != entry.value) {
+                if (existing != null &&
+                    existing.isPrimaryAdmin != entry.value) {
                   dashboardBloc.add(
                     UpdateLocalPatientAdminStatus(
                       patientId: entry.key,
@@ -230,19 +232,17 @@ class CareNetworkView extends StatelessWidget {
               patient.patientId,
               patient.fullName,
             ),
-            onRemoveMemberPressed: (member) => _showRemoveConfirmDialog(
-              context,
-              patient.patientId,
-              member.id,
-              member.fullName,
-            ),
             onMemberTapped: (member) {
               final bloc = context.read<CareNetworkBloc>();
               context.pushNamed(
                 'user_detail',
                 pathParameters: {'id': member.id},
                 queryParameters: {'patientId': patient.patientId},
-                extra: {'bloc': bloc},
+                extra: {
+                  'bloc': bloc,
+                  'user': member,
+                  'memoryBloc': context.read<MemoryBloc>(),
+                },
               );
             },
           );
@@ -427,47 +427,6 @@ class CareNetworkView extends StatelessWidget {
                 );
               },
               child: const Text('Evet, Ayrıl'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showRemoveConfirmDialog(
-    BuildContext context,
-    String patientId,
-    String followerId,
-    String followerName,
-  ) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Kişiyi Çıkar'),
-          content: Text(
-            '$followerName adlı üyeyi takip ekibinden çıkarmak istediğinize emin misiniz?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('İptal'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-                foregroundColor: Theme.of(context).colorScheme.onError,
-              ),
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                context.read<CareNetworkBloc>().add(
-                  RemoveMemberClicked(
-                    patientId: patientId,
-                    followerId: followerId,
-                  ),
-                );
-              },
-              child: const Text('Evet, Çıkar'),
             ),
           ],
         );

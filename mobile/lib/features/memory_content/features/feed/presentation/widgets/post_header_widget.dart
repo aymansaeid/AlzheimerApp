@@ -8,6 +8,7 @@ class PostHeaderWidget extends StatelessWidget {
   final DateTime createdAt;
   final bool canDelete;
   final VoidCallback? onDelete;
+  final VoidCallback? onProfileTap;
 
   const PostHeaderWidget({
     super.key,
@@ -16,6 +17,7 @@ class PostHeaderWidget extends StatelessWidget {
     required this.createdAt,
     this.canDelete = false,
     this.onDelete,
+    this.onProfileTap,
   });
 
   String _formatTime(DateTime dateTime) {
@@ -63,33 +65,48 @@ class PostHeaderWidget extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
         children: [
-          AvatarCircle(
-            initials: userName.isNotEmpty ? userName[0].toUpperCase() : '?',
-            size: 44,
-            imageUrl: userAvatarUrl,
-            backgroundColor: Colors.grey.shade300,
-            textStyle: const TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  userName,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onProfileTap,
+              child: Row(
+                children: [
+                  AvatarCircle(
+                    initials: userName.isNotEmpty
+                        ? userName[0].toUpperCase()
+                        : '?',
+                    size: 44,
+                    imageUrl: userAvatarUrl,
+                    backgroundColor: Colors.grey.shade300,
+                    textStyle: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                    ),
                   ),
-                ),
-                Text(
-                  _formatTime(createdAt),
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          userName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                        Text(
+                          _formatTime(createdAt),
+                          style: TextStyle(
+                            color: Colors.grey.shade600,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           if (canDelete)

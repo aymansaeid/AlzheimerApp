@@ -14,6 +14,7 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
 
   DateTime? _lastFetchedAt;
   bool _isRefreshing = false;
+  String? _uploaderId;
 
   MemoryBloc(
     this._getMemoriesUseCase,
@@ -26,6 +27,7 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
     on<DeleteMemory>(_onDeleteMemory);
     on<CreateMemory>(_onCreateMemory);
     on<AddMemoryContentEvent>(_onAddMemoryDirectly);
+    on<RemoveMemoryLocally>(_onRemoveMemoryLocally);
   }
 
   Future<void> _onLoadMemories(
@@ -33,8 +35,12 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
     Emitter<MemoryState> emit,
   ) async {
     emit(MemoryLoading());
+    _uploaderId = event.uploaderId;
     try {
-      final memories = await _getMemoriesUseCase(event.patientId);
+      final memories = await _getMemoriesUseCase(
+        event.patientId,
+        uploaderId: event.uploaderId,
+      );
       _lastFetchedAt = DateTime.now();
       emit(
         MemoryLoaded(
@@ -58,6 +64,8 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
     String? targetPatientId = event.patientId;
     String? currentUserId = event.currentUserId;
     bool? isPrimaryAdmin = event.isPrimaryAdmin;
+    final targetUploaderId = event.uploaderId ?? _uploaderId;
+    _uploaderId = targetUploaderId;
 
     if (state is MemoryLoaded) {
       final currentState = state as MemoryLoaded;
@@ -77,7 +85,10 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
 
     _isRefreshing = true;
     try {
-      final memories = await _getMemoriesUseCase(targetPatientId);
+      final memories = await _getMemoriesUseCase(
+        targetPatientId,
+        uploaderId: targetUploaderId,
+      );
       _lastFetchedAt = DateTime.now();
       emit(
         MemoryLoaded(
@@ -137,6 +148,19 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
     if (state is MemoryLoaded) {
       final currentState = state as MemoryLoaded;
       final updatedMemories = [event.memory, ...currentState.memories];
+      emit(currentState.copyWith(memories: updatedMemories));
+    }
+  }
+
+  void _onRemoveMemoryLocally(
+    RemoveMemoryLocally event,
+    Emitter<MemoryState> emit,
+  ) {
+    if (state is MemoryLoaded) {
+      final currentState = state as MemoryLoaded;
+      final updatedMemories = currentState.memories
+          .where((m) => m.id != event.memoryId)
+          .toList();
       emit(currentState.copyWith(memories: updatedMemories));
     }
   }

@@ -5,6 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../../../../../core/di/injection.dart';
 import '../../../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../../../auth/presentation/bloc/auth_state.dart';
+import '../../../../../care_network/domain/entities/care_team_member.dart';
+import '../../../../../care_network/presentation/bloc/care_network_bloc.dart';
+import '../../../../../care_network/presentation/bloc/care_network_event.dart';
+import '../../../../../care_network/presentation/bloc/care_network_state.dart';
+import '../../../../../caregiver/domain/entities/followed_patient.dart';
 import '../../../../../caregiver/presentation/bloc/dashboard_bloc.dart';
 import '../../domain/entities/memory_content.dart';
 import '../bloc/memory_bloc.dart';
@@ -295,17 +300,116 @@ class _FeedScreenState extends State<FeedScreen> {
                               );
                             }
 
+                            final VoidCallback? onAuthorTap =
+                                memory.uploaderId.isEmpty
+                                ? null
+                                : () {
+                                    final displayName =
+                                        (memory.uploaderName != null &&
+                                            memory.uploaderName!.isNotEmpty)
+                                        ? memory.uploaderName!
+                                        : (memory.relationship.isNotEmpty
+                                              ? memory.relationship
+                                              : 'Yakını');
+                                    final fallbackUser = CareTeamMember(
+                                      id: memory.uploaderId,
+                                      fullName: displayName,
+                                      role: 'Viewer',
+                                      joinedAt:
+                                          DateTime.tryParse(memory.createdAt) ??
+                                          DateTime.now(),
+                                      avatarUrl: memory.uploaderProfilePhotoUrl,
+                                      relationshipType: memory.relationship,
+                                    );
+                                    final parentMemoryBloc = context
+                                        .read<MemoryBloc>();
+
+                                    if (isCaregiver) {
+                                      CareNetworkBloc? careNetworkBloc;
+                                      try {
+                                        careNetworkBloc = context
+                                            .read<CareNetworkBloc>();
+                                      } catch (_) {}
+
+                                      if (careNetworkBloc != null &&
+                                          careNetworkBloc.state
+                                              is CareNetworkInitial) {
+                                        List<FollowedPatient> patients = [];
+                                        try {
+                                          final dashboardState = context
+                                              .read<DashboardBloc>()
+                                              .state;
+                                          if (dashboardState
+                                              is DashboardLoaded) {
+                                            patients = dashboardState.patients;
+                                          } else if (dashboardState
+                                              is DashboardLoading) {
+                                            patients =
+                                                dashboardState.patients ?? [];
+                                          } else if (dashboardState
+                                              is DashboardError) {
+                                            patients =
+                                                dashboardState.patients ?? [];
+                                          }
+                                        } catch (_) {}
+                                        careNetworkBloc.add(
+                                          FetchCareNetwork(
+                                            state.currentUserId,
+                                            patients: patients,
+                                          ),
+                                        );
+                                      }
+
+                                      context.pushNamed(
+                                        'user_detail',
+                                        pathParameters: {
+                                          'id': memory.uploaderId,
+                                        },
+                                        queryParameters: {
+                                          if (state.patientId.isNotEmpty)
+                                            'patientId': state.patientId,
+                                        },
+                                        extra: {
+                                          'bloc': ?careNetworkBloc,
+                                          'user': fallbackUser,
+                                          'memoryBloc': parentMemoryBloc,
+                                          'isPatientView': false,
+                                          'isCurrentUserAdmin':
+                                              state.isPrimaryAdmin,
+                                        },
+                                      );
+                                    } else {
+                                      context.pushNamed(
+                                        'user_detail',
+                                        pathParameters: {
+                                          'id': memory.uploaderId,
+                                        },
+                                        queryParameters: {
+                                          if (state.patientId.isNotEmpty)
+                                            'patientId': state.patientId,
+                                        },
+                                        extra: {
+                                          'user': fallbackUser,
+                                          'memoryBloc': parentMemoryBloc,
+                                          'isPatientView': true,
+                                        },
+                                      );
+                                    }
+                                  };
+
                             if (memory.contentType == MemoryContentType.voice) {
                               return AudioPostCard(
                                 memory: memory,
                                 canDelete: canDelete,
                                 onDelete: onDelete,
+                                onAuthorTap: onAuthorTap,
                               );
                             }
                             return TextPostCard(
                               memory: memory,
                               canDelete: canDelete,
                               onDelete: onDelete,
+                              onAuthorTap: onAuthorTap,
                             );
                           },
                         ),

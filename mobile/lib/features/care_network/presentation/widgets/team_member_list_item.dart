@@ -7,7 +7,6 @@ class TeamMemberListItem extends StatelessWidget {
   final CareTeamMember member;
   final bool isMe;
   final bool isCurrentUserAdmin;
-  final VoidCallback? onRemovePressed;
   final VoidCallback? onTap;
 
   const TeamMemberListItem({
@@ -15,23 +14,15 @@ class TeamMemberListItem extends StatelessWidget {
     required this.member,
     required this.isMe,
     required this.isCurrentUserAdmin,
-    this.onRemovePressed,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final String formattedDate = DateFormat('dd.MM.yyyy').format(member.joinedAt);
-
-    final Widget? trailingWidget = member.role.toLowerCase() == 'patient'
-        ? null
-        : (isCurrentUserAdmin && !isMe
-            ? IconButton(
-                icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
-                onPressed: onRemovePressed,
-              )
-            : const Icon(Icons.chevron_right));
+    final String formattedDate = DateFormat(
+      'dd.MM.yyyy',
+    ).format(member.joinedAt);
 
     return Card(
       elevation: 0,
@@ -71,8 +62,9 @@ class TeamMemberListItem extends StatelessWidget {
                         Expanded(
                           child: Text(
                             member.fullName,
-                            style: theme.textTheme.bodyLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                         if (isMe)
@@ -117,10 +109,8 @@ class TeamMemberListItem extends StatelessWidget {
                   ],
                 ),
               ),
-              if (trailingWidget != null) ...[
-                const SizedBox(width: 8),
-                trailingWidget,
-              ],
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right),
             ],
           ),
         ),

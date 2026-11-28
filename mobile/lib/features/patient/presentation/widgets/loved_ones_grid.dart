@@ -6,7 +6,7 @@ import '../../domain/entities/loved_one.dart';
 class LovedOnesGrid extends StatelessWidget {
   final List<LovedOne> lovedOnes;
   final BoxConstraints constraints;
-  final ValueChanged<String> onMemoryPersonTapped;
+  final ValueChanged<LovedOne> onMemoryPersonTapped;
 
   const LovedOnesGrid({
     super.key,
@@ -65,7 +65,7 @@ class LovedOnesGrid extends StatelessWidget {
 
         return AppCard(
           padding: EdgeInsets.zero,
-          onTap: () => onMemoryPersonTapped(p.fullName),
+          onTap: () => onMemoryPersonTapped(p),
           child: Column(
             children: [
               Expanded(
