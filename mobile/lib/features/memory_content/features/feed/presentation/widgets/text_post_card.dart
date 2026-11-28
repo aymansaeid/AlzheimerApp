@@ -10,12 +10,14 @@ class TextPostCard extends StatelessWidget {
   final MemoryContent memory;
   final bool canDelete;
   final VoidCallback? onDelete;
+  final VoidCallback? onAuthorTap;
 
   const TextPostCard({
     super.key,
     required this.memory,
     this.canDelete = false,
     this.onDelete,
+    this.onAuthorTap,
   });
 
   factory TextPostCard.fromPost({
@@ -23,6 +25,7 @@ class TextPostCard extends StatelessWidget {
     required Post post,
     bool canDelete = false,
     VoidCallback? onDelete,
+    VoidCallback? onAuthorTap,
   }) {
     return TextPostCard(
       key: key,
@@ -40,6 +43,7 @@ class TextPostCard extends StatelessWidget {
       ),
       canDelete: canDelete,
       onDelete: onDelete,
+      onAuthorTap: onAuthorTap,
     );
   }
 
@@ -75,6 +79,7 @@ class TextPostCard extends StatelessWidget {
             createdAt: createdAt,
             canDelete: canDelete,
             onDelete: onDelete,
+            onProfileTap: onAuthorTap,
           ),
           if (hasImage) ...[
             ConstrainedBox(
