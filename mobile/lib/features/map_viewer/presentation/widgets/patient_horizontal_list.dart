@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/app_cached_image.dart';
 import '../../domain/entities/patient_entity.dart';
 
 class PatientHorizontalList extends StatelessWidget {
@@ -45,10 +46,14 @@ class PatientHorizontalList extends StatelessWidget {
       width: 44,
       height: 44,
       child: ClipOval(
-        child: Image.network(
-          trimmedUrl,
+        child: AppCachedImage(
+          imageUrl: trimmedUrl,
+          width: 44,
+          height: 44,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => fallback,
+          maxDiskDimension: 512,
+          placeholderBuilder: (_) => fallback,
+          errorBuilder: (_) => fallback,
         ),
       ),
     );

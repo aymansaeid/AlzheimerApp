@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'app_cached_image.dart';
+
 /// Shared circular profile picture widget used across auth and profile screens.
 ///
 /// Displays [imageFile] if present, otherwise [imageUrl], or falls back to
@@ -143,21 +145,19 @@ class ProfilePictureWidget extends StatelessWidget {
     }
 
     if (imageUrl != null && imageUrl!.isNotEmpty) {
-      return Image.network(
-        imageUrl!,
+      return AppCachedImage(
+        imageUrl: imageUrl!,
         width: size,
         height: size,
         fit: BoxFit.cover,
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) return child;
-          return Center(
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: theme.colorScheme.primary,
-            ),
-          );
-        },
-        errorBuilder: (context, error, stackTrace) => _buildFallback(theme),
+        maxDiskDimension: 800,
+        placeholderBuilder: (context) => Center(
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: theme.colorScheme.primary,
+          ),
+        ),
+        errorBuilder: (context) => _buildFallback(theme),
       );
     }
 

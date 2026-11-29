@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
+import 'package:mobile/core/cache/app_image_cache_manager.dart';
 import 'package:mobile/core/di/injection.dart';
 import 'package:mobile/core/errors/exceptions.dart';
 import 'package:mobile/core/errors/failures.dart';
@@ -81,10 +82,18 @@ class ProfileRepositoryImpl implements ProfileRepository {
         folderPath: 'profile_pictures',
       );
 
+      final previousUrl = await _secureStorage.read(key: 'user_avatar_url');
+
       await _remoteDataSource.updateProfile(
         ProfileUpdateEntity(profilePhotoUrl: downloadUrl),
       );
       await _secureStorage.write(key: 'user_avatar_url', value: downloadUrl);
+
+      if (previousUrl != null &&
+          previousUrl.isNotEmpty &&
+          previousUrl != downloadUrl) {
+        await AppImageCacheManager.evictUrl(previousUrl);
+      }
 
       return Right(downloadUrl);
     } on ServerException catch (e) {
@@ -104,6 +113,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
         const ProfileUpdateEntity(profilePhotoUrl: ''),
       );
       await _secureStorage.delete(key: 'user_avatar_url');
+      await AppImageCacheManager.evictUrl(currentAvatarUrl);
       return const Right(null);
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));

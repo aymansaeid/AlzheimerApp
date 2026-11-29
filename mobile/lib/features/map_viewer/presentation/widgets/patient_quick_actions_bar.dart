@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/utils/safe_zone_calculator.dart';
+import '../../../../core/widgets/app_cached_image.dart';
 import '../../domain/entities/patient_entity.dart';
 import '../../domain/entities/safe_zone_entity.dart';
 import 'map_app_picker_sheet.dart';
@@ -59,10 +60,14 @@ class PatientQuickActionsBar extends StatelessWidget {
       width: radius * 2,
       height: radius * 2,
       child: ClipOval(
-        child: Image.network(
-          trimmedUrl,
+        child: AppCachedImage(
+          imageUrl: trimmedUrl,
+          width: radius * 2,
+          height: radius * 2,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => fallback,
+          maxDiskDimension: 512,
+          placeholderBuilder: (_) => fallback,
+          errorBuilder: (_) => fallback,
         ),
       ),
     );

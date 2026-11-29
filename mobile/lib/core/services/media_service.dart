@@ -6,7 +6,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:injectable/injectable.dart';
 
 abstract class MediaService {
-  Future<File?> pickAndCropImage({ImageSource source = ImageSource.gallery});
+  Future<File?> pickAndCropImage({
+    ImageSource source = ImageSource.gallery,
+    double maxWidth = 1080,
+    double maxHeight = 1080,
+    int imageQuality = 85,
+  });
 }
 
 @LazySingleton(as: MediaService)
@@ -19,13 +24,18 @@ class MediaServiceImpl implements MediaService {
   @override
   Future<File?> pickAndCropImage({
     ImageSource source = ImageSource.gallery,
+    double maxWidth = 1080,
+    double maxHeight = 1080,
+    int imageQuality = 85,
   }) async {
     // 1. Kamera veya galeriden görsel seçimi
     // Kamera seçildiğinde native kamera overlay olarak açılır ve çekim sonrası
     // native önizleme (İptal / Fotoğrafı Kullan) ekranı gösterilir.
     final XFile? pickedFile = await _picker.pickImage(
       source: source,
-      imageQuality: 85,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+      imageQuality: imageQuality,
       preferredCameraDevice: CameraDevice.front,
     );
 
@@ -34,6 +44,9 @@ class MediaServiceImpl implements MediaService {
     // 2. Seçilen görseli hemen kırpma penceresine yönlendirme
     final CroppedFile? croppedFile = await _cropper.cropImage(
       sourcePath: pickedFile.path,
+      maxWidth: maxWidth.toInt(),
+      maxHeight: maxHeight.toInt(),
+      compressQuality: imageQuality,
       uiSettings: [
         AndroidUiSettings(
           toolbarTitle: 'Fotoğrafı Kırp',

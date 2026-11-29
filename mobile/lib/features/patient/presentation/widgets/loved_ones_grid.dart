@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_cached_image.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../domain/entities/loved_one.dart';
@@ -70,16 +71,14 @@ class LovedOnesGrid extends StatelessWidget {
             children: [
               Expanded(
                 child: hasPhoto
-                    ? Image.network(
-                        trimmedUrl,
+                    ? AppCachedImage(
+                        imageUrl: trimmedUrl,
                         width: double.infinity,
                         height: double.infinity,
                         fit: BoxFit.cover,
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return fallback;
-                        },
-                        errorBuilder: (context, error, stackTrace) => fallback,
+                        maxDiskDimension: 800,
+                        placeholderBuilder: (_) => fallback,
+                        errorBuilder: (_) => fallback,
                       )
                     : fallback,
               ),

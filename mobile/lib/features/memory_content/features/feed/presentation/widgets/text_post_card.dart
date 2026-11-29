@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/app_cached_image.dart';
 
 import '../../domain/entities/memory_content.dart';
 import '../../domain/entities/post.dart';
@@ -103,21 +104,12 @@ class TextPostCard extends StatelessWidget {
                 width: double.infinity,
                 child: _isLocalFile(trimmedFileUrl)
                     ? Image.file(File(trimmedFileUrl), fit: BoxFit.cover)
-                    : Image.network(
-                        trimmedFileUrl,
+                    : AppCachedImage(
+                        imageUrl: trimmedFileUrl,
                         fit: BoxFit.cover,
-                        frameBuilder:
-                            (context, child, frame, wasSynchronouslyLoaded) {
-                          if (wasSynchronouslyLoaded || frame != null) {
-                            return child;
-                          }
-                          return _buildImagePlaceholder();
-                        },
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return _buildImagePlaceholder();
-                        },
-                        errorBuilder: (context, error, stackTrace) => Container(
+                        maxDiskDimension: 1440,
+                        placeholderBuilder: (_) => _buildImagePlaceholder(),
+                        errorBuilder: (_) => Container(
                           height: 220,
                           width: double.infinity,
                           color: Colors.grey.shade200,
