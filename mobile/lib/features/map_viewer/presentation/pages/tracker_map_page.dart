@@ -65,6 +65,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
   bool _hasAutoCentered = false;
   bool _isCenteredOnFollower = false;
   bool _isPatientOverviewMode = false;
+  bool _hasPromptedLocation = false;
   String? _focusedSafeZoneId;
 
   @override
@@ -99,9 +100,9 @@ class _TrackerMapViewState extends State<_TrackerMapView>
 
     if (status == LocationAccessStatus.granted) {
       if (context.read<TrackerMapBloc>().state.followerLocation == null) {
-        context
-            .read<TrackerMapBloc>()
-            .add(const FollowerLocationTrackingRequested());
+        context.read<TrackerMapBloc>().add(
+          const FollowerLocationTrackingRequested(),
+        );
       }
       return;
     }
@@ -110,9 +111,9 @@ class _TrackerMapViewState extends State<_TrackerMapView>
       _hasPromptedLocation = true;
       final granted = await _showLocationPermissionSheet(status);
       if (granted == true && mounted) {
-        context
-            .read<TrackerMapBloc>()
-            .add(const FollowerLocationTrackingRequested());
+        context.read<TrackerMapBloc>().add(
+          const FollowerLocationTrackingRequested(),
+        );
       }
     }
   }
@@ -124,9 +125,9 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     if (!mounted) return;
 
     if (status == LocationAccessStatus.granted) {
-      context
-          .read<TrackerMapBloc>()
-          .add(const FollowerLocationTrackingRequested());
+      context.read<TrackerMapBloc>().add(
+        const FollowerLocationTrackingRequested(),
+      );
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Konumunuz alınıyor...')),
       );
@@ -135,9 +136,9 @@ class _TrackerMapViewState extends State<_TrackerMapView>
 
     final granted = await _showLocationPermissionSheet(status);
     if (granted == true && mounted) {
-      context
-          .read<TrackerMapBloc>()
-          .add(const FollowerLocationTrackingRequested());
+      context.read<TrackerMapBloc>().add(
+        const FollowerLocationTrackingRequested(),
+      );
     }
   }
 
