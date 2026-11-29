@@ -7,11 +7,13 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/utils/safe_zone_calculator.dart';
 import '../../../caregiver/domain/entities/followed_patient.dart';
 import '../../../caregiver/presentation/bloc/dashboard_bloc.dart';
+import '../../../location_tracking/data/services/location_permission_service.dart';
 import '../../domain/entities/patient_entity.dart';
 import '../../domain/entities/safe_zone_entity.dart';
 import '../bloc/tracker_map_bloc.dart';
 import '../bloc/tracker_map_event.dart';
 import '../bloc/tracker_map_state.dart';
+import '../widgets/caregiver_location_permission_sheet.dart';
 import '../widgets/expandable_patient_marker.dart';
 import '../widgets/follower_location_marker.dart';
 import '../widgets/patient_horizontal_list.dart';
@@ -51,8 +53,10 @@ class _TrackerMapView extends StatefulWidget {
 }
 
 class _TrackerMapViewState extends State<_TrackerMapView>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final MapController _mapController = MapController();
+  final LocationPermissionService _locationPermissionService =
+      getIt<LocationPermissionService>();
 
   final LatLng _cameraCenter = const LatLng(40.9880, 29.0255);
   final double _cameraZoom = 14.5;
@@ -66,12 +70,90 @@ class _TrackerMapViewState extends State<_TrackerMapView>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final bloc = context.read<TrackerMapBloc>();
     if (bloc.state.status == TrackerMapStatus.initial) {
       bloc.add(TrackerMapStarted(initialPatientId: widget.initialPatientId));
     } else if (widget.initialPatientId != null) {
       bloc.add(PatientSelected(widget.initialPatientId));
     }
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _checkFollowerLocationPermission(promptIfDenied: true),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkFollowerLocationPermission(promptIfDenied: false);
+    }
+  }
+
+  Future<void> _checkFollowerLocationPermission({
+    required bool promptIfDenied,
+  }) async {
+    final status = await _locationPermissionService.checkStatus(
+      requireAlways: false,
+    );
+    if (!mounted) return;
+
+    if (status == LocationAccessStatus.granted) {
+      if (context.read<TrackerMapBloc>().state.followerLocation == null) {
+        context
+            .read<TrackerMapBloc>()
+            .add(const FollowerLocationTrackingRequested());
+      }
+      return;
+    }
+
+    if (promptIfDenied && !_hasPromptedLocation) {
+      _hasPromptedLocation = true;
+      final granted = await _showLocationPermissionSheet(status);
+      if (granted == true && mounted) {
+        context
+            .read<TrackerMapBloc>()
+            .add(const FollowerLocationTrackingRequested());
+      }
+    }
+  }
+
+  Future<void> _handleCenterWithoutLocation() async {
+    final status = await _locationPermissionService.checkStatus(
+      requireAlways: false,
+    );
+    if (!mounted) return;
+
+    if (status == LocationAccessStatus.granted) {
+      context
+          .read<TrackerMapBloc>()
+          .add(const FollowerLocationTrackingRequested());
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Konumunuz alınıyor...')),
+      );
+      return;
+    }
+
+    final granted = await _showLocationPermissionSheet(status);
+    if (granted == true && mounted) {
+      context
+          .read<TrackerMapBloc>()
+          .add(const FollowerLocationTrackingRequested());
+    }
+  }
+
+  Future<bool?> _showLocationPermissionSheet(LocationAccessStatus status) {
+    return showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => CaregiverLocationPermissionSheet(
+        initialStatus: status,
+        permissionService: _locationPermissionService,
+      ),
+    );
   }
 
   @override
@@ -309,6 +391,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _mapRotationNotifier.dispose();
     _mapZoomNotifier.dispose();
     _safeZoneRadiusNotifier.dispose();
@@ -805,8 +888,13 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                         backgroundColor: Colors.white,
                         foregroundColor: Colors.blueAccent,
                         tooltip: 'Konumuma Odaklan',
-                        onPressed: () =>
-                            _centerOnFollower(state.followerLocation),
+                        onPressed: () {
+                          if (state.followerLocation != null) {
+                            _centerOnFollower(state.followerLocation);
+                          } else {
+                            _handleCenterWithoutLocation();
+                          }
+                        },
                         child: const Icon(Icons.my_location),
                       ),
                     ],

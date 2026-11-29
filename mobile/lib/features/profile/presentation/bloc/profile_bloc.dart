@@ -54,6 +54,8 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     try {
       final imageFile = await _mediaService.pickAndCropImage(
         source: event.source,
+        maxWidth: 800,
+        maxHeight: 800,
       );
       if (imageFile == null) return;
 

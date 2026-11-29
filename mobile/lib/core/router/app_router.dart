@@ -23,6 +23,8 @@ import '../../features/medication/presentation/bloc/medicine_bloc.dart';
 import '../../features/medication/presentation/bloc/medicine_event.dart';
 import '../../features/memory_content/features/feed/presentation/bloc/memory_bloc.dart';
 import '../../features/caregiver/presentation/bloc/dashboard_bloc.dart';
+import '../../features/onboarding/domain/repositories/app_onboarding_repository.dart';
+import '../../features/onboarding/presentation/pages/app_onboarding_screen.dart';
 import '../../features/onboarding/presentation/pages/patient_setup_screen.dart';
 import '../../features/onboarding/presentation/pages/caregiver_setup_screen.dart';
 import '../di/injection.dart';
@@ -31,7 +33,6 @@ import '../../features/auth/presentation/bloc/auth_state.dart';
 import '../../features/care_network/presentation/bloc/care_network_bloc.dart';
 import '../../features/map_viewer/presentation/bloc/tracker_map_bloc.dart';
 import '../../features/map_viewer/presentation/pages/tracker_map_page.dart';
-import '../../features/map_viewer/presentation/widgets/patient_location_guard.dart';
 import '../../features/notifications/presentation/pages/notifications_screen.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
@@ -52,12 +53,24 @@ final appRouter = GoRouter(
     // Token is being checked or state of token is getting from backend
     // User must be in the /splash screen
     if (authState is AuthInitial || authState is AuthLoading) {
-      return (currentLocation == '/splash' || isAtAuthPage) ? null : '/splash';
+      return (currentLocation == '/splash' ||
+              isAtAuthPage ||
+              currentLocation == '/onboarding')
+          ? null
+          : '/splash';
     }
 
     // 2. The login failed or getted an error
     // (AuthError or AuthUnauthenticated)
     if (authState is AuthUnauthenticated || authState is AuthError) {
+      final hasSeenOnboarding =
+          getIt<AppOnboardingRepository>().isOnboardingCompletedSync;
+      if (!hasSeenOnboarding) {
+        return currentLocation == '/onboarding' ? null : '/onboarding';
+      }
+      if (currentLocation == '/onboarding') {
+        return '/login';
+      }
       // is it already at the login page? If yes, do not redirect
       // if not redirect to the login page
       return isAtAuthPage ? null : '/login';
@@ -69,6 +82,7 @@ final appRouter = GoRouter(
       // redirect to the appropriate dashboard based on the user's role
       final shouldRedirectToHome =
           isAtAuthPage ||
+          currentLocation == '/onboarding' ||
           currentLocation == '/splash' ||
           currentLocation == '/';
 
@@ -91,6 +105,11 @@ final appRouter = GoRouter(
       path: '/splash',
       name: 'splash',
       builder: (context, state) => const SplashScreen(),
+    ),
+    GoRoute(
+      path: '/onboarding',
+      name: 'app_onboarding',
+      builder: (context, state) => const AppOnboardingScreen(),
     ),
     GoRoute(
       path: '/login',
@@ -207,9 +226,7 @@ final appRouter = GoRouter(
           BlocProvider(create: (_) => getIt<MedicineBloc>()),
           BlocProvider(create: (_) => getIt<MemoryBloc>()),
         ],
-        child: PatientLocationGuard(
-          child: PatientLayout(navigationShell: navigationShell),
-        ),
+        child: PatientLayout(navigationShell: navigationShell),
       ),
       branches: [
         StatefulShellBranch(

@@ -17,6 +17,7 @@ class NotificationService {
 
   final StreamController<String> _careTeamUpdatedController =
       StreamController<String>.broadcast();
+  bool _hasSyncedFcmToken = false;
 
   /// Emits FCM `type` (`ROLE_UPDATED`, `CARE_TEAM_REMOVED`, `CARE_TEAM_JOINED`)
   /// when care-team membership or primary-admin status changes.
@@ -28,19 +29,38 @@ class NotificationService {
   );
 
   Future<void> initialize() async {
-    // 1. Bildirim İzni İste
-    final isGranted = await _repository.requestPermission();
-    debugPrint('Notification Permission Granted: $isGranted');
-
-    // 2. Token Değişimi Dinleyicisi
+    // 1. Token Değişimi Dinleyicisi
     _repository.onTokenRefresh.listen(_handleTokenRefresh);
 
-    // 3. Uygulama ÖN PLANDAYKEN (Foreground) Gelen Mesajlar
+    // 2. Uygulama ÖN PLANDAYKEN (Foreground) Gelen Mesajlar
     _repository.onForegroundMessage.listen(_handleForegroundMessage);
 
-    // 4. Uygulama ARKAPLANDAYKEN Bildirime Tıklanarak Açılma
+    // 3. Uygulama ARKAPLANDAYKEN Bildirime Tıklanarak Açılma
     _repository.onMessageOpenedApp.listen(_handleNotificationClick);
   }
+
+  /// Kullanıcı giriş yapmışsa ve bildirim izni verilmişse mevcut FCM token'ı backend ile senkronize eder.
+  Future<void> syncFcmTokenIfAuthenticated({bool force = false}) async {
+    if (_hasSyncedFcmToken && !force) return;
+
+    final token = await _secureStorage.read(key: 'jwt_token');
+    if (token == null || token.isEmpty) return;
+
+    final hasPermission = await _repository.checkPermissionStatus();
+    if (!hasPermission) return;
+
+    try {
+      final fcmToken = await _repository.getDeviceToken();
+      if (fcmToken != null && fcmToken.isNotEmpty) {
+        await getIt<AuthRepository>().updateFcmToken(fcmToken);
+        _hasSyncedFcmToken = true;
+      }
+    } catch (e) {
+      debugPrint('FCM Sync Error: $e');
+    }
+  }
+
+  void resetFcmSyncState() => _hasSyncedFcmToken = false;
 
   // Token yenilenirse ve kullanıcı login ise backend'e gönder
   Future<void> _handleTokenRefresh(String newToken) async {
