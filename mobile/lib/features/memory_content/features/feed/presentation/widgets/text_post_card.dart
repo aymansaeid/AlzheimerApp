@@ -50,10 +50,25 @@ class TextPostCard extends StatelessWidget {
   bool _isLocalFile(String path) =>
       !path.startsWith('http://') && !path.startsWith('https://');
 
+  Widget _buildImagePlaceholder() {
+    return Container(
+      height: 220,
+      width: double.infinity,
+      color: Colors.grey.shade200,
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.image_outlined,
+        size: 40,
+        color: Colors.grey.shade400,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final trimmedFileUrl = memory.fileUrl.trim();
     final hasImage =
-        memory.fileUrl.isNotEmpty &&
+        trimmedFileUrl.isNotEmpty &&
         (memory.contentType == MemoryContentType.photo ||
             memory.contentType == MemoryContentType.identityCard);
     final hasTitle = memory.title != null && memory.title!.trim().isNotEmpty;
@@ -86,13 +101,25 @@ class TextPostCard extends StatelessWidget {
               constraints: const BoxConstraints(maxHeight: 350),
               child: SizedBox(
                 width: double.infinity,
-                child: _isLocalFile(memory.fileUrl)
-                    ? Image.file(File(memory.fileUrl), fit: BoxFit.cover)
+                child: _isLocalFile(trimmedFileUrl)
+                    ? Image.file(File(trimmedFileUrl), fit: BoxFit.cover)
                     : Image.network(
-                        memory.fileUrl,
+                        trimmedFileUrl,
                         fit: BoxFit.cover,
+                        frameBuilder:
+                            (context, child, frame, wasSynchronouslyLoaded) {
+                          if (wasSynchronouslyLoaded || frame != null) {
+                            return child;
+                          }
+                          return _buildImagePlaceholder();
+                        },
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return _buildImagePlaceholder();
+                        },
                         errorBuilder: (context, error, stackTrace) => Container(
-                          height: 200,
+                          height: 220,
+                          width: double.infinity,
                           color: Colors.grey.shade200,
                           alignment: Alignment.center,
                           child: const Icon(
