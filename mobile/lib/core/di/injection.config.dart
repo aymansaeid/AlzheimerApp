@@ -180,22 +180,32 @@ import '../../features/notifications/domain/usecases/mark_all_alerts_as_read.dar
     as _i224;
 import '../../features/notifications/presentation/bloc/alert_bloc.dart'
     as _i181;
-import '../../features/notifications/presentation/bloc/notification_permission_cubit.dart'
-    as _i1030;
 import '../../features/notifications/service/notification_service.dart'
     as _i105;
+import '../../features/onboarding/data/datasources/app_onboarding_local_data_source.dart'
+    as _i866;
 import '../../features/onboarding/data/datasources/follower_remote_data_source.dart'
     as _i237;
+import '../../features/onboarding/data/repositories/app_onboarding_repository_impl.dart'
+    as _i662;
 import '../../features/onboarding/data/repositories/follower_repository_impl.dart'
     as _i813;
+import '../../features/onboarding/domain/repositories/app_onboarding_repository.dart'
+    as _i180;
 import '../../features/onboarding/domain/repositories/follower_repository.dart'
     as _i1019;
 import '../../features/onboarding/domain/usecases/accept_invite_usecase.dart'
     as _i702;
 import '../../features/onboarding/domain/usecases/check_has_admin_usecase.dart'
     as _i411;
+import '../../features/onboarding/domain/usecases/check_onboarding_status_usecase.dart'
+    as _i462;
+import '../../features/onboarding/domain/usecases/complete_onboarding_usecase.dart'
+    as _i360;
 import '../../features/onboarding/domain/usecases/generate_invite_usecase.dart'
     as _i470;
+import '../../features/onboarding/presentation/bloc/app_onboarding/app_onboarding_cubit.dart'
+    as _i429;
 import '../../features/onboarding/presentation/bloc/caregiver_setup/caregiver_setup_bloc.dart'
     as _i454;
 import '../../features/onboarding/presentation/bloc/patient_setup/patient_setup_bloc.dart'
@@ -210,6 +220,18 @@ import '../../features/patient/domain/usecases/get_patient_dashboard_usecase.dar
     as _i647;
 import '../../features/patient/presentation/bloc/patient_dashboard_bloc.dart'
     as _i490;
+import '../../features/permission_overlay/data/repositories/permission_overlay_repository_impl.dart'
+    as _i723;
+import '../../features/permission_overlay/domain/repositories/permission_overlay_repository.dart'
+    as _i261;
+import '../../features/permission_overlay/domain/usecases/check_required_permissions_usecase.dart'
+    as _i304;
+import '../../features/permission_overlay/domain/usecases/open_permission_settings_usecase.dart'
+    as _i351;
+import '../../features/permission_overlay/domain/usecases/request_required_permission_usecase.dart'
+    as _i431;
+import '../../features/permission_overlay/presentation/bloc/permission_overlay_cubit.dart'
+    as _i920;
 import '../../features/profile/data/datasources/profile_remote_data_source.dart'
     as _i847;
 import '../../features/profile/data/repositories/profile_repository_impl.dart'
@@ -278,6 +300,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i669.TrackingRemoteDataSource>(
       () => _i669.TrackingRemoteDataSourceImpl(gh<_i361.Dio>()),
+    );
+    gh.lazySingleton<_i866.AppOnboardingLocalDataSource>(
+      () => _i866.AppOnboardingLocalDataSourceImpl(),
     );
     gh.lazySingleton<_i237.FollowerRemoteDataSource>(
       () => _i237.FollowerRemoteDataSourceImpl(gh<_i361.Dio>()),
@@ -404,6 +429,11 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i472.MemoryRepository>(),
       ),
     );
+    gh.lazySingleton<_i180.AppOnboardingRepository>(
+      () => _i662.AppOnboardingRepositoryImpl(
+        gh<_i866.AppOnboardingLocalDataSource>(),
+      ),
+    );
     gh.lazySingleton<_i400.AddPostUseCase>(
       () => _i400.AddPostUseCase(gh<_i315.FeedRepository>()),
     );
@@ -472,11 +502,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i941.RegisterUseCase>(
       () => _i941.RegisterUseCase(gh<_i787.AuthRepository>()),
     );
-    gh.factory<_i1030.NotificationPermissionCubit>(
-      () => _i1030.NotificationPermissionCubit(
-        gh<_i1068.NotificationRepository>(),
-      ),
-    );
     gh.lazySingleton<_i233.PatientRepository>(
       () => _i814.PatientRepositoryImpl(gh<_i1012.PatientRemoteDataSource>()),
     );
@@ -509,6 +534,13 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i647.GetPatientDashboardUseCase>(
       () => _i647.GetPatientDashboardUseCase(gh<_i233.PatientRepository>()),
+    );
+    gh.lazySingleton<_i261.PermissionOverlayRepository>(
+      () => _i723.PermissionOverlayRepositoryImpl(
+        gh<_i960.LocationPermissionService>(),
+        gh<_i1068.NotificationRepository>(),
+        gh<_i105.NotificationService>(),
+      ),
     );
     gh.factory<_i181.AlertBloc>(
       () => _i181.AlertBloc(
@@ -565,6 +597,30 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i165.PermissionService>(),
         gh<_i314.FileStorageRepository>(),
       ),
+    );
+    gh.factory<_i304.CheckRequiredPermissionsUseCase>(
+      () => _i304.CheckRequiredPermissionsUseCase(
+        gh<_i261.PermissionOverlayRepository>(),
+      ),
+    );
+    gh.factory<_i351.OpenPermissionSettingsUseCase>(
+      () => _i351.OpenPermissionSettingsUseCase(
+        gh<_i261.PermissionOverlayRepository>(),
+      ),
+    );
+    gh.factory<_i431.RequestRequiredPermissionUseCase>(
+      () => _i431.RequestRequiredPermissionUseCase(
+        gh<_i261.PermissionOverlayRepository>(),
+      ),
+    );
+    gh.factory<_i462.CheckOnboardingStatusUseCase>(
+      () => _i462.CheckOnboardingStatusUseCase(
+        gh<_i180.AppOnboardingRepository>(),
+      ),
+    );
+    gh.factory<_i360.CompleteOnboardingUseCase>(
+      () =>
+          _i360.CompleteOnboardingUseCase(gh<_i180.AppOnboardingRepository>()),
     );
     gh.factory<_i784.RecordAudioCubit>(
       () => _i784.RecordAudioCubit(
@@ -643,6 +699,12 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i470.GenerateInviteUseCase>(),
       ),
     );
+    gh.factoryParam<_i429.AppOnboardingCubit, int?, dynamic>(
+      (totalPages, _) => _i429.AppOnboardingCubit(
+        gh<_i360.CompleteOnboardingUseCase>(),
+        totalPages: totalPages,
+      ),
+    );
     gh.factory<_i100.CareNetworkBloc>(
       () => _i100.CareNetworkBloc(
         getCareTeamUseCase: gh<_i240.GetCareTeamUseCase>(),
@@ -651,6 +713,15 @@ extension GetItInjectableX on _i174.GetIt {
         leaveTeamUseCase: gh<_i1027.LeaveTeamUseCase>(),
         acceptInviteUseCase: gh<_i702.AcceptInviteUseCase>(),
         transferAdminUseCase: gh<_i754.TransferAdminUseCase>(),
+      ),
+    );
+    gh.lazySingleton<_i920.PermissionOverlayCubit>(
+      () => _i920.PermissionOverlayCubit(
+        gh<_i304.CheckRequiredPermissionsUseCase>(),
+        gh<_i431.RequestRequiredPermissionUseCase>(),
+        gh<_i351.OpenPermissionSettingsUseCase>(),
+        gh<_i261.PermissionOverlayRepository>(),
+        gh<_i105.NotificationService>(),
       ),
     );
     gh.factory<_i469.ProfileBloc>(

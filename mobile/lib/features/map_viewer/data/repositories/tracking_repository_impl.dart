@@ -213,7 +213,7 @@ class TrackingRepositoryImpl implements ITrackingRepository {
   Stream<LatLng> getFollowerLocationStream() async* {
     try {
       final status =
-          await _permissionService.requestPermission(requireAlways: false);
+          await _permissionService.checkStatus(requireAlways: false);
       if (status != LocationAccessStatus.granted) {
         return;
       }

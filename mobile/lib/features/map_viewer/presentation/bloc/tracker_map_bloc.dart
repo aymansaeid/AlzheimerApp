@@ -25,6 +25,7 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
   final GetFollowerLocationStreamUseCase _getFollowerLocationStreamUseCase;
 
   bool _streamsStarted = false;
+  bool _followerLocationActive = false;
 
   TrackerMapBloc(
     this._watchTrackedPatientsUseCase,
@@ -41,6 +42,7 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
     on<SafeZoneSaved>(_onSafeZoneSaved);
     on<SafeZoneRemoved>(_onSafeZoneRemoved);
     on<TrackerMapErrorCleared>(_onErrorCleared);
+    on<FollowerLocationTrackingRequested>(_onFollowerLocationTrackingRequested);
   }
 
   @override
@@ -82,11 +84,28 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
           errorMessage: error.toString(),
         ),
       ),
-      emit.forEach<LatLng>(
+      _listenFollowerLocation(emit),
+    ]);
+  }
+
+  Future<void> _onFollowerLocationTrackingRequested(
+    FollowerLocationTrackingRequested event,
+    Emitter<TrackerMapState> emit,
+  ) async {
+    if (_followerLocationActive) return;
+    await _listenFollowerLocation(emit);
+  }
+
+  Future<void> _listenFollowerLocation(Emitter<TrackerMapState> emit) async {
+    _followerLocationActive = true;
+    try {
+      await emit.forEach<LatLng>(
         _getFollowerLocationStreamUseCase(),
         onData: (location) => state.copyWith(followerLocation: location),
-      ),
-    ]);
+      );
+    } finally {
+      _followerLocationActive = false;
+    }
   }
 
   Future<void> _onRefreshRequested(

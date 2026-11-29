@@ -82,3 +82,8 @@ class SafeZoneRemoved extends TrackerMapEvent {
 class TrackerMapErrorCleared extends TrackerMapEvent {
   const TrackerMapErrorCleared();
 }
+
+/// Takipçi konum izni verildiğinde kendi konum stream'ini başlatır
+class FollowerLocationTrackingRequested extends TrackerMapEvent {
+  const FollowerLocationTrackingRequested();
+}
