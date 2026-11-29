@@ -60,6 +60,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
   bool _isMapReady = false;
   bool _hasAutoCentered = false;
   bool _isCenteredOnFollower = false;
+  bool _isPatientOverviewMode = false;
   String? _focusedSafeZoneId;
 
   @override
@@ -94,11 +95,33 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     );
     if (target != null) {
       final hasMissingBanner = state.patients.any((p) => !p.hasSafeZones);
-      _focusOnPatient(target, hasMissingBanner: hasMissingBanner);
+      _focusOnPatientLocation(target, hasMissingBanner: hasMissingBanner);
     }
   }
 
-  void _focusOnPatient(
+  void _focusOnPatientLocation(
+    PatientEntity patient, {
+    required bool hasMissingBanner,
+  }) {
+    if (!_isMapReady) return;
+    _isCenteredOnFollower = false;
+
+    if (patient.currentLocation != null) {
+      _isPatientOverviewMode = false;
+      final currentZoom = _mapController.camera.zoom;
+      _animatedMapMove(
+        patient.currentLocation!,
+        currentZoom < 15.5 ? 15.5 : currentZoom,
+      );
+      return;
+    }
+
+    if (patient.hasSafeZones) {
+      _focusOnPatientOverview(patient, hasMissingBanner: hasMissingBanner);
+    }
+  }
+
+  void _focusOnPatientOverview(
     PatientEntity patient, {
     required bool hasMissingBanner,
   }) {
@@ -106,6 +129,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     _isCenteredOnFollower = false;
 
     if (patient.hasSafeZones) {
+      _isPatientOverviewMode = true;
       const distance = Distance();
       final points = <LatLng>[
         for (final zone in patient.safeZones) ...[
@@ -134,13 +158,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
       return;
     }
 
-    if (patient.currentLocation != null) {
-      final currentZoom = _mapController.camera.zoom;
-      _animatedMapMove(
-        patient.currentLocation!,
-        currentZoom < 15.5 ? 15.5 : currentZoom,
-      );
-    }
+    _focusOnPatientLocation(patient, hasMissingBanner: hasMissingBanner);
   }
 
   void _focusOnSafeZone(
@@ -181,7 +199,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
         (selected.hasSafeZones || selected.currentLocation != null)) {
       _hasAutoCentered = true;
       final hasMissingBanner = state.patients.any((p) => !p.hasSafeZones);
-      _focusOnPatient(selected, hasMissingBanner: hasMissingBanner);
+      _focusOnPatientLocation(selected, hasMissingBanner: hasMissingBanner);
       return;
     }
 
@@ -375,6 +393,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                     if (!state.isEditingSafeZone &&
                         state.selectedPatientId != null) {
                       setState(() => _focusedSafeZoneId = null);
+                      _isPatientOverviewMode = false;
                       bloc.add(const PatientSelected(null));
                     }
                   },
@@ -513,7 +532,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                                         );
                                       }
                                       bloc.add(PatientSelected(patient.id));
-                                      _focusOnPatient(
+                                      _focusOnPatientLocation(
                                         patient,
                                         hasMissingBanner: hasMissingBanner,
                                       );
@@ -542,20 +561,46 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                     patients: state.patients,
                     selectedPatientId: state.selectedPatientId,
                     onPatientTap: (patient) {
-                      if (_focusedSafeZoneId != null) {
+                      final isAlreadySelected =
+                          state.selectedPatientId == patient.id;
+                      final wasFocusedOnSafeZone = _focusedSafeZoneId != null;
+                      if (wasFocusedOnSafeZone) {
                         setState(() => _focusedSafeZoneId = null);
                       }
-                      bloc.add(PatientSelected(patient.id));
+                      if (!isAlreadySelected) {
+                        bloc.add(PatientSelected(patient.id));
+                      }
                       if (patient.currentLocation != null ||
                           patient.hasSafeZones) {
                         final hasMissingBanner = state.patients.any(
                           (p) => !p.hasSafeZones,
                         );
-                        _focusOnPatient(
-                          patient,
-                          hasMissingBanner: hasMissingBanner,
-                        );
+                        final canToggleOverview =
+                            isAlreadySelected &&
+                            !wasFocusedOnSafeZone &&
+                            patient.hasSafeZones &&
+                            patient.currentLocation != null;
+
+                        if (canToggleOverview) {
+                          if (_isPatientOverviewMode) {
+                            _focusOnPatientLocation(
+                              patient,
+                              hasMissingBanner: hasMissingBanner,
+                            );
+                          } else {
+                            _focusOnPatientOverview(
+                              patient,
+                              hasMissingBanner: hasMissingBanner,
+                            );
+                          }
+                        } else {
+                          _focusOnPatientLocation(
+                            patient,
+                            hasMissingBanner: hasMissingBanner,
+                          );
+                        }
                       } else {
+                        _isPatientOverviewMode = false;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
@@ -651,6 +696,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                     canManageSafeZones: canManageSelectedPatient,
                     onClose: () {
                       setState(() => _focusedSafeZoneId = null);
+                      _isPatientOverviewMode = false;
                       bloc.add(const PatientSelected(null));
                     },
                     onAddSafeZone: () {
@@ -673,10 +719,17 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                       );
                       if (_focusedSafeZoneId == zone.id) {
                         setState(() => _focusedSafeZoneId = null);
-                        _focusOnPatient(
-                          selectedPatient,
-                          hasMissingBanner: hasMissingBanner,
-                        );
+                        if (_isPatientOverviewMode) {
+                          _focusOnPatientOverview(
+                            selectedPatient,
+                            hasMissingBanner: hasMissingBanner,
+                          );
+                        } else {
+                          _focusOnPatientLocation(
+                            selectedPatient,
+                            hasMissingBanner: hasMissingBanner,
+                          );
+                        }
                       } else {
                         setState(() => _focusedSafeZoneId = zone.id);
                         _focusOnSafeZone(
