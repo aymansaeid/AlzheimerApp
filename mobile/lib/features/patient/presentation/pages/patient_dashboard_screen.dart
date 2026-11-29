@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import '../../../../core/widgets/avatar_circle.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../care_network/domain/entities/care_team_member.dart';
+import '../../../medication/domain/usecases/get_medicines_usecase.dart';
 import '../../../medication/presentation/bloc/medicine_bloc.dart';
 import '../../../medication/presentation/bloc/medicine_event.dart';
 import '../../../medication/presentation/bloc/medicine_state.dart';
@@ -38,7 +41,30 @@ class PatientDashboardView extends StatelessWidget {
     final theme = Theme.of(context);
 
     return SafeArea(
-      child: BlocBuilder<PatientDashboardBloc, PatientDashboardState>(
+      child: BlocConsumer<PatientDashboardBloc, PatientDashboardState>(
+        listenWhen: (previous, current) {
+          if (current is! PatientDashboardLoaded) return false;
+          if (previous is! PatientDashboardLoaded) {
+            return current.sosFeedbackId > 0;
+          }
+          return previous.sosFeedbackId != current.sosFeedbackId;
+        },
+        listener: (context, state) {
+          if (state is PatientDashboardLoaded &&
+              state.sosFeedbackMessage != null &&
+              state.sosFeedbackMessage!.isNotEmpty) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(state.sosFeedbackMessage!),
+                  backgroundColor: state.sosIsError
+                      ? theme.colorScheme.error
+                      : const Color(0xFF1D9E75),
+                ),
+              );
+          }
+        },
         builder: (context, state) {
           if (state is PatientDashboardLoading ||
               state is PatientDashboardInitial) {
@@ -93,8 +119,13 @@ class PatientDashboardView extends StatelessWidget {
             return RefreshIndicator(
               onRefresh: () async {
                 context.read<PatientDashboardBloc>().add(
-                  LoadPatientDashboardEvent(),
+                  const LoadPatientDashboardEvent(),
                 );
+                final authState = context.read<AuthBloc>().state;
+                if (authState is AuthAuthenticated &&
+                    authState.user.role == 'patient') {
+                  unawaited(getIt<GetMedicinesUseCase>()(authState.user.id));
+                }
               },
               child: Scaffold(
                 appBar: AppBar(toolbarHeight: 0),
@@ -113,7 +144,11 @@ class PatientDashboardView extends StatelessWidget {
                             dashboard.profilePhotoUrl,
                           ),
                           const SizedBox(height: 20),
-                          _buildSOSButton(theme),
+                          _buildSOSButton(
+                            context,
+                            theme,
+                            isSendingSos: state.isSendingSos,
+                          ),
                           const SizedBox(height: 20),
                           const SectionTitle(text: 'Bugünkü İlaçlar'),
                           if (sortedMedicines.isEmpty)
@@ -315,35 +350,58 @@ class PatientDashboardView extends StatelessWidget {
     }
   }
 
-  Widget _buildSOSButton(ThemeData theme) {
+  Widget _buildSOSButton(
+    BuildContext context,
+    ThemeData theme, {
+    required bool isSendingSos,
+  }) {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton.icon(
-        onPressed: () {},
+        onPressed: isSendingSos
+            ? null
+            : () {
+                context.read<PatientDashboardBloc>().add(
+                  const TriggerEmergencySosEvent(),
+                );
+              },
         style: ElevatedButton.styleFrom(
           backgroundColor: theme.colorScheme.error,
           foregroundColor: theme.colorScheme.onError,
+          disabledBackgroundColor: theme.colorScheme.error.withValues(
+            alpha: 0.7,
+          ),
+          disabledForegroundColor: theme.colorScheme.onError,
           padding: const EdgeInsets.symmetric(vertical: 18),
         ),
-        icon: Container(
-          width: 24,
-          height: 24,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white70, width: 2),
-          ),
-          child: const Center(
-            child: Text(
-              '!',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
+        icon: isSendingSos
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: Colors.white,
+                ),
+              )
+            : Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white70, width: 2),
+                ),
+                child: const Center(
+                  child: Text(
+                    '!',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
-        label: const Text('Acil Durum'),
+        label: Text(isSendingSos ? 'Gönderiliyor...' : 'Acil Durum'),
       ),
     );
   }

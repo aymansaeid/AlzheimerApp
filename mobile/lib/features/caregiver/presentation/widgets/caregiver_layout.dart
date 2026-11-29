@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/core/router/app_router.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_state.dart';
 import 'package:mobile/features/care_network/presentation/bloc/care_network_bloc.dart';
 import 'package:mobile/features/care_network/presentation/bloc/care_network_event.dart';
+import 'package:mobile/features/care_network/presentation/bloc/care_network_state.dart';
 import 'package:mobile/features/caregiver/domain/entities/followed_patient.dart';
 import 'package:mobile/features/caregiver/presentation/bloc/dashboard_bloc.dart';
 import 'package:mobile/features/map_viewer/presentation/bloc/tracker_map_bloc.dart';
@@ -14,6 +18,8 @@ import 'package:mobile/features/medication/presentation/bloc/medicine_bloc.dart'
 import 'package:mobile/features/medication/presentation/bloc/medicine_event.dart';
 import 'package:mobile/features/memory_content/features/feed/presentation/bloc/memory_bloc.dart';
 import 'package:mobile/features/memory_content/features/feed/presentation/bloc/memory_event.dart';
+import 'package:mobile/features/notifications/domain/entities/notification_payload.dart';
+import 'package:mobile/features/notifications/service/notification_service.dart';
 import '../../../../core/widgets/app_bottom_nav_bar.dart';
 
 class CaregiverLayout extends StatefulWidget {
@@ -27,16 +33,141 @@ class CaregiverLayout extends StatefulWidget {
 
 class _CaregiverLayoutState extends State<CaregiverLayout>
     with WidgetsBindingObserver {
+  StreamSubscription<NotificationPayload>? _tapSubscription;
+  StreamSubscription<NotificationPayload>? _careTeamSubscription;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final notificationService = getIt<NotificationService>();
+    _tapSubscription = notificationService.onNotificationTap.listen(
+      _handleNotificationTap,
+    );
+    _careTeamSubscription = notificationService.onCareTeamEvent.listen(
+      _handleCareTeamEvent,
+    );
   }
 
   @override
   void dispose() {
+    _tapSubscription?.cancel();
+    _careTeamSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _handleNotificationTap(NotificationPayload payload) {
+    if (!mounted) return;
+
+    switch (payload.actionType) {
+      case NotificationActionType.safeZoneExit:
+      case NotificationActionType.emergencySos:
+        final mapBloc = context.read<TrackerMapBloc>();
+        if (mapBloc.state.status == TrackerMapStatus.initial) {
+          mapBloc.add(TrackerMapStarted(initialPatientId: payload.patientId));
+        } else {
+          mapBloc.add(
+            TrackerMapRefreshRequested(selectPatientId: payload.patientId),
+          );
+        }
+        final dashState = context.read<DashboardBloc>().state;
+        final activeId =
+            payload.patientId ??
+            (dashState is DashboardLoaded ? dashState.summary.patientId : null);
+        if (activeId != null && activeId.isNotEmpty) {
+          context.read<DashboardBloc>().add(
+            LoadDashboard(activeId, silent: true),
+          );
+        }
+
+      case NotificationActionType.medicationMissed:
+        final dashBloc = context.read<DashboardBloc>();
+        final dashState = dashBloc.state;
+        final targetPatientId =
+            payload.patientId ??
+            (dashState is DashboardLoaded ? dashState.summary.patientId : null);
+        if (targetPatientId != null && targetPatientId.isNotEmpty) {
+          if (dashState is DashboardLoaded &&
+              dashState.summary.patientId != targetPatientId) {
+            dashBloc.add(SelectPatient(targetPatientId));
+          } else if (dashState is DashboardInitial ||
+              dashState is DashboardError) {
+            dashBloc.add(LoadDashboard(targetPatientId));
+          }
+          context.read<MedicineBloc>().add(
+            LoadDailyMedicinesEvent(
+              targetPatientId,
+              DateTime.now(),
+              loadMedicinesList: true,
+            ),
+          );
+        }
+
+      case NotificationActionType.careTeamJoined:
+        final cnBloc = context.read<CareNetworkBloc>();
+        if (cnBloc.state is CareNetworkLoaded && payload.patientId != null) {
+          cnBloc.add(RefreshPatientTeam(payload.patientId!));
+        } else {
+          final dashState = context.read<DashboardBloc>().state;
+          if (dashState is DashboardLoaded) {
+            final authState = context.read<AuthBloc>().state;
+            final currentUserId =
+                authState is AuthAuthenticated ? authState.user.id : '';
+            cnBloc.add(
+              FetchCareNetwork(currentUserId, patients: dashState.patients),
+            );
+          }
+        }
+
+      case NotificationActionType.roleUpdated:
+        context.read<DashboardBloc>().add(const RefreshFollowedPatients());
+
+      case NotificationActionType.careTeamRemoved:
+      case NotificationActionType.medicationReminder:
+      case NotificationActionType.unknown:
+        break;
+    }
+  }
+
+  void _handleCareTeamEvent(NotificationPayload payload) {
+    if (!mounted) return;
+
+    if (payload.actionType == NotificationActionType.careTeamJoined) {
+      final cnBloc = context.read<CareNetworkBloc>();
+      if (cnBloc.state is CareNetworkLoaded && payload.patientId != null) {
+        cnBloc.add(RefreshPatientTeam(payload.patientId!));
+      }
+      return;
+    }
+
+    if (payload.actionType == NotificationActionType.careTeamRemoved) {
+      final mapBloc = context.read<TrackerMapBloc>();
+      if (mapBloc.state.status != TrackerMapStatus.initial) {
+        mapBloc.add(const TrackerMapRefreshRequested());
+      }
+
+      final removedPatientId = payload.patientId;
+      if (removedPatientId == null || removedPatientId.isEmpty) return;
+
+      final uri = appRouter.routerDelegate.currentConfiguration.uri;
+      final queryPatientId = uri.queryParameters['patientId'];
+      final dashState = context.read<DashboardBloc>().state;
+      final activePatientId =
+          dashState is DashboardLoaded ? dashState.summary.patientId : null;
+      final path = uri.path;
+      final isViewingPatientScopedScreen =
+          path.startsWith('/caregiver/map') ||
+          path.startsWith('/caregiver/medications') ||
+          path.startsWith('/caregiver/notifications') ||
+          path.startsWith('/caregiver/memory');
+
+      if (queryPatientId == removedPatientId ||
+          (isViewingPatientScopedScreen &&
+              activePatientId == removedPatientId)) {
+        appRouter.go('/caregiver/dashboard');
+      }
+    }
   }
 
   @override
@@ -73,62 +204,69 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: widget.navigationShell,
-      bottomNavigationBar: AppBottomNavBar(
-        currentIndex: widget.navigationShell.currentIndex,
-        items: const [
-          AppNavItem(icon: Icons.dashboard_rounded, label: 'Özet'),
-          AppNavItem(icon: Icons.medication_rounded, label: 'İlaçlar'),
-          AppNavItem(icon: Icons.map_rounded, label: 'Konum'),
-          AppNavItem(icon: Icons.photo_album_rounded, label: 'Anılar'),
-          AppNavItem(icon: Icons.people_rounded, label: 'Ağım'),
-          AppNavItem(icon: Icons.person, label: 'Profil'),
-        ],
-        onTap: (index) {
-          widget.navigationShell.goBranch(
-            index,
-            initialLocation: index == widget.navigationShell.currentIndex,
-          );
+    return BlocListener<DashboardBloc, DashboardState>(
+      listener: (context, state) {
+        if (state is DashboardEmptyPatients) {
+          context.go('/caregiver_setup');
+        }
+      },
+      child: Scaffold(
+        body: widget.navigationShell,
+        bottomNavigationBar: AppBottomNavBar(
+          currentIndex: widget.navigationShell.currentIndex,
+          items: const [
+            AppNavItem(icon: Icons.dashboard_rounded, label: 'Özet'),
+            AppNavItem(icon: Icons.medication_rounded, label: 'İlaçlar'),
+            AppNavItem(icon: Icons.map_rounded, label: 'Konum'),
+            AppNavItem(icon: Icons.photo_album_rounded, label: 'Anılar'),
+            AppNavItem(icon: Icons.people_rounded, label: 'Ağım'),
+            AppNavItem(icon: Icons.person, label: 'Profil'),
+          ],
+          onTap: (index) {
+            widget.navigationShell.goBranch(
+              index,
+              initialLocation: index == widget.navigationShell.currentIndex,
+            );
 
-          if (index == 0) {
-            context.read<DashboardBloc>().add(const RefreshDashboardIfStale());
-          } else if (index == 1) {
-            String? patientId;
-            final dashboardState = context.read<DashboardBloc>().state;
-            if (dashboardState is DashboardLoaded) {
-              patientId = dashboardState.summary.patientId;
+            if (index == 0) {
+              context.read<DashboardBloc>().add(const RefreshDashboardIfStale());
+            } else if (index == 1) {
+              String? patientId;
+              final dashboardState = context.read<DashboardBloc>().state;
+              if (dashboardState is DashboardLoaded) {
+                patientId = dashboardState.summary.patientId;
+              }
+              context.read<MedicineBloc>().add(
+                LoadDailyMedicinesEvent(patientId ?? '', DateTime.now()),
+              );
+            } else if (index == 2) {
+              final mapBloc = context.read<TrackerMapBloc>();
+              if (mapBloc.state.status == TrackerMapStatus.initial) {
+                mapBloc.add(const TrackerMapStarted());
+              } else {
+                mapBloc.add(const TrackerMapRefreshRequested());
+              }
+            } else if (index == 3) {
+              _refreshMemoriesIfStale();
+            } else if (index == 4) {
+              final authState = context.read<AuthBloc>().state;
+              final currentUserId =
+                  authState is AuthAuthenticated ? authState.user.id : '';
+              final dashboardState = context.read<DashboardBloc>().state;
+              List<FollowedPatient> patients = [];
+              if (dashboardState is DashboardLoaded) {
+                patients = dashboardState.patients;
+              } else if (dashboardState is DashboardLoading) {
+                patients = dashboardState.patients ?? [];
+              } else if (dashboardState is DashboardError) {
+                patients = dashboardState.patients ?? [];
+              }
+              context.read<CareNetworkBloc>().add(
+                FetchCareNetwork(currentUserId, patients: patients),
+              );
             }
-            context.read<MedicineBloc>().add(
-              LoadDailyMedicinesEvent(patientId ?? '', DateTime.now()),
-            );
-          } else if (index == 2) {
-            final mapBloc = context.read<TrackerMapBloc>();
-            if (mapBloc.state.status == TrackerMapStatus.initial) {
-              mapBloc.add(const TrackerMapStarted());
-            } else {
-              mapBloc.add(const TrackerMapRefreshRequested());
-            }
-          } else if (index == 3) {
-            _refreshMemoriesIfStale();
-          } else if (index == 4) {
-            final authState = context.read<AuthBloc>().state;
-            final currentUserId =
-                authState is AuthAuthenticated ? authState.user.id : '';
-            final dashboardState = context.read<DashboardBloc>().state;
-            List<FollowedPatient> patients = [];
-            if (dashboardState is DashboardLoaded) {
-              patients = dashboardState.patients;
-            } else if (dashboardState is DashboardLoading) {
-              patients = dashboardState.patients ?? [];
-            } else if (dashboardState is DashboardError) {
-              patients = dashboardState.patients ?? [];
-            }
-            context.read<CareNetworkBloc>().add(
-              FetchCareNetwork(currentUserId, patients: patients),
-            );
-          }
-        },
+          },
+        ),
       ),
     );
   }

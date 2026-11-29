@@ -38,6 +38,7 @@ class CareNetworkBloc extends Bloc<CareNetworkEvent, CareNetworkState> {
     on<ClearGeneratedInvite>(_onClearGeneratedInvite);
     on<AcceptInviteClicked>(_onAcceptInviteClicked);
     on<TransferAdminClicked>(_onTransferAdminClicked);
+    on<RefreshPatientTeam>(_onRefreshPatientTeam);
   }
 
   Future<void> _onFetchCareNetwork(
@@ -243,6 +244,63 @@ class CareNetworkBloc extends Bloc<CareNetworkEvent, CareNetworkState> {
         } else {
           add(FetchCareNetwork(_currentUserId ?? '', patients: _patients));
         }
+      },
+    );
+  }
+
+  Future<void> _onRefreshPatientTeam(
+    RefreshPatientTeam event,
+    Emitter<CareNetworkState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is! CareNetworkLoaded) return;
+
+    final targetPatient = currentState.patients
+        .cast<FollowedPatient?>()
+        .firstWhere(
+          (p) => p?.patientId == event.patientId,
+          orElse: () => null,
+        );
+    if (targetPatient == null) return;
+
+    final teamResult = await getCareTeamUseCase(event.patientId);
+    final latestState = state;
+    if (latestState is! CareNetworkLoaded) return;
+
+    teamResult.fold(
+      (_) {
+        // Keep current state if silent background team refresh fails.
+      },
+      (team) {
+        bool isCurrentUserAdmin = targetPatient.isPrimaryAdmin;
+        final currentUserId = _currentUserId;
+        if (currentUserId != null && currentUserId.isNotEmpty) {
+          for (final member in team) {
+            if (member.id == currentUserId) {
+              final normalizedRole = member.role.toLowerCase();
+              if (normalizedRole == 'admin' ||
+                  normalizedRole == 'primaryadmin' ||
+                  normalizedRole == 'isprimaryadmin') {
+                isCurrentUserAdmin = true;
+              }
+              break;
+            }
+          }
+        }
+
+        final updatedTeams = Map<String, List<CareTeamMember>>.from(
+          latestState.patientTeams,
+        )..[event.patientId] = team;
+        final updatedAdminMap = Map<String, bool>.from(
+          latestState.isAdminForPatient,
+        )..[event.patientId] = isCurrentUserAdmin;
+
+        emit(
+          latestState.copyWith(
+            patientTeams: updatedTeams,
+            isAdminForPatient: updatedAdminMap,
+          ),
+        );
       },
     );
   }

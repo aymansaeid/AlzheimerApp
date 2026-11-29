@@ -8,6 +8,11 @@ abstract class AlertRemoteDataSource {
   Future<List<AlertModel>> getPatientAlerts(String patientId);
   Future<void> markAlertAsRead(String alertId);
   Future<int> markAllAlertsAsRead(String patientId);
+  Future<void> triggerEmergencyAlert({
+    double? latitude,
+    double? longitude,
+    String? message,
+  });
 }
 
 @LazySingleton(as: AlertRemoteDataSource)
@@ -76,6 +81,35 @@ class AlertRemoteDataSourceImpl implements AlertRemoteDataSource {
     } catch (e, stack) {
       debugPrint(
         'AlertRemoteDataSource [markAllAlertsAsRead] Generic Exception: $e\n$stack',
+      );
+      throw ServerException(message: e.toString());
+    }
+  }
+
+  @override
+  Future<void> triggerEmergencyAlert({
+    double? latitude,
+    double? longitude,
+    String? message,
+  }) async {
+    try {
+      await dio.post(
+        '/api/Alerts/emergency',
+        data: {
+          'latitude': latitude,
+          'longitude': longitude,
+          'message': message,
+        },
+      );
+    } on DioException catch (e) {
+      final parsedMsg = _parseProblemDetails(e);
+      debugPrint(
+        'AlertRemoteDataSource [triggerEmergencyAlert] DioException: $parsedMsg',
+      );
+      throw ServerException(message: parsedMsg);
+    } catch (e, stack) {
+      debugPrint(
+        'AlertRemoteDataSource [triggerEmergencyAlert] Generic Exception: $e\n$stack',
       );
       throw ServerException(message: e.toString());
     }

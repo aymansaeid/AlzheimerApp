@@ -36,6 +36,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
   StreamSubscription? _medicineSubscription;
   StreamSubscription? _alertsSubscription;
   StreamSubscription? _careTeamNotificationSubscription;
+  StreamSubscription? _alertReceivedNotificationSubscription;
 
   DashboardBloc({
     required this.getFollowedPatients,
@@ -92,6 +93,18 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         notificationService.onCareTeamUpdated.listen((_) {
       add(const RefreshFollowedPatients());
     });
+
+    _alertReceivedNotificationSubscription =
+        notificationService.onAlertReceived.listen((payload) {
+      final activeId = state is DashboardLoaded
+          ? (state as DashboardLoaded).summary.patientId
+          : _currentlyLoadingPatientId;
+      if (activeId != null &&
+          activeId.isNotEmpty &&
+          (payload.patientId == null || payload.patientId == activeId)) {
+        add(LoadDashboard(activeId, silent: true));
+      }
+    });
   }
 
   @override
@@ -102,6 +115,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     _medicineSubscription?.cancel();
     _alertsSubscription?.cancel();
     _careTeamNotificationSubscription?.cancel();
+    _alertReceivedNotificationSubscription?.cancel();
     return super.close();
   }
 

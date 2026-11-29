@@ -183,7 +183,7 @@ class AlertListTile extends StatelessWidget {
   }
 
   String? _resolveNavigationHint(AlertEntity alert) {
-    if (alert.isSafeZoneAlert) return 'Haritada gör';
+    if (alert.isSafeZoneAlert || alert.isEmergencyAlert) return 'Haritada gör';
     if (alert.isMedicationAlert) return 'İlacı gör';
     return null;
   }

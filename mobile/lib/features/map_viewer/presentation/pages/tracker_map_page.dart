@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -8,6 +10,8 @@ import '../../../../core/utils/safe_zone_calculator.dart';
 import '../../../caregiver/domain/entities/followed_patient.dart';
 import '../../../caregiver/presentation/bloc/dashboard_bloc.dart';
 import '../../../location_tracking/data/services/location_permission_service.dart';
+import '../../../notifications/domain/entities/notification_payload.dart';
+import '../../../notifications/service/notification_service.dart';
 import '../../domain/entities/patient_entity.dart';
 import '../../domain/entities/safe_zone_entity.dart';
 import '../bloc/tracker_map_bloc.dart';
@@ -67,11 +71,16 @@ class _TrackerMapViewState extends State<_TrackerMapView>
   bool _isPatientOverviewMode = false;
   bool _hasPromptedLocation = false;
   String? _focusedSafeZoneId;
+  String? _pendingNotificationFocusPatientId;
+  StreamSubscription<NotificationPayload>? _notificationTapSubscription;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _notificationTapSubscription = getIt<NotificationService>()
+        .onNotificationTap
+        .listen(_onNotificationTap);
     final bloc = context.read<TrackerMapBloc>();
     if (bloc.state.status == TrackerMapStatus.initial) {
       bloc.add(TrackerMapStarted(initialPatientId: widget.initialPatientId));
@@ -81,6 +90,19 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _checkFollowerLocationPermission(promptIfDenied: true),
     );
+  }
+
+  void _onNotificationTap(NotificationPayload payload) {
+    if (!mounted) return;
+    if (payload.actionType != NotificationActionType.safeZoneExit &&
+        payload.actionType != NotificationActionType.emergencySos) {
+      return;
+    }
+    final patientId = payload.patientId;
+    if (patientId == null || patientId.isEmpty) return;
+
+    _pendingNotificationFocusPatientId = patientId;
+    _focusPatientIfReady(patientId);
   }
 
   @override
@@ -392,6 +414,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
 
   @override
   void dispose() {
+    _notificationTapSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _mapRotationNotifier.dispose();
     _mapZoomNotifier.dispose();
@@ -427,6 +450,11 @@ class _TrackerMapViewState extends State<_TrackerMapView>
         listener: (context, state) {
           if (state.status == TrackerMapStatus.loaded) {
             _tryAutoCenter(state);
+            final pendingId = _pendingNotificationFocusPatientId;
+            if (pendingId != null && _isMapReady) {
+              _pendingNotificationFocusPatientId = null;
+              _focusPatientIfReady(pendingId);
+            }
           }
 
           if (state.actionErrorMessage != null) {
@@ -453,6 +481,14 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                 options: MapOptions(
                   initialCenter: _cameraCenter,
                   initialZoom: _cameraZoom,
+                  minZoom: 3.0,
+                  maxZoom: 19.0,
+                  cameraConstraint: CameraConstraint.contain(
+                    bounds: LatLngBounds(
+                      const LatLng(-85.0, -180.0),
+                      const LatLng(85.0, 180.0),
+                    ),
+                  ),
                   onPositionChanged: (camera, hasGesture) {
                     if (hasGesture) {
                       _isCenteredOnFollower = false;

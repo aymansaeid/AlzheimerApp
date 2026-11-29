@@ -57,4 +57,24 @@ class AlertRepositoryImpl implements AlertRepository {
       return Left(ServerFailure(e.toString()));
     }
   }
+
+  @override
+  Future<Either<Failure, Unit>> triggerEmergencyAlert({
+    double? latitude,
+    double? longitude,
+    String? message,
+  }) async {
+    try {
+      await remoteDataSource.triggerEmergencyAlert(
+        latitude: latitude,
+        longitude: longitude,
+        message: message,
+      );
+      return const Right(unit);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
 }

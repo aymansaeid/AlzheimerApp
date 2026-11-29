@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
+import 'package:mobile/core/di/injection.dart';
 import 'package:mobile/features/location_tracking/data/services/location_bg_service.dart';
+import 'package:mobile/features/notifications/domain/repository/notification_repository.dart';
+import 'package:mobile/features/notifications/service/notification_service.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
 import '../../domain/usecases/login_usecase.dart';
@@ -62,6 +65,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       (user) async {
         if (user.role != 'patient') {
           unawaited(LocationBgService.stopTracking());
+          unawaited(
+            getIt<NotificationRepository>().cancelAllMedicationReminders(),
+          );
         }
         final isSetup = await _checkSetupComplete(user);
         emit(AuthAuthenticated(user, isSetupComplete: isSetup));
@@ -150,6 +156,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     emit(AuthLoading());
     await LocationBgService.stopTracking();
+    await getIt<NotificationRepository>().cancelAllMedicationReminders();
+    getIt<NotificationService>().resetFcmSyncState();
+    getIt<NotificationService>().clearPendingNotification();
     await _logoutUseCase();
     emit(AuthUnauthenticated());
   }
@@ -176,6 +185,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       (user) async {
         if (user.role != 'patient') {
           unawaited(LocationBgService.stopTracking());
+          unawaited(
+            getIt<NotificationRepository>().cancelAllMedicationReminders(),
+          );
         }
         // Token geçerli, kullanıcının kurulum durumunu kontrol et
         final isSetup = await _checkSetupComplete(user);

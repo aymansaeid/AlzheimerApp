@@ -15,8 +15,13 @@ import '../widgets/medicine_empty_state.dart';
 
 class MedicineListScreen extends StatefulWidget {
   final DateTime? initialDate;
+  final String? initialPatientId;
 
-  const MedicineListScreen({super.key, this.initialDate});
+  const MedicineListScreen({
+    super.key,
+    this.initialDate,
+    this.initialPatientId,
+  });
 
   @override
   State<MedicineListScreen> createState() => _MedicineListScreenState();
@@ -32,7 +37,12 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
     _selectedDate = widget.initialDate ?? DateTime.now();
 
     final medicineBloc = context.read<MedicineBloc>();
-    if (medicineBloc.state is MedicineInitial || widget.initialDate != null) {
+    final hasExplicitPatientId =
+        widget.initialPatientId != null && widget.initialPatientId!.isNotEmpty;
+
+    if (medicineBloc.state is MedicineInitial ||
+        widget.initialDate != null ||
+        hasExplicitPatientId) {
       final authState = getIt<AuthBloc>().state;
       if (authState is AuthAuthenticated) {
         if (authState.user.role == 'patient') {
@@ -44,18 +54,30 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
             ),
           );
         } else if (authState.user.role == 'caregiver') {
-          try {
-            final dashboardState = context.read<DashboardBloc>().state;
-            if (dashboardState is DashboardLoaded) {
-              medicineBloc.add(
-                LoadDailyMedicinesEvent(
-                  dashboardState.summary.patientId,
-                  _selectedDate,
-                  loadMedicinesList: true,
-                ),
-              );
-            }
-          } catch (_) {}
+          if (hasExplicitPatientId) {
+            final targetPatientId = widget.initialPatientId!;
+            _syncDashboardToPatient(targetPatientId);
+            medicineBloc.add(
+              LoadDailyMedicinesEvent(
+                targetPatientId,
+                _selectedDate,
+                loadMedicinesList: true,
+              ),
+            );
+          } else {
+            try {
+              final dashboardState = context.read<DashboardBloc>().state;
+              if (dashboardState is DashboardLoaded) {
+                medicineBloc.add(
+                  LoadDailyMedicinesEvent(
+                    dashboardState.summary.patientId,
+                    _selectedDate,
+                    loadMedicinesList: true,
+                  ),
+                );
+              }
+            } catch (_) {}
+          }
         }
       }
     }
@@ -73,17 +95,53 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
     });
   }
 
+  void _syncDashboardToPatient(String targetPatientId) {
+    try {
+      final dashboardBloc = context.read<DashboardBloc>();
+      final dashboardState = dashboardBloc.state;
+      if (dashboardState is DashboardLoaded) {
+        if (dashboardState.summary.patientId != targetPatientId) {
+          dashboardBloc.add(SelectPatient(targetPatientId));
+        }
+      } else if (dashboardState is DashboardInitial ||
+          dashboardState is DashboardError) {
+        dashboardBloc.add(LoadDashboard(targetPatientId));
+      } else if (dashboardState is DashboardLoading &&
+          dashboardState.loadingPatientId != targetPatientId) {
+        dashboardBloc.add(LoadDashboard(targetPatientId));
+      }
+    } catch (_) {}
+  }
+
   @override
   void didUpdateWidget(covariant MedicineListScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     final incoming = widget.initialDate;
-    if (incoming != null &&
+    final dateChanged = incoming != null &&
         (incoming.year != _selectedDate.year ||
             incoming.month != _selectedDate.month ||
-            incoming.day != _selectedDate.day)) {
+            incoming.day != _selectedDate.day);
+    final patientChanged = widget.initialPatientId != null &&
+        widget.initialPatientId!.isNotEmpty &&
+        widget.initialPatientId != oldWidget.initialPatientId;
+
+    if (dateChanged) {
       setState(() {
         _selectedDate = incoming;
       });
+    }
+
+    if (patientChanged) {
+      final targetPatientId = widget.initialPatientId!;
+      _syncDashboardToPatient(targetPatientId);
+      context.read<MedicineBloc>().add(
+        LoadDailyMedicinesEvent(
+          targetPatientId,
+          _selectedDate,
+          loadMedicinesList: true,
+        ),
+      );
+    } else if (dateChanged) {
       _loadMedicationsForDate(_selectedDate);
     }
   }
@@ -189,7 +247,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                     }
                   },
                   builder: (context, state) {
-                    if (state is MedicineLoading) {
+                    if (state is MedicineInitial || state is MedicineLoading) {
                       return const Center(child: CircularProgressIndicator());
                     } else if (state is MedicineLoaded) {
                       if (state.medicines.isEmpty) {

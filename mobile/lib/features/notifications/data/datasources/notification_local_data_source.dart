@@ -1,18 +1,32 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:injectable/injectable.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '../../../medication/domain/entities/medicine.dart';
+import '../../domain/utils/medication_alarm_calculator.dart';
+
+enum LocalNotificationChannel {
+  general,
+  emergencySos,
+  safeZone,
+  medication,
+  careTeam,
+}
 
 abstract class NotificationLocalDataSource {
   Future<void> init();
+  Stream<String> get onNotificationTap;
+  Future<String?> getInitialNotificationPayload();
   Future<void> showNotification({
     required int id,
     required String title,
     required String body,
     String? payload,
+    LocalNotificationChannel channel = LocalNotificationChannel.general,
   });
   Future<void> syncMedicationReminders(List<Medicine> medications);
   Future<void> cancelMedicationReminders(String medicineId);
@@ -24,7 +38,30 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
   final FlutterLocalNotificationsPlugin _localPlugin =
       FlutterLocalNotificationsPlugin();
 
+  final StreamController<String> _tapController =
+      StreamController<String>.broadcast();
+  bool _isInitialized = false;
+
   static const String _medType = 'MED_REMINDER';
+
+  static const _generalChannel = AndroidNotificationChannel(
+    'alzcare_high_priority_channel',
+    'Önemli Bildirimler',
+    description: 'Uygulama genelindeki yüksek öncelikli bildirimler.',
+    importance: Importance.max,
+    enableVibration: true,
+    playSound: true,
+  );
+
+  static final _emergencySosChannel = AndroidNotificationChannel(
+    'emergency_sos_channel',
+    'Acil Durum (SOS)',
+    description: 'Hasta acil yardım butonuna bastığında anlık yüksek öncelikli alarm.',
+    importance: Importance.max,
+    enableVibration: true,
+    vibrationPattern: Int64List.fromList([0, 500, 250, 500, 250, 500]),
+    playSound: true,
+  );
 
   static const _safeZoneChannel = AndroidNotificationChannel(
     'safezone_alerts_channel',
@@ -41,8 +78,21 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     importance: Importance.max,
   );
 
+  static const _careTeamChannel = AndroidNotificationChannel(
+    'care_team_channel',
+    'Bakım Ekibi Bildirimleri',
+    description: 'Bakım ekibi üyelik ve yönetici yetkisi değişiklikleri.',
+    importance: Importance.high,
+  );
+
+  @override
+  Stream<String> get onNotificationTap => _tapController.stream;
+
   @override
   Future<void> init() async {
+    if (_isInitialized) return;
+    _isInitialized = true;
+
     tz.initializeTimeZones();
     try {
       tz.setLocalLocation(tz.getLocation('Europe/Istanbul'));
@@ -61,16 +111,39 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
 
     await _localPlugin.initialize(
       settings: initSettings,
-      onDidReceiveNotificationResponse: (res) =>
-          debugPrint('Clicked: ${res.payload}'),
+      onDidReceiveNotificationResponse: (res) {
+        final payload = res.payload;
+        if (payload != null && payload.isNotEmpty) {
+          _tapController.add(payload);
+        }
+      },
     );
 
     final androidPlugin = _localPlugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
+    await androidPlugin?.createNotificationChannel(_generalChannel);
+    await androidPlugin?.createNotificationChannel(_emergencySosChannel);
     await androidPlugin?.createNotificationChannel(_safeZoneChannel);
     await androidPlugin?.createNotificationChannel(_medicationChannel);
+    await androidPlugin?.createNotificationChannel(_careTeamChannel);
+  }
+
+  @override
+  Future<String?> getInitialNotificationPayload() async {
+    try {
+      final details = await _localPlugin.getNotificationAppLaunchDetails();
+      if (details?.didNotificationLaunchApp == true) {
+        final payload = details?.notificationResponse?.payload;
+        if (payload != null && payload.isNotEmpty) {
+          return payload;
+        }
+      }
+    } catch (e) {
+      debugPrint('getInitialNotificationPayload error: $e');
+    }
+    return null;
   }
 
   @override
@@ -79,23 +152,57 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     required String title,
     required String body,
     String? payload,
+    LocalNotificationChannel channel = LocalNotificationChannel.general,
   }) async {
+    final AndroidNotificationChannel androidChannel = switch (channel) {
+      LocalNotificationChannel.emergencySos => _emergencySosChannel,
+      LocalNotificationChannel.safeZone => _safeZoneChannel,
+      LocalNotificationChannel.medication => _medicationChannel,
+      LocalNotificationChannel.careTeam => _careTeamChannel,
+      LocalNotificationChannel.general => _generalChannel,
+    };
+
+    final Priority androidPriority =
+        channel == LocalNotificationChannel.emergencySos
+            ? Priority.max
+            : Priority.high;
+
+    final AndroidNotificationCategory? androidCategory =
+        channel == LocalNotificationChannel.emergencySos
+            ? AndroidNotificationCategory.alarm
+            : null;
+
+    final InterruptionLevel iosInterruptionLevel = switch (channel) {
+      LocalNotificationChannel.emergencySos ||
+      LocalNotificationChannel.safeZone ||
+      LocalNotificationChannel.medication => InterruptionLevel.timeSensitive,
+      LocalNotificationChannel.careTeam ||
+      LocalNotificationChannel.general => InterruptionLevel.active,
+    };
+
     await _localPlugin.show(
       id: id,
       title: title,
       body: body,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          _safeZoneChannel.id,
-          _safeZoneChannel.name,
-          channelDescription: _safeZoneChannel.description,
-          importance: Importance.max,
-          priority: Priority.high,
+          androidChannel.id,
+          androidChannel.name,
+          channelDescription: androidChannel.description,
+          importance: androidChannel.importance,
+          priority: androidPriority,
+          category: androidCategory,
+          vibrationPattern: androidChannel.vibrationPattern,
+          enableVibration: androidChannel.enableVibration,
+          playSound: androidChannel.playSound,
         ),
-        iOS: const DarwinNotificationDetails(
+        iOS: DarwinNotificationDetails(
           presentAlert: true,
           presentBadge: true,
           presentSound: true,
+          presentBanner: true,
+          presentList: true,
+          interruptionLevel: iosInterruptionLevel,
         ),
       ),
       payload: payload,
@@ -111,52 +218,27 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
           if (_isMedicationPayload(req.payload)) req.id: req,
       };
 
-      final now = DateTime.now();
+      final now = tz.TZDateTime.now(tz.local);
+      final plannedAlarms = calculateMedicationAlarms(
+        medications: medications,
+        now: now,
+        location: tz.local,
+      );
       final expectedIds = <int>{};
 
-      for (final med in medications) {
-        if (!med.isActive ||
-            (med.endDate != null && med.endDate!.isBefore(now))) {
-          continue;
-        }
+      for (final alarm in plannedAlarms) {
+        expectedIds.add(alarm.id);
 
-        final instr = med.instructions?.trim() ?? '';
-        final title = '💊 İlaç Vakti: ${med.name}';
-        final body = med.dosage.isNotEmpty
-            ? '${med.dosage} alma zamanı. $instr'.trim()
-            : 'İlacınızı alma zamanı. $instr'.trim();
+        final existing = existingMap[alarm.id];
+        final isUnchanged =
+            existing != null &&
+            existing.title == alarm.title &&
+            existing.body == alarm.body &&
+            existing.payload == alarm.payloadJson;
 
-        for (final time in med.scheduleTimes) {
-          final parts = time.trim().split(':');
-          if (parts.length < 2) {
-            continue;
-          }
-          final hour = int.tryParse(parts[0]);
-          final minute = int.tryParse(parts[1]);
-          if (hour == null || minute == null) {
-            continue;
-          }
-
-          final id = _generateId(med.id, time);
-          expectedIds.add(id);
-
-          final payload = jsonEncode({
-            'type': _medType,
-            'medicineId': med.id,
-            'scheduleTime': time,
-          });
-
-          final existing = existingMap[id];
-          final isUnchanged =
-              existing != null &&
-              existing.title == title &&
-              existing.body == body &&
-              existing.payload == payload;
-
-          if (!isUnchanged) {
-            if (existing != null) await _localPlugin.cancel(id: id);
-            await _scheduleDaily(id, title, body, hour, minute, payload);
-          }
+        if (!isUnchanged) {
+          if (existing != null) await _localPlugin.cancel(id: alarm.id);
+          await _scheduleAlarm(alarm);
         }
       }
 
@@ -191,53 +273,59 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     }
   }
 
-  Future<void> _scheduleDaily(
-    int id,
-    String title,
-    String body,
-    int hour,
-    int minute,
-    String payload,
-  ) async {
-    final now = tz.TZDateTime.now(tz.local);
-    var scheduled = tz.TZDateTime(
-      tz.local,
-      now.year,
-      now.month,
-      now.day,
-      hour,
-      minute,
-    );
-    if (scheduled.isBefore(now)) {
-      scheduled = scheduled.add(const Duration(days: 1));
-    }
+  Future<void> _scheduleAlarm(PlannedMedicationAlarm alarm) async {
+    final DateTimeComponents? matchComponents = switch (alarm.repeatMode) {
+      MedicationAlarmRepeatMode.none => null,
+      MedicationAlarmRepeatMode.daily => DateTimeComponents.time,
+      MedicationAlarmRepeatMode.weekly => DateTimeComponents.dayOfWeekAndTime,
+    };
 
-    await _localPlugin.zonedSchedule(
-      id: id,
-      title: title,
-      body: body,
-      scheduledDate: scheduled,
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          _medicationChannel.id,
-          _medicationChannel.name,
-          channelDescription: _medicationChannel.description,
-          importance: Importance.max,
-          priority: Priority.high,
-          category: AndroidNotificationCategory.alarm,
-          fullScreenIntent: true,
-        ),
-        iOS: const DarwinNotificationDetails(
-          presentAlert: true,
-          presentBadge: true,
-          presentSound: true,
-          interruptionLevel: InterruptionLevel.timeSensitive,
-        ),
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _medicationChannel.id,
+        _medicationChannel.name,
+        channelDescription: _medicationChannel.description,
+        importance: Importance.max,
+        priority: Priority.high,
+        category: AndroidNotificationCategory.alarm,
+        fullScreenIntent: true,
       ),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
-      payload: payload,
+      iOS: const DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+        presentBanner: true,
+        presentList: true,
+        interruptionLevel: InterruptionLevel.timeSensitive,
+      ),
     );
+
+    try {
+      await _localPlugin.zonedSchedule(
+        id: alarm.id,
+        title: alarm.title,
+        body: alarm.body,
+        scheduledDate: alarm.scheduledDate,
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        matchDateTimeComponents: matchComponents,
+        payload: alarm.payloadJson,
+      );
+    } on PlatformException catch (e) {
+      debugPrint(
+        'Exact alarm scheduling failed ($e), falling back to inexact.',
+      );
+      await _localPlugin.zonedSchedule(
+        id: alarm.id,
+        title: alarm.title,
+        body: alarm.body,
+        scheduledDate: alarm.scheduledDate,
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: matchComponents,
+        payload: alarm.payloadJson,
+      );
+    }
   }
 
   bool _isMedicationPayload(String? payload, {String? targetMedicineId}) {
@@ -253,7 +341,4 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
       return false;
     }
   }
-
-  int _generateId(String medicineId, String scheduleTime) =>
-      ('$medicineId-$scheduleTime'.hashCode.abs()) % 2147483647;
 }

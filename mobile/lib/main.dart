@@ -19,9 +19,15 @@ import 'firebase_options.dart';
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  // Arka plandayken gelen safezone alert'leri sistem tarafından otomatik push banner olarak gösterilir
-  debugPrint('Arka plan bildirimi: ${message.messageId}');
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  // Backend tüm push bildirimlerinde `notification` + `data` gönderdiği için
+  // arka planda/kapalı durumda banner sistem tarafından otomatik gösterilir;
+  // burada tekrar yerel bildirim göstermeyerek çift bildirimi önleriz.
+  debugPrint(
+    'Arka plan bildirimi: ${message.messageId} (type=${message.data['type']})',
+  );
 }
 
 Future<void> main() async {
