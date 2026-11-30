@@ -31,6 +31,7 @@ abstract class NotificationLocalDataSource {
   Future<void> syncMedicationReminders(List<Medicine> medications);
   Future<void> cancelMedicationReminders(String medicineId);
   Future<void> cancelAllMedicationReminders();
+  Future<void> cancelAllNotifications();
 }
 
 @LazySingleton(as: NotificationLocalDataSource)
@@ -265,11 +266,24 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
 
   @override
   Future<void> cancelAllMedicationReminders() async {
-    final pending = await _localPlugin.pendingNotificationRequests();
-    for (final req in pending) {
-      if (_isMedicationPayload(req.payload)) {
-        await _localPlugin.cancel(id: req.id);
+    try {
+      final pending = await _localPlugin.pendingNotificationRequests();
+      for (final req in pending) {
+        if (_isMedicationPayload(req.payload)) {
+          await _localPlugin.cancel(id: req.id);
+        }
       }
+    } catch (e) {
+      debugPrint('cancelAllMedicationReminders error: $e');
+    }
+  }
+
+  @override
+  Future<void> cancelAllNotifications() async {
+    try {
+      await _localPlugin.cancelAll();
+    } catch (e) {
+      debugPrint('cancelAllNotifications error: $e');
     }
   }
 

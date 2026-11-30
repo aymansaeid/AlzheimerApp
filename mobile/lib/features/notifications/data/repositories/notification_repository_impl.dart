@@ -31,6 +31,9 @@ class NotificationRepositoryImpl implements NotificationRepository {
   Future<String?> getDeviceToken() => _remoteDataSource.getToken();
 
   @override
+  Future<void> deleteDeviceToken() => _remoteDataSource.deleteToken();
+
+  @override
   Future<RemoteMessage?> getInitialRemoteMessage() =>
       _remoteDataSource.getInitialMessage();
 
@@ -104,5 +107,10 @@ class NotificationRepositoryImpl implements NotificationRepository {
   @override
   Future<void> cancelAllMedicationReminders() {
     return _localDataSource.cancelAllMedicationReminders();
+  }
+
+  @override
+  Future<void> cancelAllLocalNotifications() {
+    return _localDataSource.cancelAllNotifications();
   }
 }

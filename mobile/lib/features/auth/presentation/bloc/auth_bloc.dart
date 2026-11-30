@@ -156,10 +156,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     emit(AuthLoading());
     await LocationBgService.stopTracking();
-    await getIt<NotificationRepository>().cancelAllMedicationReminders();
+    final notificationRepo = getIt<NotificationRepository>();
+    await notificationRepo.cancelAllMedicationReminders();
+    await notificationRepo.cancelAllLocalNotifications();
     getIt<NotificationService>().resetFcmSyncState();
     getIt<NotificationService>().clearPendingNotification();
     await _logoutUseCase();
+    await notificationRepo.deleteDeviceToken();
     emit(AuthUnauthenticated());
   }
 
@@ -179,6 +182,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     await result.fold(
       (failure) async {
         unawaited(LocationBgService.stopTracking());
+        unawaited(
+          getIt<NotificationRepository>().cancelAllMedicationReminders(),
+        );
         // Token yoksa, süresi dolmuşsa veya geçersizse
         emit(AuthUnauthenticated());
       },

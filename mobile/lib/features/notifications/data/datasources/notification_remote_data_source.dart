@@ -5,6 +5,7 @@ import 'package:injectable/injectable.dart';
 abstract class NotificationRemoteDataSource {
   Future<bool> requestPermission();
   Future<String?> getToken();
+  Future<void> deleteToken();
   Future<RemoteMessage?> getInitialMessage();
   Future<void> configureForegroundPresentation();
   Stream<String> get onTokenRefresh;
@@ -44,6 +45,15 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
     } catch (e) {
       debugPrint('FCM getToken error: $e');
       return null;
+    }
+  }
+
+  @override
+  Future<void> deleteToken() async {
+    try {
+      await _fcm.deleteToken();
+    } catch (e) {
+      debugPrint('FCM deleteToken error: $e');
     }
   }
 

@@ -150,6 +150,9 @@ class NotificationService {
 
   // Token yenilenirse ve kullanıcı login ise backend'e gönder
   Future<void> _handleTokenRefresh(String newToken) async {
+    final authState = getIt<AuthBloc>().state;
+    if (authState is! AuthAuthenticated) return;
+
     final token = await _secureStorage.read(key: 'jwt_token');
     if (token != null && token.isNotEmpty) {
       try {
@@ -164,9 +167,25 @@ class NotificationService {
 
   // Kullanıcı uygulamayı kullanırken bildirim geldiğinde
   Future<void> _handleForegroundMessage(RemoteMessage message) async {
-    debugPrint('Foreground Bildirim Alındı: ${message.data}');
+    final authState = getIt<AuthBloc>().state;
+    if (authState is! AuthAuthenticated) {
+      debugPrint(
+        'Foreground bildirim yoksayıldı (oturum kapalı): ${message.data['type']}',
+      );
+      return;
+    }
 
     final payload = NotificationPayload.fromMap(message.data);
+    if ((payload.isCaregiverAction && authState.user.role != 'caregiver') ||
+        (payload.isPatientAction && authState.user.role != 'patient')) {
+      debugPrint(
+        'Foreground bildirim yoksayıldı (rol uyumsuz: ${authState.user.role} vs ${payload.rawType})',
+      );
+      return;
+    }
+
+    debugPrint('Foreground Bildirim Alındı: ${message.data}');
+
     final notifTitle = message.notification?.title?.trim();
     final notifBody = message.notification?.body?.trim();
     final encodedPayload = jsonEncode(message.data);

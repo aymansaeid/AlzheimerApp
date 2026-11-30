@@ -5,6 +5,7 @@ import '../../data/datasources/notification_local_data_source.dart';
 abstract class NotificationRepository {
   Future<bool> requestPermission();
   Future<String?> getDeviceToken();
+  Future<void> deleteDeviceToken();
   Future<RemoteMessage?> getInitialRemoteMessage();
   Future<String?> getInitialLocalNotificationPayload();
   Future<void> configureForegroundPresentation();
@@ -25,4 +26,5 @@ abstract class NotificationRepository {
   Future<void> syncMedicationReminders(List<Medicine> medications);
   Future<void> cancelMedicationReminders(String medicineId);
   Future<void> cancelAllMedicationReminders();
+  Future<void> cancelAllLocalNotifications();
 }
