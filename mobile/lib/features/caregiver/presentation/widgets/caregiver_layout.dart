@@ -223,9 +223,10 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
             AppNavItem(icon: Icons.person, label: 'Profil'),
           ],
           onTap: (index) {
+            final wasAlreadyOnTab = index == widget.navigationShell.currentIndex;
             widget.navigationShell.goBranch(
               index,
-              initialLocation: index == widget.navigationShell.currentIndex,
+              initialLocation: wasAlreadyOnTab,
             );
 
             if (index == 0) {
@@ -243,7 +244,7 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
               final mapBloc = context.read<TrackerMapBloc>();
               if (mapBloc.state.status == TrackerMapStatus.initial) {
                 mapBloc.add(const TrackerMapStarted());
-              } else {
+              } else if (!wasAlreadyOnTab) {
                 mapBloc.add(const TrackerMapRefreshRequested());
               }
             } else if (index == 3) {

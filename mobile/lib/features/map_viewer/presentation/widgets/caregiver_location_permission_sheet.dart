@@ -19,14 +19,60 @@ class CaregiverLocationPermissionSheet extends StatefulWidget {
 }
 
 class _CaregiverLocationPermissionSheetState
-    extends State<CaregiverLocationPermissionSheet> {
+    extends State<CaregiverLocationPermissionSheet>
+    with WidgetsBindingObserver {
   late LocationAccessStatus _status;
   bool _isSubmitting = false;
+  bool _isCheckingLifecycle = false;
+  bool _hasClosed = false;
 
   @override
   void initState() {
     super.initState();
     _status = widget.initialStatus;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _recheckPermissionOnResume();
+    }
+  }
+
+  Future<void> _recheckPermissionOnResume() async {
+    if (!mounted || _isSubmitting || _isCheckingLifecycle || _hasClosed) return;
+    _isCheckingLifecycle = true;
+
+    try {
+      final updatedStatus = await widget.permissionService.checkStatus(
+        requireAlways: false,
+      );
+      if (!mounted || _hasClosed) return;
+
+      if (updatedStatus == LocationAccessStatus.granted) {
+        _closeWithResult(true);
+        return;
+      }
+
+      if (updatedStatus != _status) {
+        setState(() => _status = updatedStatus);
+      }
+    } finally {
+      _isCheckingLifecycle = false;
+    }
+  }
+
+  void _closeWithResult(bool result) {
+    if (_hasClosed || !mounted) return;
+    _hasClosed = true;
+    Navigator.of(context).pop(result);
   }
 
   String get _primaryButtonLabel {
@@ -43,7 +89,7 @@ class _CaregiverLocationPermissionSheetState
   }
 
   Future<void> _onPrimaryPressed() async {
-    if (_isSubmitting) return;
+    if (_isSubmitting || _hasClosed) return;
     setState(() => _isSubmitting = true);
 
     try {
@@ -56,10 +102,10 @@ class _CaregiverLocationPermissionSheetState
       final updatedStatus = await widget.permissionService.requestPermission(
         requireAlways: false,
       );
-      if (!mounted) return;
+      if (!mounted || _hasClosed) return;
 
       if (updatedStatus == LocationAccessStatus.granted) {
-        Navigator.of(context).pop(true);
+        _closeWithResult(true);
         return;
       }
 
@@ -142,9 +188,7 @@ class _CaregiverLocationPermissionSheetState
             ),
             const SizedBox(height: AppSpacing.md),
             OutlinedButton(
-              onPressed: _isSubmitting
-                  ? null
-                  : () => Navigator.of(context).pop(false),
+              onPressed: _isSubmitting ? null : () => _closeWithResult(false),
               child: const Text('Şimdilik Geç'),
             ),
           ],
