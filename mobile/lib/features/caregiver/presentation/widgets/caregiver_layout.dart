@@ -11,6 +11,7 @@ import 'package:mobile/features/care_network/presentation/bloc/care_network_even
 import 'package:mobile/features/care_network/presentation/bloc/care_network_state.dart';
 import 'package:mobile/features/caregiver/domain/entities/followed_patient.dart';
 import 'package:mobile/features/caregiver/presentation/bloc/dashboard_bloc.dart';
+import 'package:mobile/features/map_viewer/domain/repositories/i_tracking_repository.dart';
 import 'package:mobile/features/map_viewer/presentation/bloc/tracker_map_bloc.dart';
 import 'package:mobile/features/map_viewer/presentation/bloc/tracker_map_event.dart';
 import 'package:mobile/features/map_viewer/presentation/bloc/tracker_map_state.dart';
@@ -172,13 +173,26 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || !mounted) return;
+    if (!mounted) return;
+
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(getIt<ITrackingRepository>().disconnectRealtime());
+      return;
+    }
+
+    if (state != AppLifecycleState.resumed) return;
 
     final currentIndex = widget.navigationShell.currentIndex;
     if (currentIndex == 0) {
       context.read<DashboardBloc>().add(const RefreshDashboardIfStale());
     } else if (currentIndex == 3) {
       _refreshMemoriesIfStale();
+    }
+
+    final mapBloc = context.read<TrackerMapBloc>();
+    if (mapBloc.state.status != TrackerMapStatus.initial) {
+      mapBloc.add(const TrackerMapRefreshRequested());
     }
   }
 

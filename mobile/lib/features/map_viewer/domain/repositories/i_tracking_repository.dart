@@ -27,6 +27,7 @@ abstract class ITrackingRepository {
   /// Takipçinin kendi cihaz konumunu stream olarak verir.
   Stream<LatLng> getFollowerLocationStream();
 
-  /// Harita ekranından çıkarken SignalR bağlantısını kapatır.
-  Future<void> disconnectRealtime();
+  /// Harita ekranından veya uygulamadan çıkarken SignalR bağlantısını kapatır.
+  /// [clearCache] true verilirse bellekteki hasta listesi de temizlenir (örn. logout).
+  Future<void> disconnectRealtime({bool clearCache = false});
 }

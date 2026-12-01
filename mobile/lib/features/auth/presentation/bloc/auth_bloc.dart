@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 import 'package:mobile/core/di/injection.dart';
 import 'package:mobile/features/location_tracking/data/services/location_bg_service.dart';
+import 'package:mobile/features/map_viewer/domain/repositories/i_tracking_repository.dart';
 import 'package:mobile/features/notifications/domain/repository/notification_repository.dart';
 import 'package:mobile/features/notifications/service/notification_service.dart';
 import 'auth_event.dart';
@@ -171,6 +172,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
 
     await LocationBgService.stopTracking();
+    await getIt<ITrackingRepository>().disconnectRealtime(clearCache: true);
     final notificationRepo = getIt<NotificationRepository>();
     await notificationRepo.cancelAllMedicationReminders();
     await notificationRepo.cancelAllLocalNotifications();
@@ -197,6 +199,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     await result.fold(
       (failure) async {
         unawaited(LocationBgService.stopTracking());
+        unawaited(
+          getIt<ITrackingRepository>().disconnectRealtime(clearCache: true),
+        );
         unawaited(
           getIt<NotificationRepository>().cancelAllMedicationReminders(),
         );

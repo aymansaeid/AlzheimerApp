@@ -579,6 +579,19 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i314.FileStorageRepository>(),
       ),
     );
+    gh.factory<_i844.DashboardBloc>(
+      () => _i844.DashboardBloc(
+        getFollowedPatients: gh<_i1031.GetFollowedPatients>(),
+        getDashboardSummary: gh<_i1051.GetDashboardSummary>(),
+        dashboardRepository: gh<_i445.DashboardRepository>(),
+        careNetworkRepository: gh<_i83.CareNetworkRepository>(),
+        followerRepository: gh<_i1019.FollowerRepository>(),
+        medicineRepository: gh<_i185.MedicineRepository>(),
+        alertRepository: gh<_i376.AlertRepository>(),
+        notificationService: gh<_i105.NotificationService>(),
+        locationHubDataSource: gh<_i168.LocationHubDataSource>(),
+      ),
+    );
     gh.factory<_i304.CheckRequiredPermissionsUseCase>(
       () => _i304.CheckRequiredPermissionsUseCase(
         gh<_i261.PermissionOverlayRepository>(),
@@ -610,16 +623,15 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i690.TriggerEmergencyAlert>(),
       ),
     );
-    gh.factory<_i844.DashboardBloc>(
-      () => _i844.DashboardBloc(
-        getFollowedPatients: gh<_i1031.GetFollowedPatients>(),
-        getDashboardSummary: gh<_i1051.GetDashboardSummary>(),
-        dashboardRepository: gh<_i445.DashboardRepository>(),
-        careNetworkRepository: gh<_i83.CareNetworkRepository>(),
-        followerRepository: gh<_i1019.FollowerRepository>(),
-        medicineRepository: gh<_i185.MedicineRepository>(),
-        alertRepository: gh<_i376.AlertRepository>(),
-        notificationService: gh<_i105.NotificationService>(),
+    gh.factory<_i86.TrackerMapBloc>(
+      () => _i86.TrackerMapBloc(
+        gh<_i269.WatchTrackedPatientsUseCase>(),
+        gh<_i701.LoadTrackedPatientsUseCase>(),
+        gh<_i570.DisconnectTrackingUseCase>(),
+        gh<_i61.SetSafeZoneUseCase>(),
+        gh<_i651.RemoveSafeZoneUseCase>(),
+        gh<_i212.GetFollowerLocationStreamUseCase>(),
+        gh<_i83.CareNetworkRepository>(),
       ),
     );
     gh.factory<_i426.MemoryBloc>(
@@ -674,16 +686,6 @@ extension GetItInjectableX on _i174.GetIt {
         deleteAlert: gh<_i868.DeleteAlert>(),
         deleteAllAlerts: gh<_i397.DeleteAllAlerts>(),
         notificationService: gh<_i105.NotificationService>(),
-      ),
-    );
-    gh.factory<_i86.TrackerMapBloc>(
-      () => _i86.TrackerMapBloc(
-        gh<_i269.WatchTrackedPatientsUseCase>(),
-        gh<_i701.LoadTrackedPatientsUseCase>(),
-        gh<_i570.DisconnectTrackingUseCase>(),
-        gh<_i61.SetSafeZoneUseCase>(),
-        gh<_i651.RemoveSafeZoneUseCase>(),
-        gh<_i212.GetFollowerLocationStreamUseCase>(),
       ),
     );
     gh.factory<_i1069.PatientSetupBloc>(

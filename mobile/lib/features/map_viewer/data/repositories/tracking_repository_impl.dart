@@ -28,6 +28,7 @@ class TrackingRepositoryImpl implements ITrackingRepository {
 
   List<PatientEntity> _patients = [];
   StreamSubscription<Map<String, dynamic>>? _hubSubscription;
+  StreamSubscription<Map<String, dynamic>>? _safeZonesHubSubscription;
 
   TrackingRepositoryImpl(
     this._remoteDataSource,
@@ -52,8 +53,24 @@ class TrackingRepositoryImpl implements ITrackingRepository {
       _patients = remotePatients;
       _patientsController.add(List.unmodifiable(_patients));
 
+      if (_patients.isEmpty) {
+        await _hubSubscription?.cancel();
+        _hubSubscription = null;
+        await _safeZonesHubSubscription?.cancel();
+        _safeZonesHubSubscription = null;
+        try {
+          await _hubDataSource.disconnect();
+        } catch (e) {
+          debugPrint('TrackingRepositoryImpl: SignalR kapatma hatası: $e');
+        }
+        return const Right(<PatientEntity>[]);
+      }
+
       await _hubSubscription?.cancel();
       _hubSubscription = _hubDataSource.locationUpdates.listen(_onHubUpdate);
+      await _safeZonesHubSubscription?.cancel();
+      _safeZonesHubSubscription =
+          _hubDataSource.safeZonesUpdates.listen(_onSafeZonesHubUpdate);
 
       try {
         await _hubDataSource.connectAndSubscribe(
@@ -98,6 +115,47 @@ class TrackingRepositoryImpl implements ITrackingRepository {
         isOutOfSafeZone: isOutsideZone ?? patient.isOutOfSafeZone,
         batteryLevel: batteryLevel ?? patient.batteryLevel,
         isCharging: isCharging ?? patient.isCharging,
+      );
+    }).toList();
+
+    if (updated) {
+      _patientsController.add(List.unmodifiable(_patients));
+    }
+  }
+
+  void _onSafeZonesHubUpdate(Map<String, dynamic> payload) {
+    final patientId = payload['patientId']?.toString();
+    if (patientId == null || patientId.isEmpty) return;
+
+    final safeZonesRaw = payload['safeZones'];
+    if (safeZonesRaw is! List) return;
+
+    final updatedZones = <SafeZoneEntity>[];
+    for (final item in safeZonesRaw) {
+      if (item is! Map) continue;
+      try {
+        final zone = SafeZoneModel.fromJson(Map<String, dynamic>.from(item));
+        if (zone.isActive) {
+          updatedZones.add(zone);
+        }
+      } catch (e) {
+        debugPrint(
+          'TrackingRepositoryImpl: SafeZonesUpdated öğesi ayrıştırılamadı: $e',
+        );
+      }
+    }
+
+    bool updated = false;
+    _patients = _patients.map((patient) {
+      if (patient.id != patientId) return patient;
+      updated = true;
+      final isOut = _isOutsideAllSafeZones(
+        patient.currentLocation,
+        updatedZones,
+      );
+      return patient.copyWith(
+        safeZones: List.unmodifiable(updatedZones),
+        isOutOfSafeZone: isOut,
       );
     }).toList();
 
@@ -247,9 +305,15 @@ class TrackingRepositoryImpl implements ITrackingRepository {
   }
 
   @override
-  Future<void> disconnectRealtime() async {
+  Future<void> disconnectRealtime({bool clearCache = false}) async {
     await _hubSubscription?.cancel();
     _hubSubscription = null;
+    await _safeZonesHubSubscription?.cancel();
+    _safeZonesHubSubscription = null;
+    if (clearCache) {
+      _patients = [];
+      _patientsController.add(const []);
+    }
     await _hubDataSource.disconnect();
   }
 }

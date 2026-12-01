@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../../care_network/domain/repositories/care_network_repository.dart';
 import '../../domain/entities/patient_entity.dart';
 import '../../domain/entities/safe_zone_entity.dart';
 import '../../domain/usecases/disconnect_tracking_usecase.dart';
@@ -23,10 +24,12 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
   final SetSafeZoneUseCase _setSafeZoneUseCase;
   final RemoveSafeZoneUseCase _removeSafeZoneUseCase;
   final GetFollowerLocationStreamUseCase _getFollowerLocationStreamUseCase;
+  final CareNetworkRepository _careNetworkRepository;
 
   bool _streamsStarted = false;
   bool _followerLocationActive = false;
   Timer? _followerResolutionTimer;
+  StreamSubscription<void>? _networkSubscription;
 
   TrackerMapBloc(
     this._watchTrackedPatientsUseCase,
@@ -35,6 +38,7 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
     this._setSafeZoneUseCase,
     this._removeSafeZoneUseCase,
     this._getFollowerLocationStreamUseCase,
+    this._careNetworkRepository,
   ) : super(const TrackerMapState()) {
     on<TrackerMapStarted>(_onStarted);
     on<TrackerMapRefreshRequested>(_onRefreshRequested);
@@ -47,13 +51,20 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
     on<_FollowerLocationResolutionTimedOut>(
       _onFollowerLocationResolutionTimedOut,
     );
+
+    _networkSubscription = _careNetworkRepository.onNetworkChanged.listen((_) {
+      if (!isClosed && _streamsStarted) {
+        add(const TrackerMapRefreshRequested());
+      }
+    });
   }
 
   @override
   Future<void> close() {
+    _networkSubscription?.cancel();
     _followerResolutionTimer?.cancel();
     _followerResolutionTimer = null;
-    unawaited(_disconnectTrackingUseCase());
+    unawaited(_disconnectTrackingUseCase(clearCache: true));
     return super.close();
   }
 
@@ -81,10 +92,27 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
         await _loadPatients(emit, selectPatientId: event.initialPatientId);
         await emit.forEach<List<PatientEntity>>(
           _watchTrackedPatientsUseCase(),
-          onData: (patients) => state.copyWith(
-            status: TrackerMapStatus.loaded,
-            patients: patients,
-          ),
+          onData: (patients) {
+            var nextState = state.copyWith(
+              status: TrackerMapStatus.loaded,
+              patients: patients,
+            );
+            final editingId = state.editingSafeZone?.id;
+            if (state.isEditingSafeZone &&
+                editingId != null &&
+                editingId.isNotEmpty) {
+              final selected = nextState.selectedPatient;
+              final stillExists =
+                  selected?.safeZones.any((z) => z.id == editingId) ?? false;
+              if (!stillExists) {
+                nextState = nextState.copyWith(
+                  isEditingSafeZone: false,
+                  clearEditingSafeZone: true,
+                );
+              }
+            }
+            return nextState;
+          },
           onError: (error, _) => state.copyWith(
             status: TrackerMapStatus.failure,
             errorMessage: error.toString(),

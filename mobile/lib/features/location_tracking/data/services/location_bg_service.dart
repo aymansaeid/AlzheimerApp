@@ -11,6 +11,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
 import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/features/location_tracking/data/services/adaptive_location_tracker_policy.dart';
 import 'package:mobile/features/location_tracking/domain/usecases/log_location_usecase.dart';
 
 class LocationBgService {
@@ -40,7 +41,7 @@ class LocationBgService {
       androidConfiguration: AndroidConfiguration(
         onStart: onStart,
         autoStart: false,
-        autoStartOnBoot: false,
+        autoStartOnBoot: true,
         isForegroundMode: true,
         notificationChannelId: _notificationChannelId,
         initialNotificationTitle: 'Hasta Takibi Aktif',
@@ -83,13 +84,24 @@ void onStart(ServiceInstance service) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   StreamSubscription<Position>? positionSubscription;
-  Timer? heartbeatTimer;
+  StreamSubscription<ServiceStatus>? serviceStatusSubscription;
+  StreamSubscription<BatteryState>? batteryStateSubscription;
+  Timer? maintenanceTimer;
+  bool isStopped = false;
+  bool isSending = false;
+  Position? lastKnownPosition;
 
-  service.on('stop').listen((_) async {
+  Future<void> stopAll() async {
+    if (isStopped) return;
+    isStopped = true;
     await positionSubscription?.cancel();
-    heartbeatTimer?.cancel();
+    await serviceStatusSubscription?.cancel();
+    await batteryStateSubscription?.cancel();
+    maintenanceTimer?.cancel();
     await service.stopSelf();
-  });
+  }
+
+  service.on('stop').listen((_) => unawaited(stopAll()));
 
   await dotenv.load(fileName: '.env');
   if (!bgGetIt.isRegistered<LogLocationUseCase>()) {
@@ -98,84 +110,173 @@ void onStart(ServiceInstance service) async {
 
   final secureStorage = bgGetIt<FlutterSecureStorage>();
   if (!await _isActivePatientSession(secureStorage)) {
-    debugPrint('LocationBgService: Aktif hasta oturumu yok, servis durduruluyor.');
-    await service.stopSelf();
+    debugPrint(
+      'LocationBgService: Aktif hasta oturumu yok, servis durduruluyor.',
+    );
+    await stopAll();
     return;
   }
 
   final logLocation = bgGetIt<LogLocationUseCase>();
   final battery = bgGetIt<Battery>();
-  var lastSent = DateTime.fromMillisecondsSinceEpoch(0);
+  final policy = AdaptiveLocationTrackerPolicy();
 
-  Future<void> send(Position position, {bool force = false}) async {
-    if (!force &&
-        DateTime.now().difference(lastSent) < const Duration(seconds: 30)) {
-      return;
-    }
-    if (!await _isActivePatientSession(secureStorage)) {
-      await positionSubscription?.cancel();
-      heartbeatTimer?.cancel();
-      await service.stopSelf();
-      return;
-    }
-
-    lastSent = DateTime.now();
-
-    int? level;
-    bool? charging;
+  Future<Position?> resolveBestPosition({
+    required LocationAccuracy accuracy,
+    required Duration timeLimit,
+  }) async {
     try {
-      final rawLevel = await battery.batteryLevel;
-      if (rawLevel >= 0 && rawLevel <= 100) {
-        level = rawLevel;
-      }
-      final state = await battery.batteryState;
-      charging = state == BatteryState.charging || state == BatteryState.full;
-    } catch (e) {
-      debugPrint('LocationBgService pil okunamadı: $e');
-    }
-
-    final result = await logLocation(
-      LogLocationParams(
-        latitude: position.latitude,
-        longitude: position.longitude,
-        accuracy: position.accuracy,
-        batteryLevel: level,
-        isCharging: charging,
-      ),
-    );
-    result.fold(
-      (f) => debugPrint('Konum gönderilemedi: ${f.message}'),
-      (_) => debugPrint('Konum ve pil bilgisi gönderildi.'),
-    );
-  }
-
-  // Servis başladığında ilk konumu beklemeden gönder
-  try {
-    final initialPosition = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-      ),
-    );
-    await send(initialPosition, force: true);
-  } catch (e) {
-    debugPrint('İlk konum alınamadı: $e');
-  }
-
-  positionSubscription =
-      Geolocator.getPositionStream(locationSettings: _locationSettings())
-          .listen(send);
-
-  // Hasta hareketsizken de veri ve pil durumu güncellensin
-  heartbeatTimer = Timer.periodic(const Duration(minutes: 5), (_) async {
-    try {
-      final p = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
+      return await Geolocator.getCurrentPosition(
+        locationSettings: LocationSettings(
+          accuracy: accuracy,
+          timeLimit: timeLimit,
         ),
       );
-      await send(p);
+    } catch (_) {
+      try {
+        return (await Geolocator.getLastKnownPosition()) ?? lastKnownPosition;
+      } catch (_) {
+        return lastKnownPosition;
+      }
+    }
+  }
+
+  Future<void> sendSample(
+    Position position, {
+    bool fromBatteryEvent = false,
+  }) async {
+    if (isStopped || isSending) return;
+
+    if (!await _isActivePatientSession(secureStorage)) {
+      await stopAll();
+      return;
+    }
+
+    isSending = true;
+    try {
+      final batteryInfo = await _readBattery(battery);
+      final result = await logLocation(
+        LogLocationParams(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          accuracy: position.accuracy,
+          batteryLevel: batteryInfo.level,
+          isCharging: batteryInfo.charging,
+        ),
+      );
+
+      final now = DateTime.now();
+      result.fold(
+        (f) {
+          policy.markSendFailed(now);
+          debugPrint('Konum gönderilemedi: ${f.message}');
+        },
+        (_) {
+          lastKnownPosition = position;
+          policy.markSendSucceeded(
+            now,
+            sample: _toSample(position),
+            isCharging: batteryInfo.charging,
+            fromBatteryEvent: fromBatteryEvent,
+          );
+          debugPrint('Konum ve pil bilgisi gönderildi.');
+        },
+      );
     } catch (e) {
-      debugPrint('Heartbeat konum alınamadı: $e');
+      policy.markSendFailed(DateTime.now());
+      debugPrint('Konum gönderim hatası: $e');
+    } finally {
+      isSending = false;
+    }
+  }
+
+  late Future<void> Function(TrackingPowerMode mode) startPositionStream;
+
+  Future<void> handlePosition(Position position) async {
+    if (isStopped) return;
+    lastKnownPosition = position;
+
+    final decision = policy.evaluatePosition(
+      _toSample(position),
+      DateTime.now(),
+    );
+    if (decision.desiredMode != policy.currentMode) {
+      unawaited(startPositionStream(decision.desiredMode));
+    }
+    if (decision.shouldSend) {
+      await sendSample(position);
+    }
+  }
+
+  startPositionStream = (TrackingPowerMode mode) async {
+    if (isStopped) return;
+    policy.setMode(mode);
+    await positionSubscription?.cancel();
+    positionSubscription = Geolocator.getPositionStream(
+      locationSettings: _locationSettings(mode),
+    ).listen(
+      handlePosition,
+      onError: (Object error) {
+        debugPrint('LocationBgService konum stream hatası: $error');
+      },
+      cancelOnError: false,
+    );
+  };
+
+  // Servis başladığında ilk konumu beklemeden gönder
+  final initialPosition = await resolveBestPosition(
+    accuracy: LocationAccuracy.high,
+    timeLimit: const Duration(seconds: 12),
+  );
+  if (initialPosition != null) {
+    lastKnownPosition = initialPosition;
+    await sendSample(initialPosition);
+  }
+
+  await startPositionStream(TrackingPowerMode.active);
+
+  // GPS kapatılıp tekrar açılırsa stream'i otomatik yenile
+  serviceStatusSubscription = Geolocator.getServiceStatusStream().listen(
+    (status) {
+      if (!isStopped && status == ServiceStatus.enabled) {
+        unawaited(startPositionStream(policy.currentMode));
+      }
+    },
+    onError: (Object error) {
+      debugPrint('LocationBgService servis durum stream hatası: $error');
+    },
+  );
+
+  // Şarj durumu değiştiğinde sıfır GPS maliyetiyle son bilinen konum + pil gönder
+  batteryStateSubscription = battery.onBatteryStateChanged.listen((state) async {
+    if (isStopped || lastKnownPosition == null) return;
+    final isCharging =
+        state == BatteryState.charging || state == BatteryState.full;
+    if (policy.shouldSendBatteryStateChange(
+      isCharging: isCharging,
+      now: DateTime.now(),
+    )) {
+      await sendSample(lastKnownPosition!, fromBatteryEvent: true);
+    }
+  });
+
+  // Sabit durumda düşük güç moduna geçiş ve periyodik yoklama (heartbeat)
+  maintenanceTimer = Timer.periodic(const Duration(minutes: 2), (_) async {
+    if (isStopped) return;
+    final now = DateTime.now();
+
+    if (policy.shouldDowngradeToStationary(now)) {
+      await startPositionStream(TrackingPowerMode.stationary);
+    }
+
+    if (policy.shouldSendHeartbeat(now)) {
+      final pos = await resolveBestPosition(
+        accuracy: LocationAccuracy.medium,
+        timeLimit: const Duration(seconds: 10),
+      );
+      if (pos != null) {
+        await sendSample(pos);
+      }
     }
   });
 }
@@ -196,31 +297,29 @@ Future<bool> onIosBackground(ServiceInstance service) async {
       return true;
     }
 
-    final p = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.medium,
-      ),
-    );
-
-    final battery = bgGetIt<Battery>();
-    int? level;
-    bool? charging;
+    Position? position;
     try {
-      final rawLevel = await battery.batteryLevel;
-      if (rawLevel >= 0 && rawLevel <= 100) {
-        level = rawLevel;
-      }
-      final state = await battery.batteryState;
-      charging = state == BatteryState.charging || state == BatteryState.full;
-    } catch (_) {}
+      position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+    } catch (_) {
+      position = await Geolocator.getLastKnownPosition();
+    }
+
+    if (position == null) return true;
+
+    final batteryInfo = await _readBattery(bgGetIt<Battery>());
 
     await bgGetIt<LogLocationUseCase>()(
       LogLocationParams(
-        latitude: p.latitude,
-        longitude: p.longitude,
-        accuracy: p.accuracy,
-        batteryLevel: level,
-        isCharging: charging,
+        latitude: position.latitude,
+        longitude: position.longitude,
+        accuracy: position.accuracy,
+        batteryLevel: batteryInfo.level,
+        isCharging: batteryInfo.charging,
       ),
     );
   } catch (e) {
@@ -228,6 +327,31 @@ Future<bool> onIosBackground(ServiceInstance service) async {
   }
 
   return true;
+}
+
+LocationSample _toSample(Position position) {
+  return LocationSample(
+    latitude: position.latitude,
+    longitude: position.longitude,
+    accuracy: position.accuracy,
+    speed: position.speed,
+  );
+}
+
+Future<({int? level, bool? charging})> _readBattery(Battery battery) async {
+  int? level;
+  bool? charging;
+  try {
+    final rawLevel = await battery.batteryLevel;
+    if (rawLevel >= 0 && rawLevel <= 100) {
+      level = rawLevel;
+    }
+    final state = await battery.batteryState;
+    charging = state == BatteryState.charging || state == BatteryState.full;
+  } catch (e) {
+    debugPrint('LocationBgService pil okunamadı: $e');
+  }
+  return (level: level, charging: charging);
 }
 
 Future<bool> _isActivePatientSession(
@@ -250,25 +374,33 @@ Future<bool> _isActivePatientSession(
   }
 }
 
-LocationSettings _locationSettings() {
+LocationSettings _locationSettings(TrackingPowerMode mode) {
+  final accuracy = mode == TrackingPowerMode.active
+      ? LocationAccuracy.high
+      : LocationAccuracy.medium;
+  final interval = mode == TrackingPowerMode.active
+      ? const Duration(seconds: 15)
+      : const Duration(seconds: 45);
+
   if (Platform.isAndroid) {
     return AndroidSettings(
-      accuracy: LocationAccuracy.high,
-      distanceFilter: 20,
+      accuracy: accuracy,
+      distanceFilter: 25,
+      intervalDuration: interval,
     );
   }
   if (Platform.isIOS) {
     return AppleSettings(
-      accuracy: LocationAccuracy.high,
-      distanceFilter: 20,
-      activityType: ActivityType.otherNavigation,
+      accuracy: accuracy,
+      distanceFilter: 25,
+      activityType: ActivityType.other,
       pauseLocationUpdatesAutomatically: false,
       allowBackgroundLocationUpdates: true,
       showBackgroundLocationIndicator: true,
     );
   }
-  return const LocationSettings(
-    accuracy: LocationAccuracy.high,
-    distanceFilter: 20,
+  return LocationSettings(
+    accuracy: accuracy,
+    distanceFilter: 25,
   );
 }
