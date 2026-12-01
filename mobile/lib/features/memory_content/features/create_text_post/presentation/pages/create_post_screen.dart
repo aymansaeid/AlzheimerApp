@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../../../core/di/injection.dart';
+import '../../../../../../core/widgets/profile_picture_options_sheet.dart';
 import '../../../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../../../auth/presentation/bloc/auth_state.dart'
     show AuthAuthenticated;
@@ -90,6 +92,27 @@ class _CreatePostViewState extends State<_CreatePostView> {
     _titleController.dispose();
     _contentController.dispose();
     super.dispose();
+  }
+
+  Future<void> _onPickImageTap(BuildContext context) async {
+    final action = await showProfilePictureOptionsSheet(
+      context,
+      hasPhoto: false,
+      title: 'Fotoğraf Ekle',
+    );
+    if (action == null || !context.mounted) return;
+
+    final cubit = context.read<CreatePostCubit>();
+    switch (action) {
+      case ProfilePictureAction.camera:
+        await cubit.pickImage(source: ImageSource.camera);
+        break;
+      case ProfilePictureAction.gallery:
+        await cubit.pickImage(source: ImageSource.gallery);
+        break;
+      case ProfilePictureAction.remove:
+        break;
+    }
   }
 
   void _submitPost(BuildContext context, CreatePostState postState) {
@@ -220,9 +243,17 @@ class _CreatePostViewState extends State<_CreatePostView> {
         listener: (context, state) {
           // İzin reddedildiyse dialog aç
           if (state.permissionDenied) {
+            final isCamera =
+                state.deniedPermissionSource == ImageSource.camera;
             showDialog(
               context: context,
               builder: (_) => PermissionDeniedDialog(
+                title: isCamera
+                    ? 'Kamera İzni Gerekli'
+                    : 'Galeri İzni Gerekli',
+                message: isCamera
+                    ? 'Fotoğraf çekebilmek için uygulamanın kamera erişim iznine ihtiyacı var. Ayarlardan izni açabilirsiniz.'
+                    : 'Gönderinize fotoğraf ekleyebilmek için uygulamanın galeriye erişim iznine ihtiyacı var. Ayarlardan izni açabilirsiniz.',
                 onOpenSettings: () =>
                     context.read<CreatePostCubit>().openAppSettings(),
               ),
@@ -314,7 +345,7 @@ class _CreatePostViewState extends State<_CreatePostView> {
                     isPickingImage: state.isPickingImage,
                     onPickImage: isSubmitting
                         ? () {}
-                        : () => context.read<CreatePostCubit>().pickImage(),
+                        : () => _onPickImageTap(context),
                     onRemoveImage: isSubmitting
                         ? () {}
                         : () => context.read<CreatePostCubit>().removeImage(),

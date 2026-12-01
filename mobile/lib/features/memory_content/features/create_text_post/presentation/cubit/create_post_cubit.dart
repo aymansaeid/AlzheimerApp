@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../../../../../core/services/media_service.dart';
@@ -37,25 +38,40 @@ class CreatePostCubit extends Cubit<CreatePostState> {
     emit(state.copyWith(content: content));
   }
 
-  Future<void> pickImage() async {
+  Future<void> pickImage({
+    ImageSource source = ImageSource.gallery,
+  }) async {
     // Zaten seçim yapılıyorsa tıklamayı yok say
     if (state.isPickingImage) return;
 
-    emit(state.copyWith(isPickingImage: true));
+    emit(
+      state.copyWith(
+        isPickingImage: true,
+        permissionDenied: false,
+        deniedPermissionSource: () => null,
+      ),
+    );
 
     try {
       // 1. İzin kontrolü
-      final hasPermission = await _permissionService.requestGalleryPermission();
+      final hasPermission = source == ImageSource.camera
+          ? await _permissionService.requestCameraPermission()
+          : await _permissionService.requestGalleryPermission();
       if (isClosed) return;
       if (!hasPermission) {
-        emit(state.copyWith(permissionDenied: true, isPickingImage: false));
+        emit(
+          state.copyWith(
+            permissionDenied: true,
+            deniedPermissionSource: () => source,
+            isPickingImage: false,
+          ),
+        );
         return;
       }
 
-      emit(state.copyWith(permissionDenied: false));
-
       // 2. Görsel seç ve kırp
       final File? croppedImage = await _mediaService.pickAndCropImage(
+        source: source,
         preset: MediaImagePreset.memoryPhoto,
       );
       if (isClosed) return;

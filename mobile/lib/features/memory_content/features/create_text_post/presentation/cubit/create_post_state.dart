@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:equatable/equatable.dart';
+import 'package:image_picker/image_picker.dart';
 
 enum CreatePostStatus { initial, submitting, success, failure }
 
@@ -11,6 +12,7 @@ class CreatePostState extends Equatable {
   final String? existingImageUrl;
   final CreatePostStatus status;
   final bool permissionDenied;
+  final ImageSource? deniedPermissionSource;
   final bool isPickingImage;
   final String? errorMessage;
 
@@ -21,6 +23,7 @@ class CreatePostState extends Equatable {
     this.existingImageUrl,
     this.status = CreatePostStatus.initial,
     this.permissionDenied = false,
+    this.deniedPermissionSource,
     this.errorMessage,
     this.isPickingImage = false,
   });
@@ -39,6 +42,7 @@ class CreatePostState extends Equatable {
     String? Function()? existingImageUrl,
     CreatePostStatus? status,
     bool? permissionDenied,
+    ImageSource? Function()? deniedPermissionSource,
     bool? isPickingImage,
     String? Function()? errorMessage,
   }) {
@@ -53,6 +57,9 @@ class CreatePostState extends Equatable {
           : this.existingImageUrl,
       status: status ?? this.status,
       permissionDenied: permissionDenied ?? this.permissionDenied,
+      deniedPermissionSource: deniedPermissionSource != null
+          ? deniedPermissionSource()
+          : this.deniedPermissionSource,
       errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
       isPickingImage: isPickingImage ?? this.isPickingImage,
     );
@@ -66,6 +73,7 @@ class CreatePostState extends Equatable {
     existingImageUrl,
     status,
     permissionDenied,
+    deniedPermissionSource,
     errorMessage,
     isPickingImage,
   ];
