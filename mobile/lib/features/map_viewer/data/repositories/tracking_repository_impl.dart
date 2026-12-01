@@ -218,12 +218,22 @@ class TrackingRepositoryImpl implements ITrackingRepository {
         return;
       }
 
-      final currentPos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
-        ),
-      );
-      yield LatLng(currentPos.latitude, currentPos.longitude);
+      try {
+        final lastKnown = await Geolocator.getLastKnownPosition();
+        if (lastKnown != null) {
+          yield LatLng(lastKnown.latitude, lastKnown.longitude);
+        }
+      } catch (_) {}
+
+      try {
+        final currentPos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 3),
+          ),
+        );
+        yield LatLng(currentPos.latitude, currentPos.longitude);
+      } catch (_) {}
 
       yield* Geolocator.getPositionStream(
         locationSettings: const LocationSettings(
