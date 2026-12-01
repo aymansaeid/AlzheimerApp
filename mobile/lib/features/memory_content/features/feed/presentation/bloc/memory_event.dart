@@ -136,3 +136,34 @@ class RemoveMemoryLocally extends MemoryEvent {
   @override
   List<Object?> get props => [memoryId];
 }
+
+class UpdateMemory extends MemoryEvent {
+  final String memoryId;
+  final String patientId;
+  final File? newFile;
+  final bool removeExistingFile;
+  final String? title;
+  final String? description;
+  final String? relationship;
+
+  const UpdateMemory({
+    required this.memoryId,
+    required this.patientId,
+    this.newFile,
+    this.removeExistingFile = false,
+    this.title,
+    this.description,
+    this.relationship,
+  });
+
+  @override
+  List<Object?> get props => [
+    memoryId,
+    patientId,
+    newFile,
+    removeExistingFile,
+    title,
+    description,
+    relationship,
+  ];
+}

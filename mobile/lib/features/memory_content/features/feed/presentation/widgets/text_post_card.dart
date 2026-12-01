@@ -10,14 +10,18 @@ import 'post_header_widget.dart';
 class TextPostCard extends StatelessWidget {
   final MemoryContent memory;
   final bool canDelete;
+  final bool canUpdate;
   final VoidCallback? onDelete;
+  final VoidCallback? onUpdate;
   final VoidCallback? onAuthorTap;
 
   const TextPostCard({
     super.key,
     required this.memory,
     this.canDelete = false,
+    this.canUpdate = false,
     this.onDelete,
+    this.onUpdate,
     this.onAuthorTap,
   });
 
@@ -94,7 +98,9 @@ class TextPostCard extends StatelessWidget {
             userAvatarUrl: memory.uploaderProfilePhotoUrl,
             createdAt: createdAt,
             canDelete: canDelete,
+            canUpdate: canUpdate,
             onDelete: onDelete,
+            onUpdate: onUpdate,
             onProfileTap: onAuthorTap,
           ),
           if (hasImage) ...[

@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/app_cached_image.dart';
 
 class PostImagePickerSection extends StatelessWidget {
   final File? selectedImage;
+  final String? existingImageUrl;
   final VoidCallback onPickImage;
   final VoidCallback onRemoveImage;
   final bool isPickingImage;
@@ -11,6 +13,7 @@ class PostImagePickerSection extends StatelessWidget {
   const PostImagePickerSection({
     super.key,
     required this.selectedImage,
+    this.existingImageUrl,
     required this.onPickImage,
     required this.onRemoveImage,
     this.isPickingImage = false,
@@ -18,18 +21,27 @@ class PostImagePickerSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (selectedImage != null) {
+    final trimmedExistingUrl = existingImageUrl?.trim() ?? '';
+    final hasExistingImage =
+        selectedImage == null && trimmedExistingUrl.isNotEmpty;
+
+    if (selectedImage != null || hasExistingImage) {
       return Stack(
         alignment: Alignment.topRight,
         children: [
-          Container(
-            width: double.infinity,
-            constraints: const BoxConstraints(maxHeight: 280),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              image: DecorationImage(
-                image: FileImage(selectedImage!),
-                fit: BoxFit.cover,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280),
+              child: SizedBox(
+                width: double.infinity,
+                child: selectedImage != null
+                    ? Image.file(selectedImage!, fit: BoxFit.cover)
+                    : AppCachedImage(
+                        imageUrl: trimmedExistingUrl,
+                        fit: BoxFit.cover,
+                        maxDiskDimension: 1440,
+                      ),
               ),
             ),
           ),

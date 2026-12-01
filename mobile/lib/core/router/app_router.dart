@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../features/memory_content/features/create_audio_post/presentation/pages/record_audio_screen.dart';
 import '../../features/memory_content/features/create_text_post/presentation/pages/create_post_screen.dart';
+import '../../features/memory_content/features/feed/domain/entities/memory_content.dart';
 import '../../features/memory_content/features/feed/presentation/pages/feed_screen.dart';
 import 'go_router_refresh_stream.dart';
 import '../../features/auth/presentation/pages/login_screen.dart';
@@ -418,7 +419,13 @@ final appRouter = GoRouter(
                   parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
                     final patientId = state.uri.queryParameters['patientId'];
-                    return CreatePostScreen(patientId: patientId);
+                    final memoryToEdit = state.extra is MemoryContent
+                        ? state.extra as MemoryContent
+                        : null;
+                    return CreatePostScreen(
+                      patientId: patientId,
+                      memoryToEdit: memoryToEdit,
+                    );
                   },
                 ),
                 // Feed üzerinde açılan ses kayıt ekranı

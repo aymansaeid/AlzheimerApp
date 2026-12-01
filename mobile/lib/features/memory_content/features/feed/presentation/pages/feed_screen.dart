@@ -293,11 +293,26 @@ class _FeedScreenState extends State<FeedScreen> {
                                 state.currentUserId.isNotEmpty &&
                                 memory.uploaderId == state.currentUserId;
                             final canDelete = isOwner || state.isPrimaryAdmin;
+                            final canUpdate = isOwner;
 
                             void onDelete() {
                               context.read<MemoryBloc>().add(
                                 DeleteMemory(memory.id),
                               );
+                            }
+
+                            Future<void> onUpdate() async {
+                              final result = await context.pushNamed(
+                                'create-post',
+                                queryParameters: {
+                                  if (state.patientId.isNotEmpty)
+                                    'patientId': state.patientId,
+                                },
+                                extra: memory,
+                              );
+                              if (result == true && mounted) {
+                                _refreshMemories();
+                              }
                             }
 
                             final VoidCallback? onAuthorTap =
@@ -408,7 +423,9 @@ class _FeedScreenState extends State<FeedScreen> {
                             return TextPostCard(
                               memory: memory,
                               canDelete: canDelete,
+                              canUpdate: canUpdate,
                               onDelete: onDelete,
+                              onUpdate: onUpdate,
                               onAuthorTap: onAuthorTap,
                             );
                           },

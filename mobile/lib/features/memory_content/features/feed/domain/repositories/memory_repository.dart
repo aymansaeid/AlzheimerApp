@@ -21,10 +21,11 @@ abstract class MemoryRepository {
   });
 
   /// Anıyı günceller (PUT /api/MemoryContent/{id})
-  Future<void> updateMemory(
+  Future<MemoryContent> updateMemory(
     String id, {
     String? title,
     String? description,
+    String? fileUrl,
     String? relationship,
     bool? isActive,
   });

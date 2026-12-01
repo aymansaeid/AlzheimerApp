@@ -6,6 +6,7 @@ import 'package:mobile/features/memory_content/features/feed/domain/entities/pos
 
 import '../../../../../../core/services/media_service.dart';
 import '../../../../../../core/services/permission_service.dart';
+import '../../../feed/domain/entities/memory_content.dart';
 import '../../../feed/domain/usecases/add_post_usecase.dart';
 import 'create_post_state.dart';
 
@@ -20,6 +21,17 @@ class CreatePostCubit extends Cubit<CreatePostState> {
     this._mediaService,
     this._addPostUseCase,
   ) : super(const CreatePostState());
+
+  void initForEdit(MemoryContent memory) {
+    final trimmedUrl = memory.fileUrl.trim();
+    emit(
+      state.copyWith(
+        title: memory.title ?? '',
+        content: memory.description ?? '',
+        existingImageUrl: () => trimmedUrl.isNotEmpty ? trimmedUrl : null,
+      ),
+    );
+  }
 
   void onTitleChanged(String title) {
     emit(state.copyWith(title: title));
@@ -51,6 +63,7 @@ class CreatePostCubit extends Cubit<CreatePostState> {
         emit(
           state.copyWith(
             selectedImage: () => croppedImage,
+            existingImageUrl: () => null,
             isPickingImage: false,
           ),
         );
@@ -63,7 +76,12 @@ class CreatePostCubit extends Cubit<CreatePostState> {
   }
 
   void removeImage() {
-    emit(state.copyWith(selectedImage: () => null));
+    emit(
+      state.copyWith(
+        selectedImage: () => null,
+        existingImageUrl: () => null,
+      ),
+    );
   }
 
   Future<void> openAppSettings() async {

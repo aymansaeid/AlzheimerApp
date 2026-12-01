@@ -3,6 +3,7 @@ import 'package:injectable/injectable.dart';
 import '../../domain/usecases/create_memory_usecase.dart';
 import '../../domain/usecases/delete_memory_usecase.dart';
 import '../../domain/usecases/get_patient_memories_usecase.dart';
+import '../../domain/usecases/update_memory_usecase.dart';
 import 'memory_event.dart';
 import 'memory_state.dart';
 
@@ -11,6 +12,7 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
   final GetPatientMemoriesUseCase _getMemoriesUseCase;
   final DeleteMemoryUseCase _deleteMemoryUseCase;
   final CreateMemoryUseCase _createMemoryUseCase;
+  final UpdateMemoryUseCase _updateMemoryUseCase;
 
   DateTime? _lastFetchedAt;
   bool _isRefreshing = false;
@@ -20,12 +22,14 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
     this._getMemoriesUseCase,
     this._deleteMemoryUseCase,
     this._createMemoryUseCase,
+    this._updateMemoryUseCase,
   ) : super(MemoryInitial()) {
     on<LoadMemories>(_onLoadMemories);
     on<RefreshMemories>(_onRefreshMemories);
     on<RefreshMemoriesIfStale>(_onRefreshMemoriesIfStale);
     on<DeleteMemory>(_onDeleteMemory);
     on<CreateMemory>(_onCreateMemory);
+    on<UpdateMemory>(_onUpdateMemory);
     on<AddMemoryContentEvent>(_onAddMemoryDirectly);
     on<RemoveMemoryLocally>(_onRemoveMemoryLocally);
   }
@@ -252,6 +256,62 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
         emit(currentState.copyWith(isActionInProgress: false));
       }
       emit(MemoryError('Anı kaydedilemedi: ${e.toString()}'));
+    }
+  }
+
+  Future<void> _onUpdateMemory(
+    UpdateMemory event,
+    Emitter<MemoryState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is MemoryLoaded) {
+      emit(currentState.copyWith(isActionInProgress: true));
+    } else {
+      emit(MemoryLoading());
+    }
+
+    try {
+      final updatedMemory = await _updateMemoryUseCase(
+        event.memoryId,
+        patientId: event.patientId,
+        newFile: event.newFile,
+        removeExistingFile: event.removeExistingFile,
+        title: event.title,
+        description: event.description,
+        relationship: event.relationship,
+      );
+
+      if (currentState is MemoryLoaded) {
+        final updatedMemories = currentState.memories
+            .map((m) => m.id == updatedMemory.id ? updatedMemory : m)
+            .toList();
+        emit(
+          MemoryOperationSuccess(
+            memories: updatedMemories,
+            patientId: currentState.patientId,
+            currentUserId: currentState.currentUserId,
+            isPrimaryAdmin: currentState.isPrimaryAdmin,
+            isActionInProgress: false,
+            message: 'Anı başarıyla güncellendi.',
+          ),
+        );
+      } else {
+        emit(
+          MemoryOperationSuccess(
+            memories: [updatedMemory],
+            patientId: event.patientId,
+            currentUserId: updatedMemory.uploaderId,
+            isPrimaryAdmin: false,
+            isActionInProgress: false,
+            message: 'Anı başarıyla güncellendi.',
+          ),
+        );
+      }
+    } catch (e) {
+      if (currentState is MemoryLoaded) {
+        emit(currentState.copyWith(isActionInProgress: false));
+      }
+      emit(MemoryError('Anı güncellenemedi: ${e.toString()}'));
     }
   }
 }

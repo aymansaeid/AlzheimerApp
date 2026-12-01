@@ -405,10 +405,27 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                             memory.uploaderId == currentUserId;
                         final canDelete =
                             !_isPatientView && (isOwner || isCurrentUserAdmin);
+                        final canUpdate = !_isPatientView && isOwner;
 
                         void onDelete() {
                           _lastDeletedMemoryId = memory.id;
                           _userMemoryBloc.add(DeleteMemory(memory.id));
+                        }
+
+                        Future<void> onUpdate() async {
+                          final result = await context.pushNamed(
+                            'create-post',
+                            queryParameters: {
+                              if (memory.patientId.isNotEmpty)
+                                'patientId': memory.patientId,
+                            },
+                            extra: memory,
+                          );
+                          if (result == true && mounted) {
+                            _userMemoryBloc.add(
+                              const RefreshMemories(silent: true),
+                            );
+                          }
                         }
 
                         if (memory.contentType == MemoryContentType.voice) {
@@ -421,7 +438,9 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                         return TextPostCard(
                           memory: memory,
                           canDelete: canDelete,
+                          canUpdate: canUpdate,
                           onDelete: onDelete,
+                          onUpdate: onUpdate,
                         );
                       },
                     );

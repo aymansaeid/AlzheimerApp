@@ -7,7 +7,9 @@ class PostHeaderWidget extends StatelessWidget {
   final String? userAvatarUrl;
   final DateTime createdAt;
   final bool canDelete;
+  final bool canUpdate;
   final VoidCallback? onDelete;
+  final VoidCallback? onUpdate;
   final VoidCallback? onProfileTap;
 
   const PostHeaderWidget({
@@ -16,7 +18,9 @@ class PostHeaderWidget extends StatelessWidget {
     this.userAvatarUrl,
     required this.createdAt,
     this.canDelete = false,
+    this.canUpdate = false,
     this.onDelete,
+    this.onUpdate,
     this.onProfileTap,
   });
 
@@ -109,37 +113,160 @@ class PostHeaderWidget extends StatelessWidget {
               ),
             ),
           ),
-          if (canDelete)
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.more_horiz, size: 20),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              onSelected: (value) {
-                if (value == 'delete') {
-                  _showDeleteConfirmDialog(context);
-                }
-              },
-              itemBuilder: (context) => [
-                const PopupMenuItem<String>(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete_outline, color: Colors.red, size: 20),
-                      SizedBox(width: 8),
-                      Text(
-                        'Sil',
-                        style: TextStyle(
-                          color: Colors.red,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          if (canDelete || canUpdate)
+            _PostActionMenu(
+              canDelete: canDelete,
+              canUpdate: canUpdate,
+              onUpdate: onUpdate,
+              onDelete: () => _showDeleteConfirmDialog(context),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _PostActionMenu extends StatefulWidget {
+  final bool canDelete;
+  final bool canUpdate;
+  final VoidCallback? onUpdate;
+  final VoidCallback onDelete;
+
+  const _PostActionMenu({
+    required this.canDelete,
+    required this.canUpdate,
+    required this.onUpdate,
+    required this.onDelete,
+  });
+
+  @override
+  State<_PostActionMenu> createState() => _PostActionMenuState();
+}
+
+class _PostActionMenuState extends State<_PostActionMenu> {
+  final OverlayPortalController _controller = OverlayPortalController();
+  final LayerLink _layerLink = LayerLink();
+  late final Object _tapGroupId = Object();
+
+  @override
+  Widget build(BuildContext context) {
+    return CompositedTransformTarget(
+      link: _layerLink,
+      child: TapRegion(
+        groupId: _tapGroupId,
+        child: OverlayPortal(
+          controller: _controller,
+          overlayChildBuilder: (context) {
+            return Positioned.fill(
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: CompositedTransformFollower(
+                  link: _layerLink,
+                  showWhenUnlinked: false,
+                  targetAnchor: Alignment.bottomRight,
+                  followerAnchor: Alignment.topRight,
+                  offset: const Offset(0, 0),
+                  child: TapRegion(
+                    groupId: _tapGroupId,
+                    onTapOutside: (_) => _controller.hide(),
+                    child: Material(
+                      color: Colors.white,
+                      elevation: 4,
+                      shadowColor: Colors.black.withValues(alpha: 0.15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(color: Colors.grey.shade200),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: IntrinsicWidth(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (widget.canUpdate)
+                              InkWell(
+                                onTap: () {
+                                  _controller.hide();
+                                  widget.onUpdate?.call();
+                                },
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                    vertical: 14,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.edit_outlined,
+                                        size: 22,
+                                        color: Colors.black87,
+                                      ),
+                                      SizedBox(width: 12),
+                                      Text(
+                                        'Düzenle',
+                                        style: TextStyle(
+                                          color: Colors.black87,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (widget.canUpdate && widget.canDelete)
+                              Divider(
+                                height: 1,
+                                thickness: 0.6,
+                                color: Colors.grey.shade200,
+                              ),
+                            if (widget.canDelete)
+                              InkWell(
+                                onTap: () {
+                                  _controller.hide();
+                                  widget.onDelete();
+                                },
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                    vertical: 14,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.delete_outline,
+                                        size: 22,
+                                        color: Colors.red,
+                                      ),
+                                      SizedBox(width: 12),
+                                      Text(
+                                        'Sil',
+                                        style: TextStyle(
+                                          color: Colors.red,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+          child: IconButton(
+            icon: const Icon(Icons.more_horiz, size: 20),
+            onPressed: _controller.toggle,
+          ),
+        ),
       ),
     );
   }

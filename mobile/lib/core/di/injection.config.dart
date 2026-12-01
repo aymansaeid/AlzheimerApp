@@ -352,7 +352,10 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i748.GetPatientMemoriesUseCase(gh<_i472.MemoryRepository>()),
     );
     gh.lazySingleton<_i418.UpdateMemoryUseCase>(
-      () => _i418.UpdateMemoryUseCase(gh<_i472.MemoryRepository>()),
+      () => _i418.UpdateMemoryUseCase(
+        gh<_i314.FileStorageRepository>(),
+        gh<_i472.MemoryRepository>(),
+      ),
     );
     gh.lazySingleton<_i445.DashboardRepository>(
       () => _i598.DashboardRepositoryImpl(
@@ -515,6 +518,7 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i748.GetPatientMemoriesUseCase>(),
         gh<_i308.DeleteMemoryUseCase>(),
         gh<_i506.CreateMemoryUseCase>(),
+        gh<_i418.UpdateMemoryUseCase>(),
       ),
     );
     gh.factory<_i570.DisconnectTrackingUseCase>(

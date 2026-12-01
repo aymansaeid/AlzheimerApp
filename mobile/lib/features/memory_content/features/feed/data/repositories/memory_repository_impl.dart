@@ -51,10 +51,11 @@ class MemoryRepositoryImpl implements MemoryRepository {
   }
 
   @override
-  Future<void> updateMemory(
+  Future<MemoryContent> updateMemory(
     String id, {
     String? title,
     String? description,
+    String? fileUrl,
     String? relationship,
     bool? isActive,
   }) async {
@@ -63,10 +64,11 @@ class MemoryRepositoryImpl implements MemoryRepository {
 
     if (title != null) requestBody['title'] = title;
     if (description != null) requestBody['description'] = description;
+    if (fileUrl != null) requestBody['fileUrl'] = fileUrl;
     if (relationship != null) requestBody['relationship'] = relationship;
     if (isActive != null) requestBody['isActive'] = isActive;
 
-    await _remoteDataSource.updateMemory(id, requestBody);
+    return await _remoteDataSource.updateMemory(id, requestBody);
   }
 
   @override
