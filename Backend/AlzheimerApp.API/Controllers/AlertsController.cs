@@ -101,6 +101,60 @@ public class AlertsController : ControllerBase
         return Ok(new { Marked = marked });
     }
 
+
+    /// <summary>
+    /// Deletes one alert from the logged-in user's notification list (swipe to delete).
+    /// </summary>
+    /// <remarks>
+    /// Only for the caller: other care team members still see it. A deleted alert also counts as read,
+    /// so it no longer counts in `unreadAlertCount`. Calling it twice is harmless.
+    /// </remarks>
+    /// <param name="id">The unique Guid of the Alert.</param>
+    /// <response code="204">Deleted from the caller's list.</response>
+    /// <response code="403">If the caller may not see this patient.</response>
+    /// <response code="404">If the alert does not exist.</response>
+    [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteAlert(Guid id)
+    {
+        var patientId = await _access.GetAlertPatientIdAsync(id);
+        if (patientId == null) return NotFound(new { Error = "Alert not found." });
+        if (!(await _access.GetPermissionsAsync(User, patientId.Value)).CanView) return this.NoPermission();
+
+        try
+        {
+            await _alertService.DeleteAlertAsync(id, User.GetUserId());
+            return NoContent();
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { Error = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Clears ALL of a patient's alerts from the logged-in user's notification list ("Tümünü sil").
+    /// </summary>
+    /// <remarks>
+    /// Only for the caller: other care team members still see them. Alerts that arrive later appear normally.
+    /// </remarks>
+    /// <param name="patientId">The unique Guid of the Patient.</param>
+    /// <response code="200">`{ "deleted": 5 }` = how many alerts were removed from the caller's list.</response>
+    /// <response code="403">If the caller may not see this patient.</response>
+    [HttpDelete("patient/{patientId}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> DeleteAllAlerts(Guid patientId)
+    {
+        if (!(await _access.GetPermissionsAsync(User, patientId)).CanView) return this.NoPermission();
+
+        int deleted = await _alertService.DeleteAllAlertsAsync(patientId, User.GetUserId());
+        return Ok(new { Deleted = deleted });
+    }
+
+
     /// <summary>
     /// SOS: the logged-in patient asks for help (the "Acil Durum" button).
     /// </summary>

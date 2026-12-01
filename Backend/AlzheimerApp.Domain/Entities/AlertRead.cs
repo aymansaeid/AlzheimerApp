@@ -13,4 +13,6 @@ public class AlertRead
     public User? User { get; set; }
 
     public DateTime ReadAt { get; set; } = DateTime.UtcNow;
+
+    public DateTime? DeletedAt { get; set; }
 }

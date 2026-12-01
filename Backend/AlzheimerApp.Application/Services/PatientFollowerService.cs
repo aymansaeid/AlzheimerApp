@@ -231,7 +231,7 @@ public class PatientFollowerService : IPatientFollowerService
         if (patient == null) throw new Exception("Patient not found.");
 
         var lastLocation = await _locationRepository.GetLatestLocationAsync(patientId);
-        var alerts = await _alertRepository.GetPatientAlertsAsync(patientId); // newest first
+        var alerts = await _alertRepository.GetPatientAlertsAsync(patientId, visibleToUserId: followerId); // newest first, without ones this user deleted
         var readIds = await _alertRepository.GetReadAlertIdsAsync(patientId, followerId); // read state is per user
         var unreadCount = alerts.Count(a => !readIds.Contains(a.Id));
         var latestAlert = alerts.FirstOrDefault();

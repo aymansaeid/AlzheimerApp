@@ -37,7 +37,7 @@ public class AlertService : IAlertService
 
     public async Task<List<AlertResponse>> GetPatientAlertsAsync(Guid patientId, Guid userId)
     {
-        var alerts = await _alertRepository.GetPatientAlertsAsync(patientId);
+        var alerts = await _alertRepository.GetPatientAlertsAsync(patientId, visibleToUserId: userId);
         var readIds = await _alertRepository.GetReadAlertIdsAsync(patientId, userId);
 
         return alerts.Select(a => MapToResponse(a, readIds.Contains(a.Id))).ToList();
@@ -53,6 +53,18 @@ public class AlertService : IAlertService
 
     public Task<int> MarkAllAsReadAsync(Guid patientId, Guid userId) =>
         _alertRepository.MarkAllAsReadAsync(patientId, userId);
+
+
+    public async Task DeleteAlertAsync(Guid alertId, Guid userId)
+    {
+        var alert = await _alertRepository.GetByIdAsync(alertId);
+        if (alert == null) throw new KeyNotFoundException("Alert not found.");
+
+        await _alertRepository.DeleteForUserAsync(alertId, userId);
+    }
+
+    public Task<int> DeleteAllAlertsAsync(Guid patientId, Guid userId) =>
+        _alertRepository.DeleteAllForUserAsync(patientId, userId);
 
     public async Task<AlertResponse> SendEmergencyAsync(Guid patientId, EmergencyRequest request)
     {

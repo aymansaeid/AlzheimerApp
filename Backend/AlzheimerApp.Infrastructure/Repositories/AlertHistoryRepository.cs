@@ -26,11 +26,19 @@ public class AlertHistoryRepository : IAlertHistoryRepository
         return await _context.AlertHistories.FindAsync(id);
     }
 
-    public async Task<List<AlertHistory>> GetPatientAlertsAsync(Guid patientId)
+    public async Task<List<AlertHistory>> GetPatientAlertsAsync(Guid patientId, Guid? visibleToUserId = null)
     {
-        return await _context.AlertHistories
+        var query = _context.AlertHistories
             .AsNoTracking()
-            .Where(a => a.PatientId == patientId)
+            .Where(a => a.PatientId == patientId);
+
+        if (visibleToUserId.HasValue)
+        {
+            var userId = visibleToUserId.Value;
+            query = query.Where(a => !a.Reads.Any(r => r.UserId == userId && r.DeletedAt != null));
+        }
+
+        return await query
             .OrderByDescending(a => a.SentAt) // Newest alerts first!
             .ToListAsync();
     }
@@ -83,4 +91,27 @@ public class AlertHistoryRepository : IAlertHistoryRepository
             WHERE a.""PatientId"" = {patientId}
             ON CONFLICT DO NOTHING");
     }
+
+    public async Task DeleteForUserAsync(Guid alertId, Guid userId)
+    {
+        var now = DateTime.UtcNow;
+        await _context.Database.ExecuteSqlInterpolatedAsync($@"
+            INSERT INTO ""AlertReads"" (""AlertId"", ""UserId"", ""ReadAt"", ""DeletedAt"")
+            VALUES ({alertId}, {userId}, {now}, {now})
+            ON CONFLICT (""AlertId"", ""UserId"") DO UPDATE SET ""DeletedAt"" = EXCLUDED.""DeletedAt""
+            WHERE ""AlertReads"".""DeletedAt"" IS NULL");
+    }
+
+    public async Task<int> DeleteAllForUserAsync(Guid patientId, Guid userId)
+    {
+        var now = DateTime.UtcNow;
+        return await _context.Database.ExecuteSqlInterpolatedAsync($@"
+            INSERT INTO ""AlertReads"" (""AlertId"", ""UserId"", ""ReadAt"", ""DeletedAt"")
+            SELECT a.""Id"", {userId}, {now}, {now}
+            FROM ""AlertHistories"" a
+            WHERE a.""PatientId"" = {patientId}
+            ON CONFLICT (""AlertId"", ""UserId"") DO UPDATE SET ""DeletedAt"" = EXCLUDED.""DeletedAt""
+            WHERE ""AlertReads"".""DeletedAt"" IS NULL");
+    }
+
 }
