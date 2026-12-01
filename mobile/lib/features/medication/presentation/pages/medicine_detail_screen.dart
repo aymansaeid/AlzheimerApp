@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/core/di/injection.dart';
 import 'package:mobile/features/medication/presentation/bloc/medicine_state.dart';
@@ -37,6 +38,20 @@ class MedicineDetailScreen extends StatefulWidget {
 
 class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
   Medicine? _medicine;
+
+  @override
+  void initState() {
+    super.initState();
+    initializeDateFormatting('tr_TR', null);
+  }
+
+  String _formatScheduledDate(DateTime date) {
+    try {
+      return DateFormat('d MMMM', 'tr_TR').format(date);
+    } catch (_) {
+      return DateFormat('dd.MM.yyyy').format(date);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -175,6 +190,7 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
               }
 
               final scheduledLocal = medication.scheduledAt.toLocal();
+              final dateStr = _formatScheduledDate(scheduledLocal);
               final timeStr = DateFormat('HH:mm').format(scheduledLocal);
               final isFuture = scheduledLocal.isAfter(DateTime.now());
 
@@ -246,8 +262,10 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                             const SizedBox(height: 24),
 
                             // Info Chips
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 12,
+                              runSpacing: 12,
                               children: [
                                 MedicineInfoChip(
                                   icon: Icons.science,
@@ -255,6 +273,11 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                                   value:
                                       matchedMedicine?.dosage ??
                                       medication.dosage,
+                                ),
+                                MedicineInfoChip(
+                                  icon: Icons.calendar_today,
+                                  label: 'Tarih',
+                                  value: dateStr,
                                 ),
                                 MedicineInfoChip(
                                   icon: Icons.access_time,
