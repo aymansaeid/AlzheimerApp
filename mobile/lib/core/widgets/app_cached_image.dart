@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -5,14 +7,18 @@ import '../cache/app_image_cache_manager.dart';
 
 /// Shared network image widget backed by [AppImageCacheManager].
 ///
-/// Sizes decoded images in memory using [width]/[height] and device pixel ratio
-/// to prevent high-resolution images from evicting avatars out of memory cache.
+/// Sizes decoded images in memory on a single axis using [width]/[height] and
+/// device pixel ratio so non-square images never get squished by
+/// [ResizeImagePolicy.exact] while still preventing high-resolution images from
+/// evicting avatars out of memory cache.
 class AppCachedImage extends StatelessWidget {
   final String imageUrl;
   final double? width;
   final double? height;
   final BoxFit fit;
-  final int? maxDiskDimension;
+  final Alignment alignment;
+  final FilterQuality filterQuality;
+  final bool disableMemCacheResize;
   final WidgetBuilder? placeholderBuilder;
   final WidgetBuilder? errorBuilder;
 
@@ -22,23 +28,52 @@ class AppCachedImage extends StatelessWidget {
     this.width,
     this.height,
     this.fit = BoxFit.cover,
-    this.maxDiskDimension,
+    this.alignment = Alignment.center,
+    this.filterQuality = FilterQuality.medium,
+    this.disableMemCacheResize = false,
     this.placeholderBuilder,
     this.errorBuilder,
   });
 
-  int? _resolveMemCacheDimension(double? logicalSize, double dpr) {
-    if (logicalSize == null || !logicalSize.isFinite || logicalSize <= 0) {
-      return null;
+  /// Resolves single-axis memory cache dimensions so [ResizeImage] preserves
+  /// the image's intrinsic aspect ratio and never squishes non-square photos.
+  @visibleForTesting
+  static (int? width, int? height) resolveMemCacheDimensions({
+    double? width,
+    double? height,
+    required double devicePixelRatio,
+    bool disableMemCacheResize = false,
+  }) {
+    if (disableMemCacheResize) {
+      return (null, null);
     }
-    return (logicalSize * dpr).round();
+
+    final hasWidth = width != null && width.isFinite && width > 0;
+    final hasHeight = height != null && height.isFinite && height > 0;
+
+    if (hasWidth && hasHeight) {
+      final target =
+          (math.max(width, height) * devicePixelRatio * 1.5).round().clamp(1, 1024);
+      return (target, null);
+    }
+    if (hasWidth) {
+      return ((width * devicePixelRatio).round().clamp(1, 1600), null);
+    }
+    if (hasHeight) {
+      return (null, (height * devicePixelRatio).round().clamp(1, 1600));
+    }
+    return (null, null);
   }
 
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final memCacheWidth = _resolveMemCacheDimension(width, dpr);
-    final memCacheHeight = _resolveMemCacheDimension(height, dpr);
+    final memDims = resolveMemCacheDimensions(
+      width: width,
+      height: height,
+      devicePixelRatio: dpr,
+      disableMemCacheResize: disableMemCacheResize,
+    );
 
     return CachedNetworkImage(
       imageUrl: imageUrl,
@@ -46,10 +81,10 @@ class AppCachedImage extends StatelessWidget {
       width: width,
       height: height,
       fit: fit,
-      memCacheWidth: memCacheWidth,
-      memCacheHeight: memCacheHeight,
-      maxWidthDiskCache: maxDiskDimension,
-      maxHeightDiskCache: maxDiskDimension,
+      alignment: alignment,
+      filterQuality: filterQuality,
+      memCacheWidth: memDims.$1,
+      memCacheHeight: memDims.$2,
       fadeInDuration: Duration.zero,
       fadeOutDuration: Duration.zero,
       useOldImageOnUrlChange: true,

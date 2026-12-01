@@ -48,7 +48,7 @@ class AvatarCircle extends StatelessWidget {
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
-                maxDiskDimension: 512,
+                alignment: const Alignment(0, -0.15),
                 placeholderBuilder: (_) => fallback,
                 errorBuilder: (_) => fallback,
               ),

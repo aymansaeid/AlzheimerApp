@@ -5,8 +5,9 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 /// Shared disk and memory image cache manager for network images.
 ///
 /// Configured with a 7-day stale period and a maximum of 50 cached objects.
-/// Mixes in [ImageCacheManager] so [maxWidthDiskCache]/[maxHeightDiskCache]
-/// resizing is supported.
+/// Caches original compressed network assets directly without disk PNG
+/// re-encoding so zoom previews keep full resolution and [evictUrl] removes
+/// the exact cached entry.
 class AppImageCacheManager extends CacheManager with ImageCacheManager {
   static const String cacheKey = 'alzheimer_app_image_cache';
 

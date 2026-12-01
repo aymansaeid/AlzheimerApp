@@ -78,14 +78,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 listener: (context, profileState) {
                   if (profileState.updatedAvatarUrl != null) {
                     context.read<AuthBloc>().add(
-                          AuthUserAvatarUpdated(
-                            profileState.updatedAvatarUrl,
-                          ),
-                        );
+                      AuthUserAvatarUpdated(
+                        profileState.updatedAvatarUrl,
+                      ),
+                    );
                   } else if (profileState.avatarRemoved) {
                     context.read<AuthBloc>().add(
-                          const AuthUserAvatarUpdated(null),
-                        );
+                      const AuthUserAvatarUpdated(null),
+                    );
                   }
 
                   if (profileState.errorMessage != null) {
@@ -106,8 +106,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       profileState.permissionDeniedType!,
                     );
                     context.read<ProfileBloc>().add(
-                          const ProfilePermissionWarningCleared(),
-                        );
+                      const ProfilePermissionWarningCleared(),
+                    );
                   }
                 },
                 builder: (context, profileState) {
@@ -182,17 +182,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                 )
                                 .then((updated) {
-                              if (updated == true) {
-                                _resetScrollToTop();
-                              }
-                            });
+                                  if (updated == true) {
+                                    _resetScrollToTop();
+                                  }
+                                });
                           },
                           onLogout: authState.isLoggingOut
                               ? null
                               : () {
-                                  context
-                                      .read<AuthBloc>()
-                                      .add(AuthLogoutRequested());
+                                  context.read<AuthBloc>().add(
+                                    AuthLogoutRequested(),
+                                  );
                                 },
                         ),
                         const SizedBox(height: 32),

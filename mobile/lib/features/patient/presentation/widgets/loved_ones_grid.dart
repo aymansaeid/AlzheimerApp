@@ -37,7 +37,7 @@ class LovedOnesGrid extends StatelessWidget {
         crossAxisCount: crossAxisCount,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
-        childAspectRatio: 1.15,
+        childAspectRatio: 0.95,
       ),
       itemCount: lovedOnes.length,
       itemBuilder: (context, i) {
@@ -76,7 +76,7 @@ class LovedOnesGrid extends StatelessWidget {
                         width: double.infinity,
                         height: double.infinity,
                         fit: BoxFit.cover,
-                        maxDiskDimension: 800,
+                        alignment: const Alignment(0, -0.2),
                         placeholderBuilder: (_) => fallback,
                         errorBuilder: (_) => fallback,
                       )

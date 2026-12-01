@@ -26,6 +26,8 @@ class FirebaseStorageRepositoryImpl implements FileStorageRepository {
         mimeType = 'image/jpeg';
       } else if (ext == 'png') {
         mimeType = 'image/png';
+      } else if (ext == 'webp') {
+        mimeType = 'image/webp';
       } else if (ext == 'm4a') {
         mimeType = 'audio/m4a';
       } else if (ext == 'mp3') {
@@ -34,9 +36,10 @@ class FirebaseStorageRepositoryImpl implements FileStorageRepository {
         mimeType = 'audio/aac';
       }
 
-      final metadata = mimeType != null
-          ? SettableMetadata(contentType: mimeType)
-          : null;
+      final metadata = SettableMetadata(
+        contentType: mimeType,
+        cacheControl: 'public, max-age=31536000',
+      );
 
       final uploadTask = await ref.putFile(file, metadata);
       final downloadUrl = await uploadTask.ref.getDownloadURL();

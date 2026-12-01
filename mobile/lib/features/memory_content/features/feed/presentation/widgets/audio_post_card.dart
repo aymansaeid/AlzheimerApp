@@ -5,7 +5,6 @@ import 'package:visibility_detector/visibility_detector.dart';
 import '../../../../../../core/di/injection.dart';
 import '../../../../../../core/services/feed_audio_coordinator.dart';
 import '../../domain/entities/memory_content.dart';
-import '../../domain/entities/post.dart';
 import 'post_header_widget.dart';
 
 class AudioPostCard extends StatefulWidget {
@@ -23,34 +22,6 @@ class AudioPostCard extends StatefulWidget {
     this.onDelete,
     this.onAuthorTap,
   });
-
-  factory AudioPostCard.fromPost({
-    Key? key,
-    required Post post,
-    bool canDelete = false,
-    VoidCallback? onDelete,
-    VoidCallback? onAuthorTap,
-  }) {
-    return AudioPostCard(
-      key: key,
-      memory: MemoryContent(
-        id: post.id,
-        patientId: '',
-        fileUrl: post.audioUrl ?? '',
-        title: post.title,
-        description: post.content,
-        relationship: post.userName,
-        contentType: MemoryContentType.voice,
-        isActive: true,
-        createdAt: post.createdAt.toIso8601String(),
-        uploaderId: post.userId,
-      ),
-      audioDuration: post.audioDuration,
-      canDelete: canDelete,
-      onDelete: onDelete,
-      onAuthorTap: onAuthorTap,
-    );
-  }
 
   @override
   State<AudioPostCard> createState() => _AudioPostCardState();
@@ -129,16 +100,18 @@ class _AudioPostCardState extends State<AudioPostCard> {
     final maxMs = totalMs > 0 ? totalMs : 1.0;
     final createdAt =
         DateTime.tryParse(widget.memory.createdAt) ?? DateTime.now();
-    final displayName = (widget.memory.uploaderName != null &&
+    final displayName =
+        (widget.memory.uploaderName != null &&
             widget.memory.uploaderName!.isNotEmpty)
         ? widget.memory.uploaderName!
         : (widget.memory.relationship.isNotEmpty
-            ? widget.memory.relationship
-            : 'Yakını');
-    final hasTitle =
-        widget.memory.title != null && widget.memory.title!.trim().isNotEmpty;
-    final hasDescription = widget.memory.description != null &&
-        widget.memory.description!.trim().isNotEmpty;
+              ? widget.memory.relationship
+              : 'Yakını');
+    // final hasTitle =
+    //     widget.memory.title != null && widget.memory.title!.trim().isNotEmpty;
+    // final hasDescription =
+    //     widget.memory.description != null &&
+    //     widget.memory.description!.trim().isNotEmpty;
 
     return VisibilityDetector(
       key: _visibilityKey,
@@ -163,42 +136,50 @@ class _AudioPostCardState extends State<AudioPostCard> {
               onDelete: widget.onDelete,
               onProfileTap: widget.onAuthorTap,
             ),
-            if (hasTitle || hasDescription)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (hasTitle)
-                      Text(
-                        widget.memory.title!,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                    if (hasDescription)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          widget.memory.description!,
-                          style:
-                              const TextStyle(fontSize: 13, height: 1.3),
-                        ),
-                      ),
-                  ],
-                ),
+            // if (hasTitle || hasDescription)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 4,
               ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // if (hasTitle)
+                  //   Text(
+                  //     widget.memory.title!,
+                  //     style: const TextStyle(
+                  //       fontWeight: FontWeight.bold,
+                  //       fontSize: 15,
+                  //     ),
+                  //   ),
+                  // if (hasDescription)
+                  //   Padding(
+                  //     padding: const EdgeInsets.only(top: 2),
+                  //     child: Text(
+                  //       widget.memory.description!,
+                  //       style: const TextStyle(fontSize: 13, height: 1.3),
+                  //     ),
+                  //   ),
+
+                  // if (hasTitle || hasDescription) const SizedBox(height: 8),
+                ],
+              ),
+            ),
             const Divider(height: 1, thickness: 0.5),
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              padding: const EdgeInsets.only(
+                left: 12,
+                right: 12,
+                top: 16,
+                bottom: 4,
+              ),
               child: StreamBuilder<PlayerState>(
                 stream: _player.playerStateStream,
                 builder: (context, snapshot) {
                   final isPlaying = snapshot.data?.playing ?? false;
-                  final isCompleted = snapshot.data?.processingState ==
+                  final isCompleted =
+                      snapshot.data?.processingState ==
                       ProcessingState.completed;
 
                   return Column(
@@ -252,8 +233,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
                             child: StreamBuilder<Duration>(
                               stream: _player.positionStream,
                               builder: (context, posSnap) {
-                                final position =
-                                    posSnap.data ?? Duration.zero;
+                                final position = posSnap.data ?? Duration.zero;
                                 if (position >= _lastDisplayedPosition) {
                                   _lastDisplayedPosition = position;
                                 }
@@ -272,12 +252,10 @@ class _AudioPostCardState extends State<AudioPostCard> {
                                 return SliderTheme(
                                   data: SliderTheme.of(context).copyWith(
                                     trackHeight: 3,
-                                    thumbShape:
-                                        const RoundSliderThumbShape(
+                                    thumbShape: const RoundSliderThumbShape(
                                       enabledThumbRadius: 6,
                                     ),
-                                    overlayShape:
-                                        const RoundSliderOverlayShape(
+                                    overlayShape: const RoundSliderOverlayShape(
                                       overlayRadius: 12,
                                     ),
                                   ),
@@ -285,8 +263,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
                                     value: current,
                                     max: maxMs,
                                     onChangeStart: (val) {
-                                      _wasPlayingBeforeDrag =
-                                          _player.playing;
+                                      _wasPlayingBeforeDrag = _player.playing;
                                       _isDragging = true;
                                       _dragValue = val;
                                       if (_wasPlayingBeforeDrag) {
@@ -328,7 +305,11 @@ class _AudioPostCardState extends State<AudioPostCard> {
                         ],
                       ),
                       Padding(
-                        padding: const EdgeInsets.only(right: 12, top: 2),
+                        padding: const EdgeInsets.only(
+                          right: 12,
+                          top: 2,
+                          bottom: 4,
+                        ),
                         child: Align(
                           alignment: Alignment.centerRight,
                           child: StreamBuilder<Duration>(
@@ -338,12 +319,11 @@ class _AudioPostCardState extends State<AudioPostCard> {
                                   ? Duration(
                                       milliseconds: _dragValue.toInt(),
                                     )
-                                  : (posSnap.data ??
-                                      _lastDisplayedPosition);
+                                  : (posSnap.data ?? _lastDisplayedPosition);
                               final displayedDuration =
                                   currentDuration >= _lastDisplayedPosition
-                                      ? currentDuration
-                                      : _lastDisplayedPosition;
+                                  ? currentDuration
+                                  : _lastDisplayedPosition;
                               return Text(
                                 '${_formatDuration(displayedDuration)} / ${_formatDuration(total)}',
                                 style: TextStyle(

@@ -5,12 +5,49 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:injectable/injectable.dart';
 
+/// Upload-oriented image processing presets for picking and cropping.
+enum MediaImagePreset {
+  /// Square 1:1 profile avatar capped at 600x600 JPEG.
+  avatar(
+    maxDimension: 600,
+    compressQuality: 82,
+    lockSquareAspectRatio: true,
+    circularCropOverlay: true,
+    preferredCameraDevice: CameraDevice.front,
+    toolbarTitle: 'Profil Fotoğrafını Kırp',
+  ),
+
+  /// Memory feed photo capped at 1600px on the longest edge as JPEG.
+  memoryPhoto(
+    maxDimension: 1600,
+    compressQuality: 80,
+    lockSquareAspectRatio: false,
+    circularCropOverlay: false,
+    preferredCameraDevice: CameraDevice.rear,
+    toolbarTitle: 'Fotoğrafı Kırp',
+  );
+
+  final int maxDimension;
+  final int compressQuality;
+  final bool lockSquareAspectRatio;
+  final bool circularCropOverlay;
+  final CameraDevice preferredCameraDevice;
+  final String toolbarTitle;
+
+  const MediaImagePreset({
+    required this.maxDimension,
+    required this.compressQuality,
+    required this.lockSquareAspectRatio,
+    required this.circularCropOverlay,
+    required this.preferredCameraDevice,
+    required this.toolbarTitle,
+  });
+}
+
 abstract class MediaService {
   Future<File?> pickAndCropImage({
     ImageSource source = ImageSource.gallery,
-    double maxWidth = 1080,
-    double maxHeight = 1080,
-    int imageQuality = 85,
+    MediaImagePreset preset = MediaImagePreset.memoryPhoto,
   });
 }
 
@@ -24,60 +61,84 @@ class MediaServiceImpl implements MediaService {
   @override
   Future<File?> pickAndCropImage({
     ImageSource source = ImageSource.gallery,
-    double maxWidth = 1080,
-    double maxHeight = 1080,
-    int imageQuality = 85,
+    MediaImagePreset preset = MediaImagePreset.memoryPhoto,
   }) async {
-    // 1. Kamera veya galeriden görsel seçimi
-    // Kamera seçildiğinde native kamera overlay olarak açılır ve çekim sonrası
-    // native önizleme (İptal / Fotoğrafı Kullan) ekranı gösterilir.
+    // Pick full source resolution so cropping does not downscale twice or
+    // degrade detail when the user crops into a smaller region.
     final XFile? pickedFile = await _picker.pickImage(
       source: source,
-      maxWidth: maxWidth,
-      maxHeight: maxHeight,
-      imageQuality: imageQuality,
-      preferredCameraDevice: CameraDevice.front,
+      preferredCameraDevice: preset.preferredCameraDevice,
+      requestFullMetadata: false,
     );
 
     if (pickedFile == null) return null;
 
-    // 2. Seçilen görseli hemen kırpma penceresine yönlendirme
-    final CroppedFile? croppedFile = await _cropper.cropImage(
-      sourcePath: pickedFile.path,
-      maxWidth: maxWidth.toInt(),
-      maxHeight: maxHeight.toInt(),
-      compressQuality: imageQuality,
-      uiSettings: [
-        AndroidUiSettings(
-          toolbarTitle: 'Fotoğrafı Kırp',
-          toolbarColor: Colors.deepPurple,
-          toolbarWidgetColor: Colors.white,
-          initAspectRatio: CropAspectRatioPreset.original,
-          lockAspectRatio: false,
-          aspectRatioPresets: [
-            CropAspectRatioPreset.original,
-            CropAspectRatioPreset.square,
-            CropAspectRatioPreset.ratio4x3,
-            CropAspectRatioPreset.ratio16x9,
-          ],
-        ),
-        IOSUiSettings(
-          title: 'Fotoğrafı Kırp',
-          aspectRatioLockEnabled: false,
-          aspectRatioPresets: [
-            CropAspectRatioPreset.original,
-            CropAspectRatioPreset.square,
-            CropAspectRatioPreset.ratio4x3,
-            CropAspectRatioPreset.ratio16x9,
-          ],
-        ),
-      ],
-    );
+    CroppedFile? croppedFile;
+    try {
+      final aspectRatioPresets = preset.lockSquareAspectRatio
+          ? const <CropAspectRatioPresetData>[CropAspectRatioPreset.square]
+          : const <CropAspectRatioPresetData>[
+              CropAspectRatioPreset.original,
+              CropAspectRatioPreset.square,
+              CropAspectRatioPreset.ratio4x3,
+              CropAspectRatioPreset.ratio3x2,
+              CropAspectRatioPreset.ratio16x9,
+            ];
 
-    if (croppedFile != null) {
-      return File(croppedFile.path);
+      croppedFile = await _cropper.cropImage(
+        sourcePath: pickedFile.path,
+        maxWidth: preset.maxDimension,
+        maxHeight: preset.maxDimension,
+        compressFormat: ImageCompressFormat.jpg,
+        compressQuality: preset.compressQuality,
+        aspectRatio: preset.lockSquareAspectRatio
+            ? const CropAspectRatio(ratioX: 1, ratioY: 1)
+            : null,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: preset.toolbarTitle,
+            toolbarColor: Colors.deepPurple,
+            toolbarWidgetColor: Colors.white,
+            cropStyle: preset.circularCropOverlay
+                ? CropStyle.circle
+                : CropStyle.rectangle,
+            initAspectRatio: preset.lockSquareAspectRatio
+                ? CropAspectRatioPreset.square
+                : CropAspectRatioPreset.original,
+            lockAspectRatio: preset.lockSquareAspectRatio,
+            aspectRatioPresets: aspectRatioPresets,
+          ),
+          IOSUiSettings(
+            title: preset.toolbarTitle,
+            doneButtonTitle: 'Bitti',
+            cancelButtonTitle: 'İptal',
+            cropStyle: preset.circularCropOverlay
+                ? CropStyle.circle
+                : CropStyle.rectangle,
+            aspectRatioLockEnabled: preset.lockSquareAspectRatio,
+            resetAspectRatioEnabled: !preset.lockSquareAspectRatio,
+            aspectRatioPickerButtonHidden: preset.lockSquareAspectRatio,
+            aspectRatioPresets: aspectRatioPresets,
+          ),
+        ],
+      );
+
+      if (croppedFile != null) {
+        return File(croppedFile.path);
+      }
+
+      return null;
+    } finally {
+      if (croppedFile == null || croppedFile.path != pickedFile.path) {
+        try {
+          final tempFile = File(pickedFile.path);
+          if (await tempFile.exists()) {
+            await tempFile.delete();
+          }
+        } catch (_) {
+          // Best-effort cleanup of temporary picker file.
+        }
+      }
     }
-
-    return null;
   }
 }

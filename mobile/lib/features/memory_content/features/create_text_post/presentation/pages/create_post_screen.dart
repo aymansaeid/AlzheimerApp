@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../../../core/di/injection.dart';
 import '../../../../../auth/presentation/bloc/auth_bloc.dart';
-import '../../../../../auth/presentation/bloc/auth_state.dart' show AuthAuthenticated;
+import '../../../../../auth/presentation/bloc/auth_state.dart'
+    show AuthAuthenticated;
 import '../../../../../caregiver/presentation/bloc/dashboard_bloc.dart';
 import '../../../feed/domain/entities/memory_content.dart';
 import '../../../feed/presentation/bloc/memory_bloc.dart';
@@ -44,8 +45,7 @@ class CreatePostScreen extends StatelessWidget {
             return cubit;
           },
         ),
-        if (!hasMemoryBloc)
-          BlocProvider(create: (_) => getIt<MemoryBloc>()),
+        if (!hasMemoryBloc) BlocProvider(create: (_) => getIt<MemoryBloc>()),
       ],
       child: _CreatePostView(
         patientId: patientId,
@@ -138,10 +138,12 @@ class _CreatePostViewState extends State<_CreatePostView> {
       final originalContent = (memory.description ?? '').trim();
       final hadOriginalImage = memory.fileUrl.trim().isNotEmpty;
 
-      final String? titleToSend =
-          trimmedTitle != originalTitle ? trimmedTitle : null;
-      final String? descriptionToSend =
-          trimmedContent != originalContent ? trimmedContent : null;
+      final String? titleToSend = trimmedTitle != originalTitle
+          ? trimmedTitle
+          : null;
+      final String? descriptionToSend = trimmedContent != originalContent
+          ? trimmedContent
+          : null;
       final newFile = postState.selectedImage;
       final bool removeExistingFile =
           hadOriginalImage &&
@@ -229,7 +231,8 @@ class _CreatePostViewState extends State<_CreatePostView> {
         },
         builder: (context, state) {
           final memoryState = context.watch<MemoryBloc>().state;
-          final isSubmitting = memoryState is MemoryLoading ||
+          final isSubmitting =
+              memoryState is MemoryLoading ||
               (memoryState is MemoryLoaded && memoryState.isActionInProgress);
 
           final canSubmit = state.isValid && !isSubmitting;
@@ -308,6 +311,7 @@ class _CreatePostViewState extends State<_CreatePostView> {
                   PostImagePickerSection(
                     selectedImage: state.selectedImage,
                     existingImageUrl: state.existingImageUrl,
+                    isPickingImage: state.isPickingImage,
                     onPickImage: isSubmitting
                         ? () {}
                         : () => context.read<CreatePostCubit>().pickImage(),

@@ -51,7 +51,7 @@ class PatientHorizontalList extends StatelessWidget {
           width: 44,
           height: 44,
           fit: BoxFit.cover,
-          maxDiskDimension: 512,
+          alignment: const Alignment(0, -0.15),
           placeholderBuilder: (_) => fallback,
           errorBuilder: (_) => fallback,
         ),

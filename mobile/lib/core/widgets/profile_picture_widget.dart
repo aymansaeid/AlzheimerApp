@@ -141,6 +141,7 @@ class ProfilePictureWidget extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
+        alignment: const Alignment(0, -0.15),
       );
     }
 
@@ -150,7 +151,7 @@ class ProfilePictureWidget extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
-        maxDiskDimension: 800,
+        alignment: const Alignment(0, -0.15),
         placeholderBuilder: (context) => Center(
           child: CircularProgressIndicator(
             strokeWidth: 2,

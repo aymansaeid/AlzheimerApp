@@ -65,7 +65,7 @@ class PatientQuickActionsBar extends StatelessWidget {
           width: radius * 2,
           height: radius * 2,
           fit: BoxFit.cover,
-          maxDiskDimension: 512,
+          alignment: const Alignment(0, -0.15),
           placeholderBuilder: (_) => fallback,
           errorBuilder: (_) => fallback,
         ),
