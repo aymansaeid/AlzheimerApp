@@ -172,12 +172,32 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
   }
 
   @override
+  void didUpdateWidget(covariant CaregiverLayout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldIndex = oldWidget.navigationShell.currentIndex;
+    final newIndex = widget.navigationShell.currentIndex;
+    if (oldIndex == newIndex) return;
+
+    final mapBloc = context.read<TrackerMapBloc>();
+    if (oldIndex == 2 && newIndex != 2) {
+      mapBloc.add(const FollowerLocationTrackingStopped());
+    } else if (oldIndex != 2 &&
+        newIndex == 2 &&
+        mapBloc.state.status != TrackerMapStatus.initial) {
+      mapBloc.add(const FollowerLocationTrackingRequested());
+    }
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!mounted) return;
 
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       unawaited(getIt<ITrackingRepository>().disconnectRealtime());
+      context.read<TrackerMapBloc>().add(
+        const FollowerLocationTrackingStopped(),
+      );
       return;
     }
 
@@ -193,6 +213,9 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
     final mapBloc = context.read<TrackerMapBloc>();
     if (mapBloc.state.status != TrackerMapStatus.initial) {
       mapBloc.add(const TrackerMapRefreshRequested());
+      if (currentIndex == 2) {
+        mapBloc.add(const FollowerLocationTrackingRequested());
+      }
     }
   }
 
