@@ -46,7 +46,7 @@ namespace AlzheimerApp.Infrastructure.Migrations
                 columns: new[] { "PatientId", "SentAt" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_AlertReads_UserId",
+                name: "IX_AlertReads_UserId",   
                 table: "AlertReads",
                 column: "UserId");
 

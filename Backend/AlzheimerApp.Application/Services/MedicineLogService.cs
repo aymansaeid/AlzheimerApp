@@ -46,21 +46,29 @@ public class MedicineLogService : IMedicineLogService
 
     public async Task<List<MedicineLogResponse>> GetDailyLogsAsync(Guid patientId, DateTime date)
     {
+        var now = UtcNow;
         var localDate = ScheduleCalendar.ResolveLocalDate(date, Tz);
+        var localToday = ScheduleCalendar.LocalDate(now, Tz);
         var (fromUtc, toUtc) = ScheduleCalendar.LocalDayRangeUtc(localDate, Tz);
         await MarkOverdueLogsAsMissedAsync(patientId);
 
         // 1. O gün (Türkiye saatiyle) için HALİHAZIRDA var olan loglar
         var existingLogs = await _logRepository.GetLogsByPatientInRangeAsync(patientId, fromUtc, toUtc);
 
-        // 2. JIT: o gün içilmesi gereken ama logu OLMAYAN ilaçlar için log üret
-        var activeMeds = await _medicineRepository.GetActiveMedicinesByPatientIdAsync(patientId);
-        var created = await CreateMissingLogsAsync(activeMeds, localDate, existingLogs);
-
-        if (created > 0)
+        // 2. JIT: only for today and future days. A past day is history: it shows exactly the doses that existed
+        //    then, never doses for times added to the medicine later (they would show up as fake "missed" doses).
+        //    Today only gets doses still ahead; earlier ones today come from the daily worker.
+        if (localDate >= localToday)
         {
-            // Re-read so concurrent inserts (worker) are included exactly once, with Medicine loaded.
-            existingLogs = await _logRepository.GetLogsByPatientInRangeAsync(patientId, fromUtc, toUtc);
+            var activeMeds = await _medicineRepository.GetActiveMedicinesByPatientIdAsync(patientId);
+            var created = await CreateMissingLogsAsync(activeMeds, localDate, existingLogs,
+                notBeforeUtc: localDate == localToday ? now : null);
+
+            if (created > 0)
+            {
+                // Re-read so concurrent inserts (worker) are included exactly once, with Medicine loaded.
+                existingLogs = await _logRepository.GetLogsByPatientInRangeAsync(patientId, fromUtc, toUtc);
+            }
         }
 
         // 3. Frontend'e gönder (ScheduledAt UTC'dir; uygulama yerel saate çevirir)
