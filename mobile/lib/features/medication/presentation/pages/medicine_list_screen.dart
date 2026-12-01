@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -146,25 +148,45 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
     }
   }
 
-  /// Resolves the patientId from available state and dispatches LoadDailyMedications.
-  void _loadMedicationsForDate(DateTime date) {
-    String? patientId;
+  /// Resolves the patientId from available state.
+  String? _resolvePatientId() {
     final authState = context.read<AuthBloc>().state;
     if (authState is AuthAuthenticated) {
       if (authState.user.role == 'patient') {
-        patientId = authState.user.id;
+        return authState.user.id;
       } else if (authState.user.role == 'caregiver') {
         try {
           final dashboardState = context.read<DashboardBloc>().state;
           if (dashboardState is DashboardLoaded) {
-            patientId = dashboardState.summary.patientId;
+            return dashboardState.summary.patientId;
           }
         } catch (_) {}
       }
     }
+    return null;
+  }
+
+  /// Resolves the patientId from available state and dispatches LoadDailyMedications.
+  void _loadMedicationsForDate(DateTime date) {
+    final patientId = _resolvePatientId();
     context.read<MedicineBloc>().add(
       LoadDailyMedicinesEvent(patientId ?? '', date),
     );
+  }
+
+  Future<void> _onRefresh({required bool isCaregiver}) {
+    final completer = Completer<void>();
+    final patientId = _resolvePatientId();
+    context.read<MedicineBloc>().add(
+      LoadDailyMedicinesEvent(
+        patientId ?? '',
+        _selectedDate,
+        loadMedicinesList: !isCaregiver,
+        silent: true,
+        completer: completer,
+      ),
+    );
+    return completer.future;
   }
 
   @override
@@ -250,23 +272,52 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                     if (state is MedicineInitial || state is MedicineLoading) {
                       return const Center(child: CircularProgressIndicator());
                     } else if (state is MedicineLoaded) {
-                      if (state.medicines.isEmpty) {
-                        return const MedicineEmptyState();
-                      }
-                      return _buildListBuilder(state, isCaregiver);
+                      return RefreshIndicator(
+                        onRefresh: () => _onRefresh(isCaregiver: isCaregiver),
+                        child: state.medicines.isEmpty
+                            ? LayoutBuilder(
+                                builder: (context, constraints) =>
+                                    SingleChildScrollView(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      child: ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          minHeight: constraints.maxHeight,
+                                        ),
+                                        child: const MedicineEmptyState(),
+                                      ),
+                                    ),
+                              )
+                            : _buildListBuilder(state, isCaregiver),
+                      );
                     } else if (state is MedicineError) {
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24.0),
-                          child: Text(
-                            state.message,
-                            style: const TextStyle(
-                              color: Colors.red,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
+                      return RefreshIndicator(
+                        onRefresh: () => _onRefresh(isCaregiver: isCaregiver),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) =>
+                              SingleChildScrollView(
+                                physics:
+                                    const AlwaysScrollableScrollPhysics(),
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: constraints.maxHeight,
+                                  ),
+                                  child: Center(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(24.0),
+                                      child: Text(
+                                        state.message,
+                                        style: const TextStyle(
+                                          color: Colors.red,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                         ),
                       );
                     }
@@ -350,6 +401,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
       });
 
     return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
       itemCount: sortedMedicines.length,
       itemBuilder: (context, index) {
         final medication = sortedMedicines[index];

@@ -19,13 +19,15 @@ class LoadDashboard extends DashboardEvent {
 
 class RefreshDashboardIfStale extends DashboardEvent {
   final Duration staleDuration;
+  final bool refreshPatientsIfFresh;
 
   const RefreshDashboardIfStale({
     this.staleDuration = const Duration(minutes: 1),
+    this.refreshPatientsIfFresh = false,
   });
 
   @override
-  List<Object?> get props => [staleDuration];
+  List<Object?> get props => [staleDuration, refreshPatientsIfFresh];
 }
 
 class SelectPatient extends DashboardEvent {
@@ -57,5 +59,35 @@ class UpdateLocalPatientAdminStatus extends DashboardEvent {
 
   @override
   List<Object?> get props => [patientId, isPrimaryAdmin];
+}
+
+/// Updates the active patient's location/battery telemetry locally from SignalR
+/// without issuing any REST requests.
+class UpdateLocalPatientLocationTelemetry extends DashboardEvent {
+  final String patientId;
+  final double? latitude;
+  final double? longitude;
+  final bool? isOutsideZone;
+  final int? batteryLevel;
+  final bool? isCharging;
+
+  const UpdateLocalPatientLocationTelemetry({
+    required this.patientId,
+    this.latitude,
+    this.longitude,
+    this.isOutsideZone,
+    this.batteryLevel,
+    this.isCharging,
+  });
+
+  @override
+  List<Object?> get props => [
+    patientId,
+    latitude,
+    longitude,
+    isOutsideZone,
+    batteryLevel,
+    isCharging,
+  ];
 }
 

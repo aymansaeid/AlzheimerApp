@@ -8,6 +8,8 @@ abstract class AlertRemoteDataSource {
   Future<List<AlertModel>> getPatientAlerts(String patientId);
   Future<void> markAlertAsRead(String alertId);
   Future<int> markAllAlertsAsRead(String patientId);
+  Future<void> deleteAlert(String alertId);
+  Future<int> deleteAllAlerts(String patientId);
   Future<void> triggerEmergencyAlert({
     double? latitude,
     double? longitude,
@@ -81,6 +83,47 @@ class AlertRemoteDataSourceImpl implements AlertRemoteDataSource {
     } catch (e, stack) {
       debugPrint(
         'AlertRemoteDataSource [markAllAlertsAsRead] Generic Exception: $e\n$stack',
+      );
+      throw ServerException(message: e.toString());
+    }
+  }
+
+  @override
+  Future<void> deleteAlert(String alertId) async {
+    try {
+      await dio.delete('/api/Alerts/$alertId');
+    } on DioException catch (e) {
+      final parsedMsg = _parseProblemDetails(e);
+      debugPrint(
+        'AlertRemoteDataSource [deleteAlert] DioException: $parsedMsg',
+      );
+      throw ServerException(message: parsedMsg);
+    } catch (e, stack) {
+      debugPrint(
+        'AlertRemoteDataSource [deleteAlert] Generic Exception: $e\n$stack',
+      );
+      throw ServerException(message: e.toString());
+    }
+  }
+
+  @override
+  Future<int> deleteAllAlerts(String patientId) async {
+    try {
+      final response = await dio.delete('/api/Alerts/patient/$patientId');
+      if (response.data is Map<String, dynamic>) {
+        final data = response.data as Map<String, dynamic>;
+        return (data['deleted'] as num?)?.toInt() ?? 0;
+      }
+      return 0;
+    } on DioException catch (e) {
+      final parsedMsg = _parseProblemDetails(e);
+      debugPrint(
+        'AlertRemoteDataSource [deleteAllAlerts] DioException: $parsedMsg',
+      );
+      throw ServerException(message: parsedMsg);
+    } catch (e, stack) {
+      debugPrint(
+        'AlertRemoteDataSource [deleteAllAlerts] Generic Exception: $e\n$stack',
       );
       throw ServerException(message: e.toString());
     }

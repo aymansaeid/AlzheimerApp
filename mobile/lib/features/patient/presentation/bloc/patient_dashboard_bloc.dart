@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:injectable/injectable.dart';
+import 'package:mobile/core/cache/app_image_cache_manager.dart';
 import 'package:mobile/features/medication/domain/usecases/mark_medicine_as_taken_usecase.dart';
 import 'package:mobile/features/notifications/domain/usecases/trigger_emergency_alert.dart';
 import '../../domain/usecases/get_patient_dashboard_usecase.dart';
@@ -34,7 +35,15 @@ class PatientDashboardBloc
     final result = await getPatientDashboardUseCase();
     result.fold(
       (failure) => emit(PatientDashboardError(failure.message)),
-      (dashboardData) => emit(PatientDashboardLoaded(dashboardData)),
+      (dashboardData) {
+        for (final lo in dashboardData.lovedOnes) {
+          AppImageCacheManager.trackAvatarUrl(
+            lo.followerId,
+            lo.profilePhotoUrl,
+          );
+        }
+        emit(PatientDashboardLoaded(dashboardData));
+      },
     );
   }
 
@@ -49,7 +58,15 @@ class PatientDashboardBloc
         final dashboardResult = await getPatientDashboardUseCase();
         dashboardResult.fold(
           (failure) => emit(PatientDashboardError(failure.message)),
-          (dashboardData) => emit(PatientDashboardLoaded(dashboardData)),
+          (dashboardData) {
+            for (final lo in dashboardData.lovedOnes) {
+              AppImageCacheManager.trackAvatarUrl(
+                lo.followerId,
+                lo.profilePhotoUrl,
+              );
+            }
+            emit(PatientDashboardLoaded(dashboardData));
+          },
         );
       },
     );

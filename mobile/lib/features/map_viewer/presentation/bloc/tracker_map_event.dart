@@ -87,3 +87,9 @@ class TrackerMapErrorCleared extends TrackerMapEvent {
 class FollowerLocationTrackingRequested extends TrackerMapEvent {
   const FollowerLocationTrackingRequested();
 }
+
+/// Harita sekmesinden çıkıldığında veya uygulama arka plana geçtiğinde
+/// takipçinin kendi GPS stream'ini durdurur
+class FollowerLocationTrackingStopped extends TrackerMapEvent {
+  const FollowerLocationTrackingStopped();
+}

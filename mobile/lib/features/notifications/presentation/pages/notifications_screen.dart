@@ -35,7 +35,7 @@ class NotificationsScreen extends StatelessWidget {
   }
 }
 
-class _NotificationsView extends StatelessWidget {
+class _NotificationsView extends StatefulWidget {
   final String patientId;
   final String? patientName;
   final bool isPrimaryAdmin;
@@ -47,9 +47,56 @@ class _NotificationsView extends StatelessWidget {
   });
 
   @override
+  State<_NotificationsView> createState() => _NotificationsViewState();
+}
+
+class _NotificationsViewState extends State<_NotificationsView> {
+  final ValueNotifier<String?> _openSwipeAlertId = ValueNotifier<String?>(null);
+
+  @override
+  void dispose() {
+    _openSwipeAlertId.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirmDeleteAll(BuildContext context) async {
+    final theme = Theme.of(context);
+    final alertBloc = context.read<AlertBloc>();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Tüm Bildirimleri Sil'),
+        content: const Text(
+          'Tüm bildirimler listenizden silinecektir. Bu işlem yalnızca sizin görünümünüzü etkiler.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('İptal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: theme.colorScheme.error,
+            ),
+            child: const Text('Tümünü Sil'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      _openSwipeAlertId.value = null;
+      alertBloc.add(DeleteAllAlertsRequested(widget.patientId));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final hasPatientName = patientName != null && patientName!.isNotEmpty;
+    final hasPatientName =
+        widget.patientName != null && widget.patientName!.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -64,13 +111,39 @@ class _NotificationsView extends StatelessWidget {
             const Text('Bildirimler'),
             if (hasPatientName)
               Text(
-                patientName!,
+                widget.patientName!,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
           ],
         ),
+        actions: [
+          BlocBuilder<AlertBloc, AlertState>(
+            builder: (context, state) {
+              if (state is AlertLoaded && state.alerts.isNotEmpty) {
+                if (state.isDeletingAll) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  );
+                }
+                return IconButton(
+                  icon: const Icon(Icons.delete_sweep_outlined),
+                  tooltip: 'Tümünü sil',
+                  onPressed: () => _confirmDeleteAll(context),
+                );
+              }
+              return const SizedBox.shrink();
+            },
+          ),
+        ],
       ),
       body: BlocConsumer<AlertBloc, AlertState>(
         listener: (context, state) {
@@ -114,7 +187,7 @@ class _NotificationsView extends StatelessWidget {
                     ElevatedButton.icon(
                       onPressed: () {
                         context.read<AlertBloc>().add(
-                          LoadPatientAlerts(patientId),
+                          LoadPatientAlerts(widget.patientId),
                         );
                       },
                       icon: const Icon(Icons.refresh_rounded),
@@ -133,7 +206,10 @@ class _NotificationsView extends StatelessWidget {
                   onRefresh: () {
                     final completer = Completer<void>();
                     context.read<AlertBloc>().add(
-                      RefreshPatientAlerts(patientId, completer: completer),
+                      RefreshPatientAlerts(
+                        widget.patientId,
+                        completer: completer,
+                      ),
                     );
                     return completer.future;
                   },
@@ -180,33 +256,48 @@ class _NotificationsView extends StatelessWidget {
                             ),
                           ],
                         )
-                      : ListView.separated(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: EdgeInsets.fromLTRB(
-                            16,
-                            16,
-                            16,
-                            state.unreadCount > 0 ? 76 : 16,
-                          ),
-                          itemCount: state.alerts.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            final alert = state.alerts[index];
-                            final isMarking = state.markingReadIds.contains(
-                              alert.id,
-                            );
-                            return AlertListTile(
-                              alert: alert,
-                              isMarkingRead: isMarking,
-                              onMarkAsRead: () {
-                                context.read<AlertBloc>().add(
-                                  MarkAlertReadRequested(alert.id),
-                                );
-                              },
-                              onTap: () => _handleAlertTap(context, alert),
-                            );
+                      : NotificationListener<ScrollStartNotification>(
+                          onNotification: (_) {
+                            if (_openSwipeAlertId.value != null) {
+                              _openSwipeAlertId.value = null;
+                            }
+                            return false;
                           },
+                          child: ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: EdgeInsets.fromLTRB(
+                              16,
+                              16,
+                              16,
+                              state.unreadCount > 0 ? 76 : 16,
+                            ),
+                            itemCount: state.alerts.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, index) {
+                              final alert = state.alerts[index];
+                              final isMarking = state.markingReadIds.contains(
+                                alert.id,
+                              );
+                              return AlertListTile(
+                                key: ValueKey(alert.id),
+                                alert: alert,
+                                isMarkingRead: isMarking,
+                                openSwipeAlertId: _openSwipeAlertId,
+                                onMarkAsRead: () {
+                                  context.read<AlertBloc>().add(
+                                    MarkAlertReadRequested(alert.id),
+                                  );
+                                },
+                                onDelete: () {
+                                  context.read<AlertBloc>().add(
+                                    DeleteAlertRequested(alert.id),
+                                  );
+                                },
+                                onTap: () => _handleAlertTap(context, alert),
+                              );
+                            },
+                          ),
                         ),
                 ),
                 if (state.unreadCount > 0)
@@ -221,7 +312,7 @@ class _NotificationsView extends StatelessWidget {
                           onPressed: state.isMarkingAllRead
                               ? null
                               : () => context.read<AlertBloc>().add(
-                                  MarkAllAlertsReadRequested(patientId),
+                                  MarkAllAlertsReadRequested(widget.patientId),
                                 ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: theme.colorScheme.primary,
@@ -262,7 +353,7 @@ class _NotificationsView extends StatelessWidget {
   Future<void> _handleAlertTap(BuildContext context, AlertEntity alert) async {
     final targetPatientId = alert.patientId.isNotEmpty
         ? alert.patientId
-        : patientId;
+        : widget.patientId;
 
     if (alert.isSafeZoneAlert || alert.isEmergencyAlert) {
       if (!alert.isRead) {
@@ -287,7 +378,7 @@ class _NotificationsView extends StatelessWidget {
           pathParameters: {'id': refId},
           queryParameters: {
             'patientId': targetPatientId,
-            'isPrimaryAdmin': isPrimaryAdmin.toString(),
+            'isPrimaryAdmin': widget.isPrimaryAdmin.toString(),
             'date': dateParam,
           },
         );
@@ -306,7 +397,7 @@ class _NotificationsView extends StatelessWidget {
           pathParameters: {'id': matchedLog.id},
           queryParameters: {
             'patientId': targetPatientId,
-            'isPrimaryAdmin': isPrimaryAdmin.toString(),
+            'isPrimaryAdmin': widget.isPrimaryAdmin.toString(),
             'date': dateParam,
           },
           extra: matchedLog,

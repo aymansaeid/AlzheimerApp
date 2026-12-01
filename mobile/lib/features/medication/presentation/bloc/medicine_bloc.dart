@@ -58,70 +58,78 @@ class MedicineBloc extends Bloc<MedicineEvent, MedicineState> {
     LoadDailyMedicinesEvent event,
     Emitter<MedicineState> emit,
   ) async {
-    final currentState = state;
-    List<Medicine> currentAllMedicines = [];
-    if (currentState is MedicineLoaded) {
-      currentAllMedicines = currentState.allMedicines;
-    }
+    try {
+      final currentState = state;
+      List<Medicine> currentAllMedicines = [];
+      if (currentState is MedicineLoaded) {
+        currentAllMedicines = currentState.allMedicines;
+      }
 
-    emit(MedicineLoading());
-    _currentSelectedDate = event.selectedDate;
+      if (!(event.silent && currentState is MedicineLoaded)) {
+        emit(MedicineLoading());
+      }
+      _currentSelectedDate = event.selectedDate;
 
-    String patientId = event.patientId;
-    if (patientId.isEmpty) {
-      patientId = _currentPatientId ?? '';
-    }
+      String patientId = event.patientId;
+      if (patientId.isEmpty) {
+        patientId = _currentPatientId ?? '';
+      }
 
-    if (patientId.isEmpty) {
-      emit(
-        const MedicineError(
-          'Hasta bilgisi henüz yüklenemedi. Lütfen tekrar deneyin.',
-        ),
-      );
-      return;
-    }
-
-    _currentPatientId = patientId;
-
-    if (event.loadMedicinesList) {
-      final logsResult = await getDailyLogsUseCase(
-        patientId,
-        event.selectedDate,
-      );
-      final medicinesResult = await getMedicinesUseCase(patientId);
-
-      logsResult.fold(
-        (failure) => emit(MedicineError(_mapFailureToMessage(failure))),
-        (logs) {
-          medicinesResult.fold(
-            (failure) => emit(MedicineError(_mapFailureToMessage(failure))),
-            (allMedicines) => emit(
-              MedicineLoaded(
-                medicines: logs,
-                allMedicines: allMedicines,
-                selectedDate: _currentSelectedDate,
-                patientId: _currentPatientId,
-              ),
-            ),
-          );
-        },
-      );
-    } else {
-      final logsResult = await getDailyLogsUseCase(
-        patientId,
-        event.selectedDate,
-      );
-      logsResult.fold(
-        (failure) => emit(MedicineError(_mapFailureToMessage(failure))),
-        (logs) => emit(
-          MedicineLoaded(
-            medicines: logs,
-            allMedicines: currentAllMedicines,
-            selectedDate: _currentSelectedDate,
-            patientId: _currentPatientId,
+      if (patientId.isEmpty) {
+        emit(
+          const MedicineError(
+            'Hasta bilgisi henüz yüklenemedi. Lütfen tekrar deneyin.',
           ),
-        ),
-      );
+        );
+        return;
+      }
+
+      _currentPatientId = patientId;
+
+      if (event.loadMedicinesList) {
+        final logsResult = await getDailyLogsUseCase(
+          patientId,
+          event.selectedDate,
+        );
+        final medicinesResult = await getMedicinesUseCase(patientId);
+
+        logsResult.fold(
+          (failure) => emit(MedicineError(_mapFailureToMessage(failure))),
+          (logs) {
+            medicinesResult.fold(
+              (failure) => emit(MedicineError(_mapFailureToMessage(failure))),
+              (allMedicines) => emit(
+                MedicineLoaded(
+                  medicines: logs,
+                  allMedicines: allMedicines,
+                  selectedDate: _currentSelectedDate,
+                  patientId: _currentPatientId,
+                ),
+              ),
+            );
+          },
+        );
+      } else {
+        final logsResult = await getDailyLogsUseCase(
+          patientId,
+          event.selectedDate,
+        );
+        logsResult.fold(
+          (failure) => emit(MedicineError(_mapFailureToMessage(failure))),
+          (logs) => emit(
+            MedicineLoaded(
+              medicines: logs,
+              allMedicines: currentAllMedicines,
+              selectedDate: _currentSelectedDate,
+              patientId: _currentPatientId,
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (event.completer != null && !event.completer!.isCompleted) {
+        event.completer!.complete();
+      }
     }
   }
 

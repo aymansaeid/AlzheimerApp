@@ -29,6 +29,8 @@ class LovedOnesGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     int crossAxisCount = constraints.maxWidth > 600 ? 4 : 2;
+    final cardWidth =
+        (constraints.maxWidth - (crossAxisCount - 1) * 12) / crossAxisCount;
 
     return GridView.builder(
       shrinkWrap: true,
@@ -76,6 +78,7 @@ class LovedOnesGrid extends StatelessWidget {
                         width: double.infinity,
                         height: double.infinity,
                         fit: BoxFit.cover,
+                        cacheWidthHint: cardWidth * 1.5,
                         alignment: const Alignment(0, -0.2),
                         placeholderBuilder: (_) => fallback,
                         errorBuilder: (_) => fallback,

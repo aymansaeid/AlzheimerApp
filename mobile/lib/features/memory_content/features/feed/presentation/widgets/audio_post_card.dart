@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
+import '../../../../../../core/cache/app_audio_cache_manager.dart';
 import '../../../../../../core/di/injection.dart';
 import '../../../../../../core/services/feed_audio_coordinator.dart';
 import '../../domain/entities/memory_content.dart';
@@ -28,13 +31,16 @@ class AudioPostCard extends StatefulWidget {
 }
 
 class _AudioPostCardState extends State<AudioPostCard> {
-  late final AudioPlayer _player;
+  AudioPlayer? _player;
+  StreamSubscription<PlayerState>? _playerStateSub;
+  Future<AudioPlayer?>? _prepareFuture;
   late final FeedAudioCoordinator _coordinator;
-  late final Key _visibilityKey = ValueKey(
-    'audio_memory_${widget.memory.id}_${identityHashCode(this)}',
-  );
+  late final String _instanceKey =
+      '${widget.memory.id}_${identityHashCode(this)}';
+  late final Key _visibilityKey = ValueKey('audio_memory_$_instanceKey');
 
-  bool _isInit = false;
+  Duration? _cachedDuration;
+  bool _isPlayPending = false;
   bool _isDragging = false;
   bool _wasPlayingBeforeDrag = false;
   double _dragValue = 0.0;
@@ -44,46 +50,166 @@ class _AudioPostCardState extends State<AudioPostCard> {
   void initState() {
     super.initState();
     _coordinator = getIt<FeedAudioCoordinator>();
-    _player = AudioPlayer();
-    _initAudio();
-    _listenPlayerEvents();
+    _cachedDuration =
+        widget.audioDuration ??
+        AppAudioCacheManager.getCachedDuration(widget.memory.fileUrl);
+    unawaited(_preparePlayer());
   }
 
-  Future<void> _initAudio() async {
-    final url = widget.memory.fileUrl;
-    if (url.isEmpty) return;
+  Future<AudioPlayer?> _preparePlayer() {
+    final existing = _player;
+    if (existing != null) {
+      _coordinator.touchLoadedPlayer(_instanceKey);
+      return Future.value(existing);
+    }
+    if (_prepareFuture != null) {
+      return _prepareFuture!;
+    }
+    final future = _loadPlayerInternal().whenComplete(() {
+      _prepareFuture = null;
+    });
+    _prepareFuture = future;
+    return future;
+  }
+
+  Future<AudioPlayer?> _loadPlayerInternal() async {
+    final url = widget.memory.fileUrl.trim();
+    if (url.isEmpty) return null;
+
+    final isRemote = url.startsWith('http://') || url.startsWith('https://');
+    final player = AudioPlayer();
 
     try {
-      if (url.startsWith('http://') || url.startsWith('https://')) {
-        await _player.setUrl(url);
-      } else {
-        await _player.setFilePath(url);
+      String? cachedPath;
+      if (isRemote) {
+        cachedPath = await AppAudioCacheManager.getCachedFilePath(url);
       }
-      if (mounted) setState(() => _isInit = true);
-    } catch (_) {}
+
+      if (!mounted) {
+        await player.dispose();
+        return null;
+      }
+
+      if (cachedPath != null) {
+        await player.setFilePath(cachedPath);
+      } else if (isRemote) {
+        await player.setUrl(url);
+      } else {
+        await player.setFilePath(url);
+      }
+
+      if (!mounted) {
+        await player.dispose();
+        return null;
+      }
+
+      final loadedDuration = player.duration;
+      if (loadedDuration != null && loadedDuration > Duration.zero) {
+        _cachedDuration = loadedDuration;
+        AppAudioCacheManager.cacheDuration(url, loadedDuration);
+      }
+
+      _player = player;
+      _playerStateSub = player.playerStateStream.listen((state) async {
+        if (state.processingState == ProcessingState.completed) {
+          await player.pause();
+          await player.seek(Duration.zero);
+          _lastDisplayedPosition = Duration.zero;
+          _coordinator.pause(widget.memory.id);
+          if (mounted) {
+            setState(() {
+              _isDragging = false;
+              _dragValue = 0.0;
+            });
+          }
+        }
+      });
+
+      _coordinator.registerLoadedPlayer(
+        instanceKey: _instanceKey,
+        postId: widget.memory.id,
+        onEvict: _evictPlayer,
+      );
+
+      if (mounted) {
+        setState(() {});
+      }
+      return player;
+    } catch (_) {
+      await player.dispose();
+      return null;
+    }
   }
 
-  void _listenPlayerEvents() {
-    _player.playerStateStream.listen((state) async {
-      if (state.processingState == ProcessingState.completed) {
-        await _player.pause();
-        await _player.seek(Duration.zero);
-        _lastDisplayedPosition = Duration.zero;
-        _coordinator.pause(widget.memory.id);
-        if (mounted) {
-          setState(() {
-            _isDragging = false;
-            _dragValue = 0.0;
-          });
-        }
+  void _evictPlayer() {
+    final player = _player;
+    if (player == null || player.playing) return;
+    _playerStateSub?.cancel();
+    _playerStateSub = null;
+    _player = null;
+    unawaited(player.dispose());
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _onPlayPausePressed({
+    required bool isPlaying,
+    required bool isCompleted,
+    required Duration total,
+  }) async {
+    if (_isPlayPending) return;
+
+    final existing = _player;
+    if (existing != null && isPlaying) {
+      await existing.pause();
+      _coordinator.pause(widget.memory.id);
+      return;
+    }
+
+    _coordinator.claimPlayback(widget.memory.id);
+
+    AudioPlayer? player = _player;
+    if (player == null) {
+      if (mounted) {
+        setState(() => _isPlayPending = true);
       }
-    });
+      player = await _preparePlayer();
+      if (mounted) {
+        setState(() => _isPlayPending = false);
+      }
+    }
+
+    if (player == null ||
+        !mounted ||
+        !_coordinator.isActive(widget.memory.id)) {
+      return;
+    }
+
+    _coordinator.attachPlayer(widget.memory.id, player);
+    final effectiveTotal =
+        widget.audioDuration ?? player.duration ?? _cachedDuration ?? total;
+
+    if (isCompleted ||
+        (player.duration != null &&
+            effectiveTotal > Duration.zero &&
+            player.position >=
+                effectiveTotal - const Duration(milliseconds: 50))) {
+      await player.seek(Duration.zero);
+      _lastDisplayedPosition = Duration.zero;
+    }
+
+    if (mounted && _coordinator.isActive(widget.memory.id)) {
+      unawaited(player.play());
+    }
   }
 
   @override
   void dispose() {
+    _coordinator.unregisterLoadedPlayer(_instanceKey);
+    _playerStateSub?.cancel();
     _coordinator.pause(widget.memory.id);
-    _player.dispose();
+    _player?.dispose();
     super.dispose();
   }
 
@@ -95,7 +221,12 @@ class _AudioPostCardState extends State<AudioPostCard> {
 
   @override
   Widget build(BuildContext context) {
-    final total = widget.audioDuration ?? _player.duration ?? Duration.zero;
+    final player = _player;
+    final total =
+        widget.audioDuration ??
+        player?.duration ??
+        _cachedDuration ??
+        Duration.zero;
     final totalMs = total.inMilliseconds.toDouble();
     final maxMs = totalMs > 0 ? totalMs : 1.0;
     final createdAt =
@@ -107,17 +238,15 @@ class _AudioPostCardState extends State<AudioPostCard> {
         : (widget.memory.relationship.isNotEmpty
               ? widget.memory.relationship
               : 'Yakını');
-    // final hasTitle =
-    //     widget.memory.title != null && widget.memory.title!.trim().isNotEmpty;
-    // final hasDescription =
-    //     widget.memory.description != null &&
-    //     widget.memory.description!.trim().isNotEmpty;
 
     return VisibilityDetector(
       key: _visibilityKey,
       onVisibilityChanged: (info) {
-        if (info.visibleFraction == 0.0 && _player.playing) {
-          _player.pause();
+        final activePlayer = _player;
+        if (info.visibleFraction == 0.0 &&
+            activePlayer != null &&
+            activePlayer.playing) {
+          activePlayer.pause();
           _coordinator.pause(widget.memory.id);
         }
       },
@@ -136,36 +265,6 @@ class _AudioPostCardState extends State<AudioPostCard> {
               onDelete: widget.onDelete,
               onProfileTap: widget.onAuthorTap,
             ),
-            // if (hasTitle || hasDescription)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 4,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // if (hasTitle)
-                  //   Text(
-                  //     widget.memory.title!,
-                  //     style: const TextStyle(
-                  //       fontWeight: FontWeight.bold,
-                  //       fontSize: 15,
-                  //     ),
-                  //   ),
-                  // if (hasDescription)
-                  //   Padding(
-                  //     padding: const EdgeInsets.only(top: 2),
-                  //     child: Text(
-                  //       widget.memory.description!,
-                  //       style: const TextStyle(fontSize: 13, height: 1.3),
-                  //     ),
-                  //   ),
-
-                  // if (hasTitle || hasDescription) const SizedBox(height: 8),
-                ],
-              ),
-            ),
             const Divider(height: 1, thickness: 0.5),
             Padding(
               padding: const EdgeInsets.only(
@@ -174,175 +273,277 @@ class _AudioPostCardState extends State<AudioPostCard> {
                 top: 16,
                 bottom: 4,
               ),
-              child: StreamBuilder<PlayerState>(
-                stream: _player.playerStateStream,
-                builder: (context, snapshot) {
-                  final isPlaying = snapshot.data?.playing ?? false;
-                  final isCompleted =
-                      snapshot.data?.processingState ==
-                      ProcessingState.completed;
+              child: player == null
+                  ? _buildStandbyControls(context, total, totalMs, maxMs)
+                  : StreamBuilder<PlayerState>(
+                      stream: player.playerStateStream,
+                      builder: (context, snapshot) {
+                        final isPlaying = snapshot.data?.playing ?? false;
+                        final isCompleted =
+                            snapshot.data?.processingState ==
+                            ProcessingState.completed;
 
-                  return Column(
-                    children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 22,
-                            backgroundColor: Theme.of(
-                              context,
-                            ).colorScheme.primaryContainer,
-                            child: IconButton(
-                              icon: Icon(
-                                (isPlaying && !_isDragging)
-                                    ? Icons.pause
-                                    : Icons.play_arrow,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onPrimaryContainer,
-                              ),
-                              onPressed: !_isInit
-                                  ? null
-                                  : () async {
-                                      if (isPlaying) {
-                                        await _player.pause();
-                                        _coordinator.pause(widget.memory.id);
-                                      } else {
-                                        _coordinator.play(
-                                          widget.memory.id,
-                                          _player,
-                                        );
-
-                                        if (isCompleted ||
-                                            (_player.duration != null &&
-                                                _player.position >=
-                                                    total -
-                                                        const Duration(
-                                                          milliseconds: 50,
-                                                        ))) {
-                                          await _player.seek(Duration.zero);
-                                          _lastDisplayedPosition =
-                                              Duration.zero;
-                                        }
-                                        _player.play();
-                                      }
-                                    },
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: StreamBuilder<Duration>(
-                              stream: _player.positionStream,
-                              builder: (context, posSnap) {
-                                final position = posSnap.data ?? Duration.zero;
-                                if (position >= _lastDisplayedPosition) {
-                                  _lastDisplayedPosition = position;
-                                }
-                                final posMs = _lastDisplayedPosition
-                                    .inMilliseconds
-                                    .toDouble();
-
-                                final safeCurrent = totalMs > 0
-                                    ? posMs.clamp(0.0, maxMs)
-                                    : 0.0;
-
-                                final current = _isDragging
-                                    ? _dragValue
-                                    : safeCurrent;
-
-                                return SliderTheme(
-                                  data: SliderTheme.of(context).copyWith(
-                                    trackHeight: 3,
-                                    thumbShape: const RoundSliderThumbShape(
-                                      enabledThumbRadius: 6,
+                        return Column(
+                          children: [
+                            Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 22,
+                                  backgroundColor: Theme.of(
+                                    context,
+                                  ).colorScheme.primaryContainer,
+                                  child: IconButton(
+                                    icon: Icon(
+                                      (isPlaying && !_isDragging)
+                                          ? Icons.pause
+                                          : Icons.play_arrow,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onPrimaryContainer,
                                     ),
-                                    overlayShape: const RoundSliderOverlayShape(
-                                      overlayRadius: 12,
+                                    onPressed: () => _onPlayPausePressed(
+                                      isPlaying: isPlaying,
+                                      isCompleted: isCompleted,
+                                      total: total,
                                     ),
                                   ),
-                                  child: Slider(
-                                    value: current,
-                                    max: maxMs,
-                                    onChangeStart: (val) {
-                                      _wasPlayingBeforeDrag = _player.playing;
-                                      _isDragging = true;
-                                      _dragValue = val;
-                                      if (_wasPlayingBeforeDrag) {
-                                        _player.pause();
-                                      }
-                                      setState(() {});
-                                    },
-                                    onChanged: (val) {
-                                      setState(() {
-                                        _dragValue = val;
-                                      });
-                                    },
-                                    onChangeEnd: (val) async {
-                                      final target = Duration(
-                                        milliseconds: val.toInt(),
-                                      );
-                                      await _player.seek(target);
-                                      _lastDisplayedPosition = target;
-
-                                      if (mounted) {
-                                        setState(() {
-                                          _isDragging = false;
-                                        });
-                                      }
-
-                                      if (_wasPlayingBeforeDrag) {
-                                        _coordinator.play(
-                                          widget.memory.id,
-                                          _player,
-                                        );
-                                        _player.play();
-                                      }
-                                    },
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          right: 12,
-                          top: 2,
-                          bottom: 4,
-                        ),
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: StreamBuilder<Duration>(
-                            stream: _player.positionStream,
-                            builder: (context, posSnap) {
-                              final currentDuration = _isDragging
-                                  ? Duration(
-                                      milliseconds: _dragValue.toInt(),
-                                    )
-                                  : (posSnap.data ?? _lastDisplayedPosition);
-                              final displayedDuration =
-                                  currentDuration >= _lastDisplayedPosition
-                                  ? currentDuration
-                                  : _lastDisplayedPosition;
-                              return Text(
-                                '${_formatDuration(displayedDuration)} / ${_formatDuration(total)}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.grey.shade600,
                                 ),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: StreamBuilder<Duration>(
+                                    stream: player.positionStream,
+                                    builder: (context, posSnap) {
+                                      final position =
+                                          posSnap.data ?? Duration.zero;
+                                      if (position >= _lastDisplayedPosition) {
+                                        _lastDisplayedPosition = position;
+                                      }
+                                      final posMs = _lastDisplayedPosition
+                                          .inMilliseconds
+                                          .toDouble();
+
+                                      final safeCurrent = totalMs > 0
+                                          ? posMs.clamp(0.0, maxMs)
+                                          : 0.0;
+
+                                      final current = _isDragging
+                                          ? _dragValue
+                                          : safeCurrent;
+
+                                      return SliderTheme(
+                                        data: SliderTheme.of(context).copyWith(
+                                          trackHeight: 3,
+                                          thumbShape:
+                                              const RoundSliderThumbShape(
+                                                enabledThumbRadius: 6,
+                                              ),
+                                          overlayShape:
+                                              const RoundSliderOverlayShape(
+                                                overlayRadius: 12,
+                                              ),
+                                        ),
+                                        child: Slider(
+                                          value: current,
+                                          max: maxMs,
+                                          onChangeStart: (val) {
+                                            _wasPlayingBeforeDrag =
+                                                player.playing;
+                                            _isDragging = true;
+                                            _dragValue = val;
+                                            if (_wasPlayingBeforeDrag) {
+                                              player.pause();
+                                            }
+                                            setState(() {});
+                                          },
+                                          onChanged: (val) {
+                                            setState(() {
+                                              _dragValue = val;
+                                            });
+                                          },
+                                          onChangeEnd: (val) async {
+                                            final target = Duration(
+                                              milliseconds: val.toInt(),
+                                            );
+                                            await player.seek(target);
+                                            _lastDisplayedPosition = target;
+
+                                            if (mounted) {
+                                              setState(() {
+                                                _isDragging = false;
+                                              });
+                                            }
+
+                                            if (_wasPlayingBeforeDrag &&
+                                                mounted) {
+                                              _coordinator.claimPlayback(
+                                                widget.memory.id,
+                                              );
+                                              _coordinator.attachPlayer(
+                                                widget.memory.id,
+                                                player,
+                                              );
+                                              if (_coordinator.isActive(
+                                                widget.memory.id,
+                                              )) {
+                                                unawaited(player.play());
+                                              }
+                                            }
+                                          },
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                right: 12,
+                                top: 2,
+                                bottom: 4,
+                              ),
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: StreamBuilder<Duration>(
+                                  stream: player.positionStream,
+                                  builder: (context, posSnap) {
+                                    final currentDuration = _isDragging
+                                        ? Duration(
+                                            milliseconds: _dragValue.toInt(),
+                                          )
+                                        : (posSnap.data ??
+                                              _lastDisplayedPosition);
+                                    final displayedDuration =
+                                        currentDuration >=
+                                            _lastDisplayedPosition
+                                        ? currentDuration
+                                        : _lastDisplayedPosition;
+                                    return Text(
+                                      '${_formatDuration(displayedDuration)} / ${_formatDuration(total)}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildStandbyControls(
+    BuildContext context,
+    Duration total,
+    double totalMs,
+    double maxMs,
+  ) {
+    final theme = Theme.of(context);
+    final posMs = _lastDisplayedPosition.inMilliseconds.toDouble();
+    final safeCurrent = totalMs > 0 ? posMs.clamp(0.0, maxMs) : 0.0;
+    final current = _isDragging ? _dragValue : safeCurrent;
+    final displayedDuration = _isDragging
+        ? Duration(milliseconds: _dragValue.toInt())
+        : _lastDisplayedPosition;
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: theme.colorScheme.primaryContainer,
+              child: _isPlayPending
+                  ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: theme.colorScheme.onPrimaryContainer,
+                      ),
+                    )
+                  : IconButton(
+                      icon: Icon(
+                        Icons.play_arrow,
+                        color: theme.colorScheme.onPrimaryContainer,
+                      ),
+                      onPressed: widget.memory.fileUrl.isEmpty
+                          ? null
+                          : () => _onPlayPausePressed(
+                              isPlaying: false,
+                              isCompleted: false,
+                              total: total,
+                            ),
+                    ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 3,
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 6,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 12,
+                  ),
+                ),
+                child: Slider(
+                  value: current,
+                  max: maxMs,
+                  onChangeStart: totalMs <= 0
+                      ? null
+                      : (val) {
+                          setState(() {
+                            _isDragging = true;
+                            _dragValue = val;
+                          });
+                        },
+                  onChanged: totalMs <= 0
+                      ? null
+                      : (val) {
+                          setState(() => _dragValue = val);
+                        },
+                  onChangeEnd: totalMs <= 0
+                      ? null
+                      : (val) async {
+                          final target = Duration(milliseconds: val.toInt());
+                          _lastDisplayedPosition = target;
+                          final loaded = await _preparePlayer();
+                          if (loaded != null) {
+                            await loaded.seek(target);
+                          }
+                          if (mounted) {
+                            setState(() => _isDragging = false);
+                          }
+                        },
+                ),
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 12, top: 2, bottom: 4),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              '${_formatDuration(displayedDuration)} / ${_formatDuration(total)}',
+              style: TextStyle(
+                fontSize: 11,
+                color: Colors.grey.shade600,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

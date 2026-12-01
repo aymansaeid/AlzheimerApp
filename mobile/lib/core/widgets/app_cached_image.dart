@@ -19,6 +19,7 @@ class AppCachedImage extends StatelessWidget {
   final Alignment alignment;
   final FilterQuality filterQuality;
   final bool disableMemCacheResize;
+  final double? cacheWidthHint;
   final WidgetBuilder? placeholderBuilder;
   final WidgetBuilder? errorBuilder;
 
@@ -31,6 +32,7 @@ class AppCachedImage extends StatelessWidget {
     this.alignment = Alignment.center,
     this.filterQuality = FilterQuality.medium,
     this.disableMemCacheResize = false,
+    this.cacheWidthHint,
     this.placeholderBuilder,
     this.errorBuilder,
   });
@@ -43,6 +45,7 @@ class AppCachedImage extends StatelessWidget {
     double? height,
     required double devicePixelRatio,
     bool disableMemCacheResize = false,
+    double? cacheWidthHint,
   }) {
     if (disableMemCacheResize) {
       return (null, null);
@@ -62,6 +65,11 @@ class AppCachedImage extends StatelessWidget {
     if (hasHeight) {
       return (null, (height * devicePixelRatio).round().clamp(1, 1600));
     }
+    if (cacheWidthHint != null &&
+        cacheWidthHint.isFinite &&
+        cacheWidthHint > 0) {
+      return ((cacheWidthHint * devicePixelRatio).round().clamp(1, 1600), null);
+    }
     return (null, null);
   }
 
@@ -73,6 +81,7 @@ class AppCachedImage extends StatelessWidget {
       height: height,
       devicePixelRatio: dpr,
       disableMemCacheResize: disableMemCacheResize,
+      cacheWidthHint: cacheWidthHint,
     );
 
     return CachedNetworkImage(

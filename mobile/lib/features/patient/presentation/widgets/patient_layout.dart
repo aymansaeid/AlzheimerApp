@@ -98,11 +98,12 @@ class _PatientLayoutState extends State<PatientLayout>
         onTap: (index) {
           // Path'leri bilmemize gerek yok, go_router index'e göre Branch'e (dallanmaya) gider.
           // initialLocation parametresi ile o sekmeye tıklandığında sekmenin ilk haline sıfırlanmasını tetikleriz.
+          final wasAlreadyOnTab = index == widget.navigationShell.currentIndex;
           widget.navigationShell.goBranch(
             index,
-            initialLocation: index == widget.navigationShell.currentIndex,
+            initialLocation: wasAlreadyOnTab,
           );
-          if (index == 1) {
+          if (index == 1 && !wasAlreadyOnTab) {
             final authState = context.read<AuthBloc>().state;
             if (authState is AuthAuthenticated) {
               final patientId = authState.user.id;

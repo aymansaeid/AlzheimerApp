@@ -20,7 +20,6 @@ import 'package:get_it/get_it.dart' as _i174;
 import 'package:image_cropper/image_cropper.dart' as _i184;
 import 'package:image_picker/image_picker.dart' as _i183;
 import 'package:injectable/injectable.dart' as _i526;
-import 'package:just_audio/just_audio.dart' as _i501;
 
 import '../../features/auth/data/datasources/auth_remote_data_source.dart'
     as _i107;
@@ -160,6 +159,10 @@ import '../../features/notifications/domain/repositories/alert_repository.dart'
     as _i376;
 import '../../features/notifications/domain/repository/notification_repository.dart'
     as _i1068;
+import '../../features/notifications/domain/usecases/delete_alert.dart'
+    as _i868;
+import '../../features/notifications/domain/usecases/delete_all_alerts.dart'
+    as _i397;
 import '../../features/notifications/domain/usecases/get_patient_alerts.dart'
     as _i833;
 import '../../features/notifications/domain/usecases/mark_alert_as_read.dart'
@@ -260,7 +263,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i457.FirebaseStorage>(
       () => registerModule.firebaseStorage,
     );
-    gh.lazySingleton<_i501.AudioPlayer>(() => registerModule.audioPlayer);
     gh.lazySingleton<_i183.ImagePicker>(() => registerModule.imagePicker);
     gh.lazySingleton<_i184.ImageCropper>(() => registerModule.imageCropper);
     gh.lazySingleton<_i163.FlutterLocalNotificationsPlugin>(
@@ -470,6 +472,12 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i960.LocationPermissionService>(),
       ),
     );
+    gh.lazySingleton<_i868.DeleteAlert>(
+      () => _i868.DeleteAlert(gh<_i376.AlertRepository>()),
+    );
+    gh.lazySingleton<_i397.DeleteAllAlerts>(
+      () => _i397.DeleteAllAlerts(gh<_i376.AlertRepository>()),
+    );
     gh.lazySingleton<_i833.GetPatientAlerts>(
       () => _i833.GetPatientAlerts(gh<_i376.AlertRepository>()),
     );
@@ -569,6 +577,19 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i314.FileStorageRepository>(),
       ),
     );
+    gh.factory<_i844.DashboardBloc>(
+      () => _i844.DashboardBloc(
+        getFollowedPatients: gh<_i1031.GetFollowedPatients>(),
+        getDashboardSummary: gh<_i1051.GetDashboardSummary>(),
+        dashboardRepository: gh<_i445.DashboardRepository>(),
+        careNetworkRepository: gh<_i83.CareNetworkRepository>(),
+        followerRepository: gh<_i1019.FollowerRepository>(),
+        medicineRepository: gh<_i185.MedicineRepository>(),
+        alertRepository: gh<_i376.AlertRepository>(),
+        notificationService: gh<_i105.NotificationService>(),
+        locationHubDataSource: gh<_i168.LocationHubDataSource>(),
+      ),
+    );
     gh.factory<_i304.CheckRequiredPermissionsUseCase>(
       () => _i304.CheckRequiredPermissionsUseCase(
         gh<_i261.PermissionOverlayRepository>(),
@@ -600,16 +621,15 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i690.TriggerEmergencyAlert>(),
       ),
     );
-    gh.factory<_i844.DashboardBloc>(
-      () => _i844.DashboardBloc(
-        getFollowedPatients: gh<_i1031.GetFollowedPatients>(),
-        getDashboardSummary: gh<_i1051.GetDashboardSummary>(),
-        dashboardRepository: gh<_i445.DashboardRepository>(),
-        careNetworkRepository: gh<_i83.CareNetworkRepository>(),
-        followerRepository: gh<_i1019.FollowerRepository>(),
-        medicineRepository: gh<_i185.MedicineRepository>(),
-        alertRepository: gh<_i376.AlertRepository>(),
-        notificationService: gh<_i105.NotificationService>(),
+    gh.factory<_i86.TrackerMapBloc>(
+      () => _i86.TrackerMapBloc(
+        gh<_i269.WatchTrackedPatientsUseCase>(),
+        gh<_i701.LoadTrackedPatientsUseCase>(),
+        gh<_i570.DisconnectTrackingUseCase>(),
+        gh<_i61.SetSafeZoneUseCase>(),
+        gh<_i651.RemoveSafeZoneUseCase>(),
+        gh<_i212.GetFollowerLocationStreamUseCase>(),
+        gh<_i83.CareNetworkRepository>(),
       ),
     );
     gh.factory<_i426.MemoryBloc>(
@@ -661,17 +681,9 @@ extension GetItInjectableX on _i174.GetIt {
         getPatientAlerts: gh<_i833.GetPatientAlerts>(),
         markAlertAsRead: gh<_i857.MarkAlertAsRead>(),
         markAllAlertsAsRead: gh<_i224.MarkAllAlertsAsRead>(),
+        deleteAlert: gh<_i868.DeleteAlert>(),
+        deleteAllAlerts: gh<_i397.DeleteAllAlerts>(),
         notificationService: gh<_i105.NotificationService>(),
-      ),
-    );
-    gh.factory<_i86.TrackerMapBloc>(
-      () => _i86.TrackerMapBloc(
-        gh<_i269.WatchTrackedPatientsUseCase>(),
-        gh<_i701.LoadTrackedPatientsUseCase>(),
-        gh<_i570.DisconnectTrackingUseCase>(),
-        gh<_i61.SetSafeZoneUseCase>(),
-        gh<_i651.RemoveSafeZoneUseCase>(),
-        gh<_i212.GetFollowerLocationStreamUseCase>(),
       ),
     );
     gh.factory<_i1069.PatientSetupBloc>(

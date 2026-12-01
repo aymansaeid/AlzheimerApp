@@ -11,6 +11,7 @@ import 'package:mobile/features/care_network/presentation/bloc/care_network_even
 import 'package:mobile/features/care_network/presentation/bloc/care_network_state.dart';
 import 'package:mobile/features/caregiver/domain/entities/followed_patient.dart';
 import 'package:mobile/features/caregiver/presentation/bloc/dashboard_bloc.dart';
+import 'package:mobile/features/map_viewer/domain/repositories/i_tracking_repository.dart';
 import 'package:mobile/features/map_viewer/presentation/bloc/tracker_map_bloc.dart';
 import 'package:mobile/features/map_viewer/presentation/bloc/tracker_map_event.dart';
 import 'package:mobile/features/map_viewer/presentation/bloc/tracker_map_state.dart';
@@ -171,14 +172,55 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
   }
 
   @override
+  void didUpdateWidget(covariant CaregiverLayout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldIndex = oldWidget.navigationShell.currentIndex;
+    final newIndex = widget.navigationShell.currentIndex;
+    if (oldIndex == newIndex) return;
+
+    final mapBloc = context.read<TrackerMapBloc>();
+    if (oldIndex == 2 && newIndex != 2) {
+      mapBloc.add(const FollowerLocationTrackingStopped());
+    } else if (oldIndex != 2 &&
+        newIndex == 2 &&
+        mapBloc.state.status != TrackerMapStatus.initial) {
+      mapBloc.add(const FollowerLocationTrackingRequested());
+    }
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || !mounted) return;
+    if (!mounted) return;
+
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(getIt<ITrackingRepository>().disconnectRealtime());
+      context.read<TrackerMapBloc>().add(
+        const FollowerLocationTrackingStopped(),
+      );
+      return;
+    }
+
+    if (state != AppLifecycleState.resumed) return;
 
     final currentIndex = widget.navigationShell.currentIndex;
     if (currentIndex == 0) {
-      context.read<DashboardBloc>().add(const RefreshDashboardIfStale());
-    } else if (currentIndex == 3) {
-      _refreshMemoriesIfStale();
+      context.read<DashboardBloc>().add(
+        const RefreshDashboardIfStale(refreshPatientsIfFresh: true),
+      );
+    } else {
+      context.read<DashboardBloc>().add(const RefreshFollowedPatients());
+      if (currentIndex == 3) {
+        _refreshMemoriesIfStale();
+      }
+    }
+
+    final mapBloc = context.read<TrackerMapBloc>();
+    if (mapBloc.state.status != TrackerMapStatus.initial) {
+      mapBloc.add(const TrackerMapRefreshRequested());
+      if (currentIndex == 2) {
+        mapBloc.add(const FollowerLocationTrackingRequested());
+      }
     }
   }
 
@@ -231,7 +273,7 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
 
             if (index == 0) {
               context.read<DashboardBloc>().add(const RefreshDashboardIfStale());
-            } else if (index == 1) {
+            } else if (index == 1 && !wasAlreadyOnTab) {
               String? patientId;
               final dashboardState = context.read<DashboardBloc>().state;
               if (dashboardState is DashboardLoaded) {

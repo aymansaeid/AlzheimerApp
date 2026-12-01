@@ -100,6 +100,7 @@ class TextPostCard extends StatelessWidget {
                         : AppCachedImage(
                             imageUrl: trimmedFileUrl,
                             fit: BoxFit.cover,
+                            cacheWidthHint: MediaQuery.sizeOf(context).width,
                             placeholderBuilder: (_) => _buildImagePlaceholder(),
                             errorBuilder: (_) => Container(
                               height: 220,

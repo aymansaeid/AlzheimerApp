@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../domain/entities/alert_entity.dart';
 
@@ -7,6 +8,8 @@ class AlertListTile extends StatelessWidget {
   final bool isMarkingRead;
   final VoidCallback? onTap;
   final VoidCallback? onMarkAsRead;
+  final VoidCallback? onDelete;
+  final ValueNotifier<String?>? openSwipeAlertId;
 
   const AlertListTile({
     super.key,
@@ -14,23 +17,46 @@ class AlertListTile extends StatelessWidget {
     this.isMarkingRead = false,
     this.onTap,
     this.onMarkAsRead,
+    this.onDelete,
+    this.openSwipeAlertId,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (onDelete == null) {
+      return _buildCard(context, onTap: onTap);
+    }
+
+    return _SwipeToDeleteTile(
+      alertId: alert.id,
+      openSwipeAlertId: openSwipeAlertId,
+      onDelete: onDelete!,
+      cardBuilder: (effectiveOnTap) => _buildCard(
+        context,
+        onTap: effectiveOnTap,
+      ),
+      onCardTap: onTap,
+    );
+  }
+
+  Widget _buildCard(BuildContext context, {VoidCallback? onTap}) {
     final theme = Theme.of(context);
     final isUnread = !alert.isRead;
     final visual = _resolveVisual(alert.alertType, theme);
     final navigationHint = _resolveNavigationHint(alert);
 
     final Color backgroundColor = isUnread
-        ? theme.colorScheme.primaryContainer.withValues(alpha: 0.25)
+        ? Color.alphaBlend(
+            theme.colorScheme.primaryContainer.withValues(alpha: 0.25),
+            theme.colorScheme.surface,
+          )
         : theme.colorScheme.surface;
     final Color borderColor = isUnread
         ? theme.colorScheme.primary.withValues(alpha: 0.45)
         : theme.colorScheme.outlineVariant;
 
     return Card(
+      margin: EdgeInsets.zero,
       elevation: 0,
       color: backgroundColor,
       clipBehavior: Clip.antiAlias,
@@ -121,9 +147,10 @@ class AlertListTile extends StatelessWidget {
                           Icon(
                             Icons.done_all_rounded,
                             size: 18,
-                            color: theme.colorScheme.onSurfaceVariant.withValues(
-                              alpha: 0.55,
-                            ),
+                            color: theme.colorScheme.onSurfaceVariant
+                                .withValues(
+                                  alpha: 0.55,
+                                ),
                           ),
                       ],
                     ),
@@ -244,4 +271,241 @@ class _AlertVisual {
     required this.color,
     required this.label,
   });
+}
+
+class _SwipeToDeleteTile extends StatefulWidget {
+  final String alertId;
+  final ValueNotifier<String?>? openSwipeAlertId;
+  final VoidCallback onDelete;
+  final VoidCallback? onCardTap;
+  final Widget Function(VoidCallback? effectiveOnTap) cardBuilder;
+
+  const _SwipeToDeleteTile({
+    required this.alertId,
+    required this.onDelete,
+    required this.cardBuilder,
+    this.openSwipeAlertId,
+    this.onCardTap,
+  });
+
+  @override
+  State<_SwipeToDeleteTile> createState() => _SwipeToDeleteTileState();
+}
+
+class _SwipeToDeleteTileState extends State<_SwipeToDeleteTile>
+    with SingleTickerProviderStateMixin {
+  static const double _actionRevealWidth = 92.0;
+  static const double _openThreshold = 42.0;
+  static const double _fullSwipeRatio = 0.55;
+
+  late final AnimationController _controller;
+  Animation<double>? _animation;
+
+  double _dragOffset = 0.0;
+  bool _passedFullSwipeThreshold = false;
+  bool _isDeleting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    )..addListener(_onAnimationTick);
+    widget.openSwipeAlertId?.addListener(_onOpenSwipeChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SwipeToDeleteTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.openSwipeAlertId != widget.openSwipeAlertId) {
+      oldWidget.openSwipeAlertId?.removeListener(_onOpenSwipeChanged);
+      widget.openSwipeAlertId?.addListener(_onOpenSwipeChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.openSwipeAlertId?.removeListener(_onOpenSwipeChanged);
+    _controller.removeListener(_onAnimationTick);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onAnimationTick() {
+    if (!mounted || _animation == null) return;
+    setState(() {
+      _dragOffset = _animation!.value;
+    });
+  }
+
+  void _onOpenSwipeChanged() {
+    if (!mounted || _isDeleting) return;
+    final openId = widget.openSwipeAlertId?.value;
+    if (openId != widget.alertId && _dragOffset < 0) {
+      _animateTo(0.0);
+    }
+  }
+
+  void _animateTo(double target, {Duration? duration}) {
+    _controller.stop();
+    if (duration != null) {
+      _controller.duration = duration;
+    } else {
+      _controller.duration = const Duration(milliseconds: 200);
+    }
+    _animation = Tween<double>(begin: _dragOffset, end: target).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+    );
+    _controller.forward(from: 0.0);
+  }
+
+  void _close() {
+    if (widget.openSwipeAlertId?.value == widget.alertId) {
+      widget.openSwipeAlertId?.value = null;
+    }
+    _passedFullSwipeThreshold = false;
+    _animateTo(0.0);
+  }
+
+  void _triggerDelete(double tileWidth) {
+    if (_isDeleting) return;
+    _isDeleting = true;
+    if (widget.openSwipeAlertId?.value == widget.alertId) {
+      widget.openSwipeAlertId?.value = null;
+    }
+    _controller.stop();
+    _controller.duration = const Duration(milliseconds: 180);
+    _animation = Tween<double>(begin: _dragOffset, end: -tileWidth).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+    );
+    _controller.forward(from: 0.0).whenCompleteOrCancel(() {
+      if (mounted) {
+        widget.onDelete();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final tileWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.of(context).size.width;
+
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Stack(
+            children: [
+              if (_dragOffset < 0)
+                Positioned.fill(
+                  child: Container(
+                    color: theme.colorScheme.error,
+                    alignment: Alignment.centerRight,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _triggerDelete(tileWidth),
+                      child: SizedBox(
+                        width: _actionRevealWidth,
+                        height: double.infinity,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AnimatedScale(
+                              scale: _passedFullSwipeThreshold ? 1.15 : 1.0,
+                              duration: const Duration(milliseconds: 140),
+                              child: Icon(
+                                _passedFullSwipeThreshold
+                                    ? Icons.delete_rounded
+                                    : Icons.delete_outline_rounded,
+                                color: theme.colorScheme.onError,
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Sil',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.onError,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              GestureDetector(
+                onHorizontalDragStart: _isDeleting
+                    ? null
+                    : (_) {
+                        _controller.stop();
+                        widget.openSwipeAlertId?.value = widget.alertId;
+                      },
+                onHorizontalDragUpdate: _isDeleting
+                    ? null
+                    : (details) {
+                        if (_dragOffset == 0 && details.delta.dx > 0) {
+                          return;
+                        }
+                        final nextOffset = (_dragOffset + details.delta.dx)
+                            .clamp(-tileWidth, 0.0);
+                        final nowPassed =
+                            nextOffset.abs() >= tileWidth * _fullSwipeRatio;
+                        if (nowPassed != _passedFullSwipeThreshold) {
+                          if (nowPassed) {
+                            HapticFeedback.mediumImpact();
+                          } else {
+                            HapticFeedback.lightImpact();
+                          }
+                        }
+                        setState(() {
+                          _dragOffset = nextOffset;
+                          _passedFullSwipeThreshold = nowPassed;
+                        });
+                      },
+                onHorizontalDragEnd: _isDeleting
+                    ? null
+                    : (details) {
+                        final velocity = details.primaryVelocity ?? 0.0;
+                        if (_dragOffset.abs() >= tileWidth * _fullSwipeRatio ||
+                            (velocity < -900 && _dragOffset.abs() > 56)) {
+                          _triggerDelete(tileWidth);
+                        } else if (_dragOffset.abs() >= _openThreshold ||
+                            (velocity < -300 && _dragOffset < -12)) {
+                          _passedFullSwipeThreshold = false;
+                          widget.openSwipeAlertId?.value = widget.alertId;
+                          _animateTo(-_actionRevealWidth);
+                        } else {
+                          _close();
+                        }
+                      },
+                onHorizontalDragCancel: _isDeleting
+                    ? null
+                    : () {
+                        if (_dragOffset.abs() >= _openThreshold) {
+                          _passedFullSwipeThreshold = false;
+                          widget.openSwipeAlertId?.value = widget.alertId;
+                          _animateTo(-_actionRevealWidth);
+                        } else {
+                          _close();
+                        }
+                      },
+                child: Transform.translate(
+                  offset: Offset(_dragOffset, 0),
+                  child: widget.cardBuilder(
+                    _dragOffset < -1 ? _close : widget.onCardTap,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

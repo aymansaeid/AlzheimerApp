@@ -6,6 +6,7 @@ import '../../domain/repositories/dashboard_repository.dart';
 import '../../domain/usecases/get_dashboard_summary.dart';
 import '../../domain/usecases/get_followed_patients.dart';
 import '../../../care_network/domain/repositories/care_network_repository.dart';
+import '../../../map_viewer/data/datasources/location_hub_data_source.dart';
 import '../../../medication/domain/repositories/medicine_repository.dart';
 import '../../../notifications/domain/repositories/alert_repository.dart';
 import '../../../notifications/service/notification_service.dart';
@@ -26,6 +27,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
   final MedicineRepository medicineRepository;
   final AlertRepository alertRepository;
   final NotificationService notificationService;
+  final LocationHubDataSource locationHubDataSource;
 
   // Track the target patient ID currently being loaded
   String? _currentlyLoadingPatientId;
@@ -37,6 +39,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
   StreamSubscription? _alertsSubscription;
   StreamSubscription? _careTeamNotificationSubscription;
   StreamSubscription? _alertReceivedNotificationSubscription;
+  StreamSubscription<Map<String, dynamic>>? _locationHubSubscription;
 
   DashboardBloc({
     required this.getFollowedPatients,
@@ -47,6 +50,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     required this.medicineRepository,
     required this.alertRepository,
     required this.notificationService,
+    required this.locationHubDataSource,
   }) : super(DashboardInitial()) {
     on<LoadDashboard>(_onLoadDashboard);
     on<RefreshDashboardIfStale>(_onRefreshDashboardIfStale);
@@ -54,6 +58,9 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     on<ResetDashboard>(_onResetDashboard);
     on<RefreshFollowedPatients>(_onRefreshFollowedPatients);
     on<UpdateLocalPatientAdminStatus>(_onUpdateLocalPatientAdminStatus);
+    on<UpdateLocalPatientLocationTelemetry>(
+      _onUpdateLocalPatientLocationTelemetry,
+    );
 
     _networkSubscription = careNetworkRepository.onNetworkChanged.listen((_) {
       add(const LoadDashboard(null));
@@ -105,6 +112,39 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         add(LoadDashboard(activeId, silent: true));
       }
     });
+
+    _locationHubSubscription =
+        locationHubDataSource.locationUpdates.listen(_onLocationHubPayload);
+  }
+
+  void _onLocationHubPayload(Map<String, dynamic> payload) {
+    final patientId = payload['patientId']?.toString();
+    if (patientId == null || patientId.isEmpty) return;
+
+    final latitude = (payload['latitude'] as num?)?.toDouble();
+    final longitude = (payload['longitude'] as num?)?.toDouble();
+    final isOutsideZone = payload['isOutsideZone'] as bool?;
+    final batteryLevel = (payload['batteryLevel'] as num?)?.toInt();
+    final isCharging = payload['isCharging'] as bool?;
+
+    if (latitude == null &&
+        longitude == null &&
+        isOutsideZone == null &&
+        batteryLevel == null &&
+        isCharging == null) {
+      return;
+    }
+
+    add(
+      UpdateLocalPatientLocationTelemetry(
+        patientId: patientId,
+        latitude: latitude,
+        longitude: longitude,
+        isOutsideZone: isOutsideZone,
+        batteryLevel: batteryLevel,
+        isCharging: isCharging,
+      ),
+    );
   }
 
   @override
@@ -116,6 +156,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     _alertsSubscription?.cancel();
     _careTeamNotificationSubscription?.cancel();
     _alertReceivedNotificationSubscription?.cancel();
+    _locationHubSubscription?.cancel();
     return super.close();
   }
 
@@ -140,6 +181,9 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
 
     if (_lastFetchedAt != null &&
         DateTime.now().difference(_lastFetchedAt!) < event.staleDuration) {
+      if (event.refreshPatientsIfFresh) {
+        add(const RefreshFollowedPatients());
+      }
       return;
     }
 
@@ -216,6 +260,34 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         summary: currentState.summary,
         patients: updatedPatients,
         isCurrentPatientAdmin: isCurrentAdmin,
+      ),
+    );
+  }
+
+  void _onUpdateLocalPatientLocationTelemetry(
+    UpdateLocalPatientLocationTelemetry event,
+    Emitter<DashboardState> emit,
+  ) {
+    if (state is! DashboardLoaded) return;
+
+    final currentState = state as DashboardLoaded;
+    if (currentState.summary.patientId != event.patientId) return;
+
+    final updatedSummary = currentState.summary.copyWith(
+      lastLatitude: event.latitude,
+      lastLongitude: event.longitude,
+      isCurrentlyOutside: event.isOutsideZone,
+      batteryLevel: event.batteryLevel,
+      isCharging: event.isCharging,
+    );
+
+    if (updatedSummary == currentState.summary) return;
+
+    emit(
+      DashboardLoaded(
+        summary: updatedSummary,
+        patients: currentState.patients,
+        isCurrentPatientAdmin: currentState.isCurrentPatientAdmin,
       ),
     );
   }

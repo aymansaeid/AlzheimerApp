@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../../care_network/domain/repositories/care_network_repository.dart';
 import '../../domain/entities/patient_entity.dart';
 import '../../domain/entities/safe_zone_entity.dart';
 import '../../domain/usecases/disconnect_tracking_usecase.dart';
@@ -23,10 +24,12 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
   final SetSafeZoneUseCase _setSafeZoneUseCase;
   final RemoveSafeZoneUseCase _removeSafeZoneUseCase;
   final GetFollowerLocationStreamUseCase _getFollowerLocationStreamUseCase;
+  final CareNetworkRepository _careNetworkRepository;
 
   bool _streamsStarted = false;
-  bool _followerLocationActive = false;
+  StreamSubscription<LatLng>? _followerLocationSubscription;
   Timer? _followerResolutionTimer;
+  StreamSubscription<void>? _networkSubscription;
 
   TrackerMapBloc(
     this._watchTrackedPatientsUseCase,
@@ -35,6 +38,7 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
     this._setSafeZoneUseCase,
     this._removeSafeZoneUseCase,
     this._getFollowerLocationStreamUseCase,
+    this._careNetworkRepository,
   ) : super(const TrackerMapState()) {
     on<TrackerMapStarted>(_onStarted);
     on<TrackerMapRefreshRequested>(_onRefreshRequested);
@@ -44,16 +48,28 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
     on<SafeZoneRemoved>(_onSafeZoneRemoved);
     on<TrackerMapErrorCleared>(_onErrorCleared);
     on<FollowerLocationTrackingRequested>(_onFollowerLocationTrackingRequested);
+    on<FollowerLocationTrackingStopped>(_onFollowerLocationTrackingStopped);
+    on<_FollowerLocationUpdated>(_onFollowerLocationUpdated);
+    on<_FollowerLocationStreamClosed>(_onFollowerLocationStreamClosed);
     on<_FollowerLocationResolutionTimedOut>(
       _onFollowerLocationResolutionTimedOut,
     );
+
+    _networkSubscription = _careNetworkRepository.onNetworkChanged.listen((_) {
+      if (!isClosed && _streamsStarted) {
+        add(const TrackerMapRefreshRequested());
+      }
+    });
   }
 
   @override
   Future<void> close() {
+    _networkSubscription?.cancel();
+    _followerLocationSubscription?.cancel();
+    _followerLocationSubscription = null;
     _followerResolutionTimer?.cancel();
     _followerResolutionTimer = null;
-    unawaited(_disconnectTrackingUseCase());
+    unawaited(_disconnectTrackingUseCase(clearCache: true));
     return super.close();
   }
 
@@ -62,6 +78,7 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
     Emitter<TrackerMapState> emit,
   ) async {
     if (_streamsStarted) {
+      _startFollowerLocationTracking(emit);
       await _loadPatients(emit, selectPatientId: event.initialPatientId);
       return;
     }
@@ -75,32 +92,83 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
       ),
     );
 
-    // İki farklı stream'i (Hastalar + SignalR ve Takipçi Konumu) paralel başlatıyoruz
-    await Future.wait([
-      () async {
-        await _loadPatients(emit, selectPatientId: event.initialPatientId);
-        await emit.forEach<List<PatientEntity>>(
-          _watchTrackedPatientsUseCase(),
-          onData: (patients) => state.copyWith(
-            status: TrackerMapStatus.loaded,
-            patients: patients,
-          ),
-          onError: (error, _) => state.copyWith(
-            status: TrackerMapStatus.failure,
-            errorMessage: error.toString(),
-          ),
+    _startFollowerLocationTracking(emit);
+    await _loadPatients(emit, selectPatientId: event.initialPatientId);
+    await emit.forEach<List<PatientEntity>>(
+      _watchTrackedPatientsUseCase(),
+      onData: (patients) {
+        var nextState = state.copyWith(
+          status: TrackerMapStatus.loaded,
+          patients: patients,
         );
-      }(),
-      _listenFollowerLocation(emit),
-    ]);
+        final editingId = state.editingSafeZone?.id;
+        if (state.isEditingSafeZone &&
+            editingId != null &&
+            editingId.isNotEmpty) {
+          final selected = nextState.selectedPatient;
+          final stillExists =
+              selected?.safeZones.any((z) => z.id == editingId) ?? false;
+          if (!stillExists) {
+            nextState = nextState.copyWith(
+              isEditingSafeZone: false,
+              clearEditingSafeZone: true,
+            );
+          }
+        }
+        return nextState;
+      },
+      onError: (error, _) => state.copyWith(
+        status: TrackerMapStatus.failure,
+        errorMessage: error.toString(),
+      ),
+    );
   }
 
-  Future<void> _onFollowerLocationTrackingRequested(
+  void _onFollowerLocationTrackingRequested(
     FollowerLocationTrackingRequested event,
     Emitter<TrackerMapState> emit,
+  ) {
+    _startFollowerLocationTracking(emit);
+  }
+
+  Future<void> _onFollowerLocationTrackingStopped(
+    FollowerLocationTrackingStopped event,
+    Emitter<TrackerMapState> emit,
   ) async {
-    if (_followerLocationActive) return;
-    await _listenFollowerLocation(emit);
+    await _followerLocationSubscription?.cancel();
+    _followerLocationSubscription = null;
+    _followerResolutionTimer?.cancel();
+    _followerResolutionTimer = null;
+  }
+
+  void _onFollowerLocationUpdated(
+    _FollowerLocationUpdated event,
+    Emitter<TrackerMapState> emit,
+  ) {
+    _followerResolutionTimer?.cancel();
+    _followerResolutionTimer = null;
+    emit(
+      state.copyWith(
+        followerLocation: event.location,
+        followerLocationStatus: FollowerLocationStatus.available,
+      ),
+    );
+  }
+
+  void _onFollowerLocationStreamClosed(
+    _FollowerLocationStreamClosed event,
+    Emitter<TrackerMapState> emit,
+  ) {
+    _followerResolutionTimer?.cancel();
+    _followerResolutionTimer = null;
+    _followerLocationSubscription = null;
+    if (state.followerLocation == null) {
+      emit(
+        state.copyWith(
+          followerLocationStatus: FollowerLocationStatus.unavailable,
+        ),
+      );
+    }
   }
 
   void _onFollowerLocationResolutionTimedOut(
@@ -117,8 +185,8 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
     }
   }
 
-  Future<void> _listenFollowerLocation(Emitter<TrackerMapState> emit) async {
-    _followerLocationActive = true;
+  void _startFollowerLocationTracking(Emitter<TrackerMapState> emit) {
+    if (_followerLocationSubscription != null) return;
     _followerResolutionTimer?.cancel();
 
     if (state.followerLocation == null) {
@@ -134,30 +202,23 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
       });
     }
 
-    try {
-      await emit.forEach<LatLng>(
-        _getFollowerLocationStreamUseCase(),
-        onData: (location) {
-          _followerResolutionTimer?.cancel();
-          _followerResolutionTimer = null;
-          return state.copyWith(
-            followerLocation: location,
-            followerLocationStatus: FollowerLocationStatus.available,
-          );
-        },
-      );
-    } finally {
-      _followerResolutionTimer?.cancel();
-      _followerResolutionTimer = null;
-      _followerLocationActive = false;
-      if (state.followerLocation == null && !emit.isDone) {
-        emit(
-          state.copyWith(
-            followerLocationStatus: FollowerLocationStatus.unavailable,
-          ),
-        );
-      }
-    }
+    _followerLocationSubscription = _getFollowerLocationStreamUseCase().listen(
+      (location) {
+        if (!isClosed) {
+          add(_FollowerLocationUpdated(location));
+        }
+      },
+      onDone: () {
+        if (!isClosed) {
+          add(const _FollowerLocationStreamClosed());
+        }
+      },
+      onError: (_) {
+        if (!isClosed) {
+          add(const _FollowerLocationStreamClosed());
+        }
+      },
+    );
   }
 
   Future<void> _onRefreshRequested(
@@ -309,6 +370,19 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
   ) {
     emit(state.copyWith(clearActionError: true));
   }
+}
+
+class _FollowerLocationUpdated extends TrackerMapEvent {
+  final LatLng location;
+
+  const _FollowerLocationUpdated(this.location);
+
+  @override
+  List<Object?> get props => [location];
+}
+
+class _FollowerLocationStreamClosed extends TrackerMapEvent {
+  const _FollowerLocationStreamClosed();
 }
 
 class _FollowerLocationResolutionTimedOut extends TrackerMapEvent {

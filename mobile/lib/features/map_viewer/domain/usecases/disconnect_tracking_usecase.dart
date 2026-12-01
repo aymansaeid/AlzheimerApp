@@ -8,5 +8,6 @@ class DisconnectTrackingUseCase {
 
   DisconnectTrackingUseCase(this._repository);
 
-  Future<void> call() => _repository.disconnectRealtime();
+  Future<void> call({bool clearCache = false}) =>
+      _repository.disconnectRealtime(clearCache: clearCache);
 }

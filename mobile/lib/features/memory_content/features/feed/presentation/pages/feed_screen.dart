@@ -132,7 +132,14 @@ class _FeedScreenState extends State<FeedScreen> {
           isCaregiver = role == 'caregiver' || role == 'follower';
         }
 
-        Widget scaffold = Scaffold(
+        DashboardBloc? dashboardBloc;
+        if (isCaregiver) {
+          try {
+            dashboardBloc = context.read<DashboardBloc>();
+          } catch (_) {}
+        }
+
+        Widget buildScaffold(DashboardState? dashboardState) => Scaffold(
           appBar: AppBar(
             title: Text(
               isCaregiver ? 'Anılar' : 'Anılarım',
@@ -292,7 +299,12 @@ class _FeedScreenState extends State<FeedScreen> {
                             final isOwner =
                                 state.currentUserId.isNotEmpty &&
                                 memory.uploaderId == state.currentUserId;
-                            final canDelete = isOwner || state.isPrimaryAdmin;
+                            final effectiveIsPrimaryAdmin =
+                                isCaregiver && dashboardState is DashboardLoaded
+                                    ? dashboardState.isCurrentPatientAdmin
+                                    : state.isPrimaryAdmin;
+                            final canDelete =
+                                isOwner || effectiveIsPrimaryAdmin;
                             final canUpdate = isOwner;
 
                             void onDelete() {
@@ -390,7 +402,7 @@ class _FeedScreenState extends State<FeedScreen> {
                                           'memoryBloc': parentMemoryBloc,
                                           'isPatientView': false,
                                           'isCurrentUserAdmin':
-                                              state.isPrimaryAdmin,
+                                              effectiveIsPrimaryAdmin,
                                         },
                                       );
                                     } else {
@@ -414,6 +426,7 @@ class _FeedScreenState extends State<FeedScreen> {
 
                             if (memory.contentType == MemoryContentType.voice) {
                               return AudioPostCard(
+                                key: ValueKey(memory.id),
                                 memory: memory,
                                 canDelete: canDelete,
                                 onDelete: onDelete,
@@ -421,6 +434,7 @@ class _FeedScreenState extends State<FeedScreen> {
                               );
                             }
                             return TextPostCard(
+                              key: ValueKey(memory.id),
                               memory: memory,
                               canDelete: canDelete,
                               canUpdate: canUpdate,
@@ -438,12 +452,25 @@ class _FeedScreenState extends State<FeedScreen> {
           ),
         );
 
-        // For caregivers, auto-load memories once DashboardBloc finishes loading the selected patient
-        if (isCaregiver) {
-          return BlocListener<DashboardBloc, DashboardState>(
+        // For caregivers, auto-load memories and sync admin status with DashboardBloc
+        if (isCaregiver && dashboardBloc != null) {
+          return BlocConsumer<DashboardBloc, DashboardState>(
+            bloc: dashboardBloc,
+            buildWhen: (previous, current) {
+              final prevAdmin = previous is DashboardLoaded
+                  ? previous.isCurrentPatientAdmin
+                  : null;
+              final currAdmin = current is DashboardLoaded
+                  ? current.isCurrentPatientAdmin
+                  : null;
+              return prevAdmin != currAdmin;
+            },
             listenWhen: (previous, current) {
               if (previous is DashboardLoaded && current is DashboardLoaded) {
-                return previous.summary.patientId != current.summary.patientId;
+                return previous.summary.patientId !=
+                        current.summary.patientId ||
+                    previous.isCurrentPatientAdmin !=
+                        current.isCurrentPatientAdmin;
               }
               return current is DashboardLoaded &&
                   (context.read<MemoryBloc>().state is! MemoryLoaded) &&
@@ -453,20 +480,35 @@ class _FeedScreenState extends State<FeedScreen> {
               if (state is DashboardLoaded) {
                 final auth = context.read<AuthBloc>().state;
                 final userId = auth is AuthAuthenticated ? auth.user.id : '';
-                context.read<MemoryBloc>().add(
-                  LoadMemories(
-                    patientId: state.summary.patientId,
-                    currentUserId: userId,
-                    isPrimaryAdmin: state.isCurrentPatientAdmin,
-                  ),
-                );
+                final memoryState = context.read<MemoryBloc>().state;
+                final isSamePatient = memoryState is MemoryLoaded &&
+                    memoryState.patientId == state.summary.patientId;
+
+                if (isSamePatient) {
+                  context.read<MemoryBloc>().add(
+                    RefreshMemories(
+                      patientId: state.summary.patientId,
+                      currentUserId: userId,
+                      isPrimaryAdmin: state.isCurrentPatientAdmin,
+                      silent: true,
+                    ),
+                  );
+                } else {
+                  context.read<MemoryBloc>().add(
+                    LoadMemories(
+                      patientId: state.summary.patientId,
+                      currentUserId: userId,
+                      isPrimaryAdmin: state.isCurrentPatientAdmin,
+                    ),
+                  );
+                }
               }
             },
-            child: scaffold,
+            builder: (context, dashboardState) => buildScaffold(dashboardState),
           );
         }
 
-        return scaffold;
+        return buildScaffold(null);
       },
     );
   }

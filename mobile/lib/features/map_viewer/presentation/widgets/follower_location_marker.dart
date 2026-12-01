@@ -11,76 +11,112 @@ class FollowerLocationMarker extends StatefulWidget {
   State<FollowerLocationMarker> createState() => _FollowerLocationMarkerState();
 }
 
-class _FollowerLocationMarkerState extends State<FollowerLocationMarker> {
+class _FollowerLocationMarkerState extends State<FollowerLocationMarker>
+    with WidgetsBindingObserver {
   StreamSubscription<CompassEvent>? _compassSub;
   double? _heading;
+  bool _isTickerEnabled = true;
+  bool _isAppResumed = true;
 
   @override
   void initState() {
     super.initState();
-    _compassSub = FlutterCompass.events?.listen(
-      (event) {
-        final next = event.heading;
-        if (next == null || next.isNaN) return;
-        if (_heading == null || (next - _heading!).abs() >= 1.0) {
-          if (mounted) {
-            setState(() {
-              _heading = next;
-            });
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tickerEnabled = TickerMode.valuesOf(context).enabled;
+    if (_isTickerEnabled != tickerEnabled || _compassSub == null) {
+      _isTickerEnabled = TickerMode.valuesOf(context).enabled;
+      _syncCompassSubscription();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (_isAppResumed != resumed) {
+      _isAppResumed = resumed;
+      _syncCompassSubscription();
+    }
+  }
+
+  void _syncCompassSubscription() {
+    final shouldListen = _isTickerEnabled && _isAppResumed;
+    if (shouldListen) {
+      if (_compassSub != null) return;
+      _compassSub = FlutterCompass.events?.listen(
+        (event) {
+          final next = event.heading;
+          if (next == null || next.isNaN) return;
+          if (_heading == null || (next - _heading!).abs() >= 2.5) {
+            if (mounted) {
+              setState(() {
+                _heading = next;
+              });
+            }
           }
-        }
-      },
-      onError: (_) {},
-    );
+        },
+        onError: (_) {},
+      );
+    } else {
+      _compassSub?.cancel();
+      _compassSub = null;
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _compassSub?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 64,
-      height: 64,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.blueAccent.withValues(alpha: 0.25),
-            ),
-          ),
-          if (_heading != null)
-            Transform.rotate(
-              angle: _heading! * (math.pi / 180.0),
-              child: CustomPaint(
-                size: const Size(64, 64),
-                painter: _HeadingArrowPainter(),
+    return RepaintBoundary(
+      child: SizedBox(
+        width: 64,
+        height: 64,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.blueAccent.withValues(alpha: 0.25),
               ),
             ),
-          Container(
-            width: 18,
-            height: 18,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.blueAccent,
-              border: Border.all(color: Colors.white, width: 3),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black26,
-                  blurRadius: 4,
-                  offset: Offset(0, 2),
+            if (_heading != null)
+              Transform.rotate(
+                angle: _heading! * (math.pi / 180.0),
+                child: CustomPaint(
+                  size: const Size(64, 64),
+                  painter: _HeadingArrowPainter(),
                 ),
-              ],
+              ),
+            Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.blueAccent,
+                border: Border.all(color: Colors.white, width: 3),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black26,
+                    blurRadius: 4,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

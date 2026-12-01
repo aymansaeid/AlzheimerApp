@@ -51,13 +51,10 @@ class ProfileActionButtons extends StatelessWidget {
                 elevation: 0,
               ),
               child: isLoggingOut
-                  ? SizedBox(
+                  ? const SizedBox(
                       width: 24,
                       height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: theme.colorScheme.onError,
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Row(
                       mainAxisAlignment: MainAxisAlignment.center,

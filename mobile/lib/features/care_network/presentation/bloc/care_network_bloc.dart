@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
+import 'package:mobile/core/cache/app_image_cache_manager.dart';
 import 'care_network_event.dart';
 import 'care_network_state.dart';
 import '../../domain/usecases/get_care_team_usecase.dart';
@@ -66,6 +67,7 @@ class CareNetworkBloc extends Bloc<CareNetworkEvent, CareNetworkState> {
           errorMessage = failure.message;
         },
         (team) {
+          _trackTeamAvatars(team);
           patientTeams[patient.patientId] = team;
 
           // Check if current user is admin
@@ -218,6 +220,7 @@ class CareNetworkBloc extends Bloc<CareNetworkEvent, CareNetworkState> {
           teamResult.fold(
             (_) => add(FetchCareNetwork(_currentUserId ?? '', patients: _patients)),
             (updatedTeam) {
+              _trackTeamAvatars(updatedTeam);
               final updatedTeams = Map<String, List<CareTeamMember>>.from(
                 previousState.patientTeams,
               )..[event.patientId] = updatedTeam;
@@ -272,6 +275,7 @@ class CareNetworkBloc extends Bloc<CareNetworkEvent, CareNetworkState> {
         // Keep current state if silent background team refresh fails.
       },
       (team) {
+        _trackTeamAvatars(team);
         bool isCurrentUserAdmin = targetPatient.isPrimaryAdmin;
         final currentUserId = _currentUserId;
         if (currentUserId != null && currentUserId.isNotEmpty) {
@@ -316,5 +320,11 @@ class CareNetworkBloc extends Bloc<CareNetworkEvent, CareNetworkState> {
       );
     }
     return CareNetworkError(message, patients: _patients);
+  }
+
+  void _trackTeamAvatars(List<CareTeamMember> team) {
+    for (final member in team) {
+      AppImageCacheManager.trackAvatarUrl(member.id, member.avatarUrl);
+    }
   }
 }
