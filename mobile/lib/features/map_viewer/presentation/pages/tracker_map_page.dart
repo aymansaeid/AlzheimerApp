@@ -7,7 +7,6 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/utils/safe_zone_calculator.dart';
-import '../../../caregiver/domain/entities/followed_patient.dart';
 import '../../../caregiver/presentation/bloc/dashboard_bloc.dart';
 import '../../../location_tracking/data/services/location_permission_service.dart';
 import '../../../notifications/domain/entities/notification_payload.dart';
@@ -65,6 +64,11 @@ class _TrackerMapViewState extends State<_TrackerMapView>
 
   static const double _defaultFocusZoom =
       InitialMapCameraResolver.followerFocusZoom;
+  static const double _maxAnimatedMoveDistanceMeters = 2500.0;
+
+  late final NetworkTileProvider _tileProvider;
+  late final TileLayer _tileLayer;
+  AnimationController? _activeMoveController;
 
   InitialMapCameraTarget? _initialCameraTarget;
   bool _isMapReady = false;
@@ -82,6 +86,33 @@ class _TrackerMapViewState extends State<_TrackerMapView>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _tileProvider = NetworkTileProvider(
+      cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
+        overrideFreshAge: const Duration(days: 7),
+        maxCacheSize: 250 * 1024 * 1024,
+      ),
+    );
+    _tileLayer = TileLayer(
+      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      userAgentPackageName: 'com.alzcare.mobile',
+      tileProvider: _tileProvider,
+      keepBuffer: 5,
+      panBuffer: 1,
+      // Note: TileDisplay.instantaneous() triggers synchronous _pruneWithCurrentCamera()
+      // in flutter_map 8.3.2 before the next frame updates MapCamera.of(context),
+      // which prunes RAM-cached destination tiles on long-distance moveAndRotate jumps.
+      // Using fadeIn with startOpacity: 0.99 (must be < 1.0 so AnimationController advances)
+      // keeps tiles visually instant while deferring pruning past the frame rebuild.
+      tileDisplay: const TileDisplay.fadeIn(
+        duration: Duration(milliseconds: 60),
+        startOpacity: 0.99,
+        reloadStartOpacity: 0.99,
+      ),
+      tileUpdateTransformer: TileUpdateTransformers.throttle(
+        const Duration(milliseconds: 100),
+      ),
+      evictErrorTileStrategy: EvictErrorTileStrategy.notVisibleRespectMargin,
+    );
     _notificationTapSubscription = getIt<NotificationService>()
         .onNotificationTap
         .listen(_onNotificationTap);
@@ -359,13 +390,40 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     }
   }
 
+  void _cancelActiveMoveAnimation() {
+    final active = _activeMoveController;
+    if (active != null) {
+      _activeMoveController = null;
+      active.stop();
+      active.dispose();
+    }
+  }
+
   /// Haritayı animasyonlu olarak belirli bir konuma, zoom'a ve açıya taşır
   void _animatedMapMove(
     LatLng destLocation,
     double destZoom, {
     double? destRotation,
   }) {
+    _cancelActiveMoveAnimation();
+
     final camera = _mapController.camera;
+
+    double startRotation = camera.rotation % 360;
+    if (startRotation > 180) startRotation -= 360;
+    if (startRotation < -180) startRotation += 360;
+
+    final double targetRotation = destRotation ?? startRotation;
+
+    final distanceMeters = const Distance().as(
+      LengthUnit.Meter,
+      camera.center,
+      destLocation,
+    );
+    if (distanceMeters > _maxAnimatedMoveDistanceMeters) {
+      _mapController.moveAndRotate(destLocation, destZoom, targetRotation);
+      return;
+    }
 
     final latTween = Tween<double>(
       begin: camera.center.latitude,
@@ -380,21 +438,16 @@ class _TrackerMapViewState extends State<_TrackerMapView>
       end: destZoom,
     );
 
-    double startRotation = camera.rotation % 360;
-    if (startRotation > 180) startRotation -= 360;
-    if (startRotation < -180) startRotation += 360;
-
-    final double targetRotation = destRotation ?? startRotation;
-
     final rotateTween = Tween<double>(
       begin: startRotation,
       end: targetRotation,
     );
 
     final controller = AnimationController(
-      duration: const Duration(milliseconds: 500),
+      duration: const Duration(milliseconds: 320),
       vsync: this,
     );
+    _activeMoveController = controller;
 
     final Animation<double> animation = CurvedAnimation(
       parent: controller,
@@ -402,6 +455,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     );
 
     controller.addListener(() {
+      if (!mounted || _activeMoveController != controller) return;
       _mapController.moveAndRotate(
         LatLng(latTween.evaluate(animation), lngTween.evaluate(animation)),
         zoomTween.evaluate(animation),
@@ -412,7 +466,10 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     animation.addStatusListener((status) {
       if (status == AnimationStatus.completed ||
           status == AnimationStatus.dismissed) {
-        controller.dispose();
+        if (_activeMoveController == controller) {
+          _activeMoveController = null;
+          controller.dispose();
+        }
       }
     });
 
@@ -457,6 +514,10 @@ class _TrackerMapViewState extends State<_TrackerMapView>
 
   @override
   void dispose() {
+    _cancelActiveMoveAnimation();
+    if (_initialCameraTarget == null) {
+      unawaited(_tileProvider.dispose());
+    }
     _notificationTapSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _mapRotationNotifier.dispose();
@@ -465,20 +526,27 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     super.dispose();
   }
 
-  List<FollowedPatient> _watchFollowedPatients(BuildContext context) {
+  String _watchAdminPatientIdsKey(BuildContext context) {
     try {
-      final dashboardState = context.watch<DashboardBloc>().state;
-      if (dashboardState is DashboardLoaded) {
-        return dashboardState.patients;
-      }
-      if (dashboardState is DashboardLoading) {
-        return dashboardState.patients ?? const [];
-      }
-      if (dashboardState is DashboardError) {
-        return dashboardState.patients ?? const [];
-      }
-    } catch (_) {}
-    return const [];
+      return context.select<DashboardBloc, String>((bloc) {
+        final dashboardState = bloc.state;
+        final patients = switch (dashboardState) {
+          DashboardLoaded() => dashboardState.patients,
+          DashboardLoading() => dashboardState.patients,
+          DashboardError() => dashboardState.patients,
+          _ => null,
+        };
+        if (patients == null || patients.isEmpty) return '';
+        final ids = patients
+            .where((p) => p.isPrimaryAdmin)
+            .map((p) => p.patientId)
+            .toList()
+          ..sort();
+        return ids.join(',');
+      });
+    } catch (_) {
+      return '';
+    }
   }
 
   LatLng? _readDashboardHintLocation(BuildContext context) {
@@ -556,7 +624,10 @@ class _TrackerMapViewState extends State<_TrackerMapView>
 
   @override
   Widget build(BuildContext context) {
-    final followedPatients = _watchFollowedPatients(context);
+    final adminPatientIdsKey = _watchAdminPatientIdsKey(context);
+    final adminPatientIds = adminPatientIdsKey.isEmpty
+        ? const <String>{}
+        : adminPatientIdsKey.split(',').toSet();
 
     return Scaffold(
       appBar: AppBar(
@@ -607,9 +678,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
           final hasMissingBanner = state.patients.any((p) => !p.hasSafeZones);
           final canManageSelectedPatient =
               selectedPatient != null &&
-              followedPatients.any(
-                (p) => p.patientId == selectedPatient.id && p.isPrimaryAdmin,
-              );
+              adminPatientIds.contains(selectedPatient.id);
 
           return Stack(
             children: [
@@ -617,6 +686,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
               FlutterMap(
                 mapController: _mapController,
                 options: MapOptions(
+                  backgroundColor: const Color(0xFFECEFF1),
                   initialCenter: initialTarget.center,
                   initialZoom: initialTarget.zoom,
                   initialCameraFit: initialTarget.bounds != null
@@ -642,6 +712,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                   ),
                   onPositionChanged: (camera, hasGesture) {
                     if (hasGesture) {
+                      _cancelActiveMoveAnimation();
                       _isCenteredOnFollower = false;
                       _hasUserInteracted = true;
                     }
@@ -691,11 +762,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                   },
                 ),
                 children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.alzcare.mobile',
-                  ),
+                  _tileLayer,
 
                   // 2. KAYITLI SAFE-ZONE ÇEMBERLERİ KATMANI
                   CircleLayer(
