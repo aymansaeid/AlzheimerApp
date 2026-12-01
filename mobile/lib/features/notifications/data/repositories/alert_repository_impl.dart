@@ -59,6 +59,32 @@ class AlertRepositoryImpl implements AlertRepository {
   }
 
   @override
+  Future<Either<Failure, Unit>> deleteAlert(String alertId) async {
+    try {
+      await remoteDataSource.deleteAlert(alertId);
+      _alertsChangedController.add('deleted:$alertId');
+      return const Right(unit);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, int>> deleteAllAlerts(String patientId) async {
+    try {
+      final deleted = await remoteDataSource.deleteAllAlerts(patientId);
+      _alertsChangedController.add('deleted_all');
+      return Right(deleted);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, Unit>> triggerEmergencyAlert({
     double? latitude,
     double? longitude,

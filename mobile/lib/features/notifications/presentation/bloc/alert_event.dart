@@ -44,3 +44,21 @@ class MarkAllAlertsReadRequested extends AlertEvent {
   @override
   List<Object?> get props => [patientId];
 }
+
+class DeleteAlertRequested extends AlertEvent {
+  final String alertId;
+
+  const DeleteAlertRequested(this.alertId);
+
+  @override
+  List<Object?> get props => [alertId];
+}
+
+class DeleteAllAlertsRequested extends AlertEvent {
+  final String patientId;
+
+  const DeleteAllAlertsRequested(this.patientId);
+
+  @override
+  List<Object?> get props => [patientId];
+}

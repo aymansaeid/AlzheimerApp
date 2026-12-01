@@ -16,12 +16,16 @@ class AlertLoaded extends AlertState {
   final List<AlertEntity> alerts;
   final Set<String> markingReadIds;
   final bool isMarkingAllRead;
+  final Set<String> deletingIds;
+  final bool isDeletingAll;
   final String? actionError;
 
   const AlertLoaded({
     required this.alerts,
     this.markingReadIds = const {},
     this.isMarkingAllRead = false,
+    this.deletingIds = const {},
+    this.isDeletingAll = false,
     this.actionError,
   });
 
@@ -31,6 +35,8 @@ class AlertLoaded extends AlertState {
     List<AlertEntity>? alerts,
     Set<String>? markingReadIds,
     bool? isMarkingAllRead,
+    Set<String>? deletingIds,
+    bool? isDeletingAll,
     String? actionError,
     bool clearActionError = false,
   }) {
@@ -38,6 +44,8 @@ class AlertLoaded extends AlertState {
       alerts: alerts ?? this.alerts,
       markingReadIds: markingReadIds ?? this.markingReadIds,
       isMarkingAllRead: isMarkingAllRead ?? this.isMarkingAllRead,
+      deletingIds: deletingIds ?? this.deletingIds,
+      isDeletingAll: isDeletingAll ?? this.isDeletingAll,
       actionError: clearActionError ? null : (actionError ?? this.actionError),
     );
   }
@@ -47,6 +55,8 @@ class AlertLoaded extends AlertState {
         alerts,
         markingReadIds,
         isMarkingAllRead,
+        deletingIds,
+        isDeletingAll,
         actionError,
       ];
 }

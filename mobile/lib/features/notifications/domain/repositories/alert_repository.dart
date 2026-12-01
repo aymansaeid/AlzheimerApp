@@ -6,6 +6,8 @@ abstract class AlertRepository {
   Future<Either<Failure, List<AlertEntity>>> getPatientAlerts(String patientId);
   Future<Either<Failure, Unit>> markAlertAsRead(String alertId);
   Future<Either<Failure, int>> markAllAlertsAsRead(String patientId);
+  Future<Either<Failure, Unit>> deleteAlert(String alertId);
+  Future<Either<Failure, int>> deleteAllAlerts(String patientId);
   Future<Either<Failure, Unit>> triggerEmergencyAlert({
     double? latitude,
     double? longitude,

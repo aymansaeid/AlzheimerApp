@@ -160,6 +160,10 @@ import '../../features/notifications/domain/repositories/alert_repository.dart'
     as _i376;
 import '../../features/notifications/domain/repository/notification_repository.dart'
     as _i1068;
+import '../../features/notifications/domain/usecases/delete_alert.dart'
+    as _i868;
+import '../../features/notifications/domain/usecases/delete_all_alerts.dart'
+    as _i397;
 import '../../features/notifications/domain/usecases/get_patient_alerts.dart'
     as _i833;
 import '../../features/notifications/domain/usecases/mark_alert_as_read.dart'
@@ -470,6 +474,12 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i960.LocationPermissionService>(),
       ),
     );
+    gh.lazySingleton<_i868.DeleteAlert>(
+      () => _i868.DeleteAlert(gh<_i376.AlertRepository>()),
+    );
+    gh.lazySingleton<_i397.DeleteAllAlerts>(
+      () => _i397.DeleteAllAlerts(gh<_i376.AlertRepository>()),
+    );
     gh.lazySingleton<_i833.GetPatientAlerts>(
       () => _i833.GetPatientAlerts(gh<_i376.AlertRepository>()),
     );
@@ -661,6 +671,8 @@ extension GetItInjectableX on _i174.GetIt {
         getPatientAlerts: gh<_i833.GetPatientAlerts>(),
         markAlertAsRead: gh<_i857.MarkAlertAsRead>(),
         markAllAlertsAsRead: gh<_i224.MarkAllAlertsAsRead>(),
+        deleteAlert: gh<_i868.DeleteAlert>(),
+        deleteAllAlerts: gh<_i397.DeleteAllAlerts>(),
         notificationService: gh<_i105.NotificationService>(),
       ),
     );
