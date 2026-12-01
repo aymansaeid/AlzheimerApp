@@ -19,13 +19,15 @@ class LoadDashboard extends DashboardEvent {
 
 class RefreshDashboardIfStale extends DashboardEvent {
   final Duration staleDuration;
+  final bool refreshPatientsIfFresh;
 
   const RefreshDashboardIfStale({
     this.staleDuration = const Duration(minutes: 1),
+    this.refreshPatientsIfFresh = false,
   });
 
   @override
-  List<Object?> get props => [staleDuration];
+  List<Object?> get props => [staleDuration, refreshPatientsIfFresh];
 }
 
 class SelectPatient extends DashboardEvent {

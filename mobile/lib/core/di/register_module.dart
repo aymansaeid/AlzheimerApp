@@ -5,7 +5,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:injectable/injectable.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
 @module
@@ -18,9 +17,6 @@ abstract class RegisterModule {
 
   @lazySingleton
   FirebaseStorage get firebaseStorage => FirebaseStorage.instance;
-
-  @lazySingleton
-  AudioPlayer get audioPlayer => AudioPlayer();
 
   @lazySingleton
   ImagePicker get imagePicker => ImagePicker();

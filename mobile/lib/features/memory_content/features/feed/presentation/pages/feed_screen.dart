@@ -426,6 +426,7 @@ class _FeedScreenState extends State<FeedScreen> {
 
                             if (memory.contentType == MemoryContentType.voice) {
                               return AudioPostCard(
+                                key: ValueKey(memory.id),
                                 memory: memory,
                                 canDelete: canDelete,
                                 onDelete: onDelete,
@@ -433,6 +434,7 @@ class _FeedScreenState extends State<FeedScreen> {
                               );
                             }
                             return TextPostCard(
+                              key: ValueKey(memory.id),
                               memory: memory,
                               canDelete: canDelete,
                               canUpdate: canUpdate,

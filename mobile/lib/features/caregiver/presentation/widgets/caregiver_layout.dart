@@ -205,9 +205,14 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
 
     final currentIndex = widget.navigationShell.currentIndex;
     if (currentIndex == 0) {
-      context.read<DashboardBloc>().add(const RefreshDashboardIfStale());
-    } else if (currentIndex == 3) {
-      _refreshMemoriesIfStale();
+      context.read<DashboardBloc>().add(
+        const RefreshDashboardIfStale(refreshPatientsIfFresh: true),
+      );
+    } else {
+      context.read<DashboardBloc>().add(const RefreshFollowedPatients());
+      if (currentIndex == 3) {
+        _refreshMemoriesIfStale();
+      }
     }
 
     final mapBloc = context.read<TrackerMapBloc>();
@@ -268,7 +273,7 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
 
             if (index == 0) {
               context.read<DashboardBloc>().add(const RefreshDashboardIfStale());
-            } else if (index == 1) {
+            } else if (index == 1 && !wasAlreadyOnTab) {
               String? patientId;
               final dashboardState = context.read<DashboardBloc>().state;
               if (dashboardState is DashboardLoaded) {

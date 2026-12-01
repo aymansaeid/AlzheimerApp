@@ -89,14 +89,14 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     _tileProvider = NetworkTileProvider(
       cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
         overrideFreshAge: const Duration(days: 7),
-        maxCacheSize: 250 * 1024 * 1024,
+        maxCacheSize: 100 * 1024 * 1024,
       ),
     );
     _tileLayer = TileLayer(
       urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       userAgentPackageName: 'com.alzcare.mobile',
       tileProvider: _tileProvider,
-      keepBuffer: 5,
+      keepBuffer: 3,
       panBuffer: 1,
       // Note: TileDisplay.instantaneous() triggers synchronous _pruneWithCurrentCamera()
       // in flutter_map 8.3.2 before the next frame updates MapCamera.of(context),

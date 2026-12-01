@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
+import 'package:mobile/core/cache/app_image_cache_manager.dart';
 import 'package:mobile/core/errors/exceptions.dart';
 
 import '../models/safe_zone_model.dart';
@@ -35,10 +36,14 @@ class TrackingRemoteDataSourceImpl implements TrackingRemoteDataSource {
     try {
       final response = await _dio.get('/api/Location/patients/latest');
       if (response.data is List) {
-        return (response.data as List)
+        final patients = (response.data as List)
             .whereType<Map<String, dynamic>>()
             .map(TrackedPatientModel.fromLatestJson)
             .toList();
+        for (final p in patients) {
+          AppImageCacheManager.trackAvatarUrl(p.id, p.avatarUrl);
+        }
+        return patients;
       }
       throw ServerException(
         message: 'Sunucudan geçersiz hasta konum yanıtı alındı.',

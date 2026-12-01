@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
+import 'package:mobile/core/cache/app_audio_cache_manager.dart';
+import 'package:mobile/core/cache/app_image_cache_manager.dart';
+import '../../domain/entities/memory_content.dart';
 import '../../domain/usecases/create_memory_usecase.dart';
 import '../../domain/usecases/delete_memory_usecase.dart';
 import '../../domain/usecases/get_patient_memories_usecase.dart';
@@ -45,6 +50,7 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
         event.patientId,
         uploaderId: event.uploaderId,
       );
+      _trackMemoryUploaderAvatars(memories);
       _lastFetchedAt = DateTime.now();
       emit(
         MemoryLoaded(
@@ -71,11 +77,13 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
     final targetUploaderId = event.uploaderId ?? _uploaderId;
     _uploaderId = targetUploaderId;
 
-    if (state is MemoryLoaded) {
-      final currentState = state as MemoryLoaded;
-      targetPatientId ??= currentState.patientId;
-      currentUserId ??= currentState.currentUserId;
-      isPrimaryAdmin ??= currentState.isPrimaryAdmin;
+    final previousState = state is MemoryLoaded ? state as MemoryLoaded : null;
+    final previousUploaderId = _uploaderId;
+
+    if (previousState != null) {
+      targetPatientId ??= previousState.patientId;
+      currentUserId ??= previousState.currentUserId;
+      isPrimaryAdmin ??= previousState.isPrimaryAdmin;
     }
 
     if (targetPatientId == null || targetPatientId.isEmpty) {
@@ -93,7 +101,20 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
         targetPatientId,
         uploaderId: targetUploaderId,
       );
+      _trackMemoryUploaderAvatars(memories);
       _lastFetchedAt = DateTime.now();
+
+      if (previousState != null &&
+          previousState.patientId == targetPatientId &&
+          previousUploaderId == targetUploaderId) {
+        final newIds = memories.map((m) => m.id).toSet();
+        for (final oldMemory in previousState.memories) {
+          if (!newIds.contains(oldMemory.id)) {
+            _evictMemoryMedia(oldMemory);
+          }
+        }
+      }
+
       emit(
         MemoryLoaded(
           memories: memories,
@@ -178,6 +199,13 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
       emit(currentState.copyWith(isActionInProgress: true));
       try {
         await _deleteMemoryUseCase(event.memoryId);
+
+        for (final m in currentState.memories) {
+          if (m.id == event.memoryId) {
+            _evictMemoryMedia(m);
+            break;
+          }
+        }
 
         // Başarıyla silindikten sonra listeyi güncelle
         final updatedMemories = currentState.memories
@@ -282,6 +310,15 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
       );
 
       if (currentState is MemoryLoaded) {
+        for (final previous in currentState.memories) {
+          if (previous.id == updatedMemory.id &&
+              previous.fileUrl.trim().isNotEmpty &&
+              previous.fileUrl.trim() != updatedMemory.fileUrl.trim()) {
+            _evictMemoryMedia(previous);
+            break;
+          }
+        }
+
         final updatedMemories = currentState.memories
             .map((m) => m.id == updatedMemory.id ? updatedMemory : m)
             .toList();
@@ -312,6 +349,24 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
         emit(currentState.copyWith(isActionInProgress: false));
       }
       emit(MemoryError('Anı güncellenemedi: ${e.toString()}'));
+    }
+  }
+
+  void _evictMemoryMedia(MemoryContent memory) {
+    if (memory.fileUrl.trim().isEmpty) return;
+    if (memory.contentType == MemoryContentType.voice) {
+      unawaited(AppAudioCacheManager.evictUrl(memory.fileUrl));
+    } else {
+      unawaited(AppImageCacheManager.evictUrl(memory.fileUrl));
+    }
+  }
+
+  void _trackMemoryUploaderAvatars(List<MemoryContent> memories) {
+    for (final m in memories) {
+      AppImageCacheManager.trackAvatarUrl(
+        m.uploaderId,
+        m.uploaderProfilePhotoUrl,
+      );
     }
   }
 }

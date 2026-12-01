@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import '../../domain/entities/medicine.dart';
 
@@ -12,15 +14,24 @@ class LoadDailyMedicinesEvent extends MedicineEvent {
   final String patientId;
   final DateTime selectedDate;
   final bool loadMedicinesList;
+  final bool silent;
+  final Completer<void>? completer;
 
   const LoadDailyMedicinesEvent(
     this.patientId,
     this.selectedDate, {
     this.loadMedicinesList = false,
+    this.silent = false,
+    this.completer,
   });
 
   @override
-  List<Object?> get props => [patientId, selectedDate, loadMedicinesList];
+  List<Object?> get props => [
+    patientId,
+    selectedDate,
+    loadMedicinesList,
+    silent,
+  ];
 }
 
 class AddMedicineEvent extends MedicineEvent {

@@ -4,6 +4,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
+import '../../../../core/cache/app_audio_cache_manager.dart';
 import '../../../../core/cache/app_image_cache_manager.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/exceptions.dart';
@@ -204,6 +205,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await _safeDeleteToken();
       await AppImageCacheManager.clearAll();
+      await AppAudioCacheManager.clearAll();
       return const Right(null);
     } catch (e) {
       return Left(CacheFailure('Çıkış yapılamadı: ${e.toString()}'));

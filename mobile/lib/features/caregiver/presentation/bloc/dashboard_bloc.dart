@@ -181,6 +181,9 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
 
     if (_lastFetchedAt != null &&
         DateTime.now().difference(_lastFetchedAt!) < event.staleDuration) {
+      if (event.refreshPatientsIfFresh) {
+        add(const RefreshFollowedPatients());
+      }
       return;
     }
 

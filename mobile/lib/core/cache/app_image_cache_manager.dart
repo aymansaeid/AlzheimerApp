@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
@@ -23,6 +26,44 @@ class AppImageCacheManager extends CacheManager with ImageCacheManager {
 
   static final AppImageCacheManager instance = AppImageCacheManager._();
 
+  static final Map<String, String> _knownAvatarUrls = {};
+
+  /// Tracks the latest avatar URL seen for [ownerId]. When an existing user's
+  /// avatar URL changes or is removed, immediately evicts the obsolete URL
+  /// from disk and memory cache and returns it (mainly for testing).
+  static String? trackAvatarUrl(
+    String? ownerId,
+    String? avatarUrl, {
+    @visibleForTesting bool triggerEvict = true,
+  }) {
+    final id = ownerId?.trim();
+    if (id == null || id.isEmpty) return null;
+
+    final nextUrl = avatarUrl?.trim() ?? '';
+    final previousUrl = _knownAvatarUrls[id];
+    String? evicted;
+
+    if (previousUrl != null &&
+        previousUrl.isNotEmpty &&
+        previousUrl != nextUrl) {
+      evicted = previousUrl;
+      if (triggerEvict) {
+        unawaited(evictUrl(previousUrl));
+      }
+    }
+
+    if (nextUrl.isEmpty) {
+      _knownAvatarUrls.remove(id);
+    } else {
+      _knownAvatarUrls[id] = nextUrl;
+    }
+
+    return evicted;
+  }
+
+  @visibleForTesting
+  static void resetTrackedAvatars() => _knownAvatarUrls.clear();
+
   /// Evicts a single image [url] from both disk cache and Flutter's memory cache.
   static Future<void> evictUrl(String? url) async {
     final trimmed = url?.trim();
@@ -40,6 +81,7 @@ class AppImageCacheManager extends CacheManager with ImageCacheManager {
 
   /// Clears all cached images from disk and Flutter's in-memory image cache.
   static Future<void> clearAll() async {
+    _knownAvatarUrls.clear();
     try {
       await instance.emptyCache();
     } catch (_) {

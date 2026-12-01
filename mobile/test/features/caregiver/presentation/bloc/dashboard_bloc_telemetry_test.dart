@@ -27,6 +27,7 @@ import 'package:mobile/features/onboarding/domain/repositories/follower_reposito
 
 class _FakeDashboardRepository implements DashboardRepository {
   int summaryFetchCount = 0;
+  int myPatientsFetchCount = 0;
 
   @override
   Future<dartz.Either<Failure, DashboardSummary>> getPatientDashboardSummary(
@@ -51,6 +52,7 @@ class _FakeDashboardRepository implements DashboardRepository {
 
   @override
   Future<dartz.Either<Failure, List<FollowedPatient>>> getMyPatients() async {
+    myPatientsFetchCount++;
     return dartz.Right([
       FollowedPatient(
         patientId: 'patient-1',
@@ -407,4 +409,37 @@ void main() {
 
     expect(locationHubDataSource.locationController.hasListener, isFalse);
   });
+
+  test(
+    'RefreshDashboardIfStale(refreshPatientsIfFresh: true) refreshes only my-patients when fresh, and full LoadDashboard when stale',
+    () async {
+      bloc.add(const LoadDashboard('patient-1'));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(dashboardRepository.myPatientsFetchCount, 1);
+      expect(dashboardRepository.summaryFetchCount, 1);
+
+      // Fresh -> only RefreshFollowedPatients (1 myPatients, 0 extra summary)
+      bloc.add(const RefreshDashboardIfStale(refreshPatientsIfFresh: true));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(dashboardRepository.myPatientsFetchCount, 2);
+      expect(dashboardRepository.summaryFetchCount, 1);
+
+      // Stale (staleDuration: Duration.zero) -> full LoadDashboard (1 myPatients + 1 summary)
+      bloc.add(
+        const RefreshDashboardIfStale(
+          staleDuration: Duration.zero,
+          refreshPatientsIfFresh: true,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(dashboardRepository.myPatientsFetchCount, 3);
+      expect(dashboardRepository.summaryFetchCount, 2);
+    },
+  );
 }

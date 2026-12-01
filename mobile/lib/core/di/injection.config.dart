@@ -20,7 +20,6 @@ import 'package:get_it/get_it.dart' as _i174;
 import 'package:image_cropper/image_cropper.dart' as _i184;
 import 'package:image_picker/image_picker.dart' as _i183;
 import 'package:injectable/injectable.dart' as _i526;
-import 'package:just_audio/just_audio.dart' as _i501;
 
 import '../../features/auth/data/datasources/auth_remote_data_source.dart'
     as _i107;
@@ -264,7 +263,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i457.FirebaseStorage>(
       () => registerModule.firebaseStorage,
     );
-    gh.lazySingleton<_i501.AudioPlayer>(() => registerModule.audioPlayer);
     gh.lazySingleton<_i183.ImagePicker>(() => registerModule.imagePicker);
     gh.lazySingleton<_i184.ImageCropper>(() => registerModule.imageCropper);
     gh.lazySingleton<_i163.FlutterLocalNotificationsPlugin>(
