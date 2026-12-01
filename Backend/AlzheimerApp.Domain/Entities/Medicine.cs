@@ -27,5 +27,19 @@ public class Medicine
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// Dose of each time, in the same order as <see cref="ScheduleTimes"/> (e.g. ["", "2 Hap", ""]).
+    /// An empty or missing entry means the default <see cref="Dosage"/>. Stored as a PostgreSQL <c>text[]</c>.
+    /// </summary>
+    public List<string> ScheduleDosages { get; set; } = new();
+
+    /// <summary>The dose to take at <paramref name="time"/> (local time of day): its own dose, or the default one.</summary>
+    public string DosageAt(TimeSpan time)
+    {
+        var index = ScheduleTimes.IndexOf(time);
+        return index >= 0 && index < ScheduleDosages.Count && !string.IsNullOrWhiteSpace(ScheduleDosages[index])
+            ? ScheduleDosages[index]
+            : Dosage;
+    }
     public ICollection<MedicineLog> MedicineLogs { get; set; } = new List<MedicineLog>();
 }

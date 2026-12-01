@@ -38,7 +38,7 @@ public class MedicineService : IMedicineService
             CreatedAt = _clock.GetUtcNow().UtcDateTime
         };
         Apply(medicine, request.Name, request.Dosage, request.Instructions,
-              TimesOf(request.ScheduleTimes, request.ScheduleTime), request.DaysOfWeek, request.StartDate, request.EndDate);
+              SchedulesOf(request.Schedules, request.ScheduleTimes, request.ScheduleTime), request.DaysOfWeek, request.StartDate, request.EndDate);
 
         var savedEntity = await _medicineRepository.AddAsync(medicine);
 
@@ -67,14 +67,14 @@ public class MedicineService : IMedicineService
             ?? throw new KeyNotFoundException("Medicine not found.");
 
         Apply(medicine, request.Name, request.Dosage, request.Instructions,
-              TimesOf(request.ScheduleTimes, request.ScheduleTime), request.DaysOfWeek, request.StartDate, request.EndDate);
+              SchedulesOf(request.Schedules, request.ScheduleTimes, request.ScheduleTime), request.DaysOfWeek, request.StartDate, request.EndDate);
         medicine.IsActive = request.IsActive;
 
         await _medicineRepository.UpdateAsync(medicine);
 
         // Drop pending doses (today and later) that no longer match the new schedule, e.g. a removed 14:00 time.
-        // Doses that still match are kept as they are (same id); taken/missed history is never touched.
-        await RemoveStalePendingDosesAsync(medicine);
+        // Doses that still match keep their id and get the new dose; taken/missed history is never touched.
+        await SyncPendingDosesAsync(medicine);
 
         // Add today's doses for new times that are still ahead.
         await _logService.EnsureTodayLogsForPatientAsync(medicine.PatientId);
@@ -98,7 +98,7 @@ public class MedicineService : IMedicineService
 
     // ------------------------------------------------------------------ helpers
 
-    private async Task RemoveStalePendingDosesAsync(Medicine medicine)
+    private async Task SyncPendingDosesAsync(Medicine medicine)
     {
         var tz = _settings.TimeZone;
         var localToday = ScheduleCalendar.LocalDate(_clock.GetUtcNow().UtcDateTime, tz);
@@ -106,22 +106,41 @@ public class MedicineService : IMedicineService
 
         var pending = await _logRepository.GetFuturePendingLogsByMedicineIdAsync(medicine.Id, todayStartUtc);
 
-        var stale = pending.Where(log =>
+        var stale = new List<MedicineLog>();
+        foreach (var log in pending)
         {
             var day = ScheduleCalendar.LocalDate(log.ScheduledAt, tz);
-            return !ScheduleCalendar.DoseTimesUtc(medicine, day, tz, skipBeforeCreation: false).Contains(log.ScheduledAt);
-        }).ToList();
+            if (!ScheduleCalendar.DoseTimesUtc(medicine, day, tz, skipBeforeCreation: false).Contains(log.ScheduledAt))
+            {
+                stale.Add(log);
+                continue;
+            }
 
+            // Still scheduled: carry over a changed dose (e.g. 14:00 went from 1 to 2 pills).
+            log.Dosage = medicine.DosageAt(TimeZoneInfo.ConvertTimeFromUtc(log.ScheduledAt, tz).TimeOfDay);
+        }
+
+        await _logRepository.SaveChangesAsync();
         if (stale.Count > 0) await _logRepository.RemoveRangeAsync(stale);
     }
 
-    private static IEnumerable<TimeSpan> TimesOf(List<TimeSpan>? scheduleTimes, TimeSpan? legacySingleTime) =>
-        scheduleTimes is { Count: > 0 } ? scheduleTimes
-        : legacySingleTime.HasValue ? new[] { legacySingleTime.Value }
-        : Enumerable.Empty<TimeSpan>();
+    /// <summary>
+    /// The request's times with their doses: <c>schedules</c> if sent, otherwise <c>scheduleTimes</c>
+    /// (or the old single <c>scheduleTime</c>) all with the default dose.
+    /// </summary>
+    private static IEnumerable<(TimeSpan Time, string? Dosage)> SchedulesOf(
+        List<MedicineScheduleItem>? schedules, List<TimeSpan>? scheduleTimes, TimeSpan? legacySingleTime)
+    {
+        if (schedules is { Count: > 0 }) return schedules.Select(s => (s.Time, s.Dosage));
+
+        var times = scheduleTimes is { Count: > 0 } ? scheduleTimes
+            : legacySingleTime.HasValue ? new List<TimeSpan> { legacySingleTime.Value }
+            : new List<TimeSpan>();
+        return times.Select(t => (t, (string?)null));
+    }
 
     private static void Apply(Medicine medicine, string name, string dosage, string? instructions,
-        IEnumerable<TimeSpan> times, string daysOfWeek, DateTime startDate, DateTime? endDate)
+        IEnumerable<(TimeSpan Time, string? Dosage)> schedules, string daysOfWeek, DateTime startDate, DateTime? endDate)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Medicine name is required.");
         if (endDate.HasValue && endDate.Value < startDate) throw new ArgumentException("endDate cannot be before startDate.");
@@ -129,7 +148,7 @@ public class MedicineService : IMedicineService
         medicine.Name = name.Trim();
         medicine.Dosage = dosage?.Trim() ?? string.Empty;
         medicine.Instructions = string.IsNullOrWhiteSpace(instructions) ? null : instructions.Trim();
-        medicine.ScheduleTimes = ScheduleCalendar.NormalizeScheduleTimes(times);
+        (medicine.ScheduleTimes, medicine.ScheduleDosages) = ScheduleCalendar.NormalizeSchedules(schedules, medicine.Dosage);
         medicine.DaysOfWeek = ScheduleCalendar.NormalizeDaysOfWeek(daysOfWeek);
         medicine.StartDate = AsUtc(startDate);
         medicine.EndDate = endDate.HasValue ? AsUtc(endDate.Value) : null;
@@ -150,6 +169,7 @@ public class MedicineService : IMedicineService
             Name = medicine.Name,
             Dosage = medicine.Dosage,
             Instructions = medicine.Instructions,
+            Schedules = times.Select(t => new MedicineScheduleItem { Time = t, Dosage = medicine.DosageAt(t) }).ToList(),
             ScheduleTimes = times,
             ScheduleTime = times.FirstOrDefault(),
             DaysOfWeek = medicine.DaysOfWeek,

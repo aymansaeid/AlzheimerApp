@@ -79,7 +79,7 @@ public class MedicineLogService : IMedicineLogService
                 Id = l.Id,
                 MedicineId = l.MedicineId,
                 MedicineName = l.Medicine?.Name ?? "Unknown Medicine",
-                Dosage = l.Medicine?.Dosage ?? "",
+                Dosage = l.Dosage ?? l.Medicine?.Dosage ?? "",
                 Instructions = l.Medicine?.Instructions,
                 Status = l.Status,
                 ScheduledAt = l.ScheduledAt,
@@ -145,7 +145,8 @@ public class MedicineLogService : IMedicineLogService
                     MedicineId = med.Id,
                     PatientId = med.PatientId,
                     Status = MedicineStatus.Pending,
-                    ScheduledAt = dueUtc
+                    ScheduledAt = dueUtc,
+                    Dosage = med.DosageAt(TimeZoneInfo.ConvertTimeFromUtc(dueUtc, Tz).TimeOfDay)
                 });
             }
         }
@@ -176,7 +177,8 @@ public class MedicineLogService : IMedicineLogService
             if (string.IsNullOrWhiteSpace(token)) continue;
 
             var medicineName = log.Medicine?.Name ?? "İlacınız";
-            var dosage = string.IsNullOrWhiteSpace(log.Medicine?.Dosage) ? "" : $" ({log.Medicine!.Dosage})";
+            var logDosage = log.Dosage ?? log.Medicine?.Dosage;
+            var dosage = string.IsNullOrWhiteSpace(logDosage) ? "" : $" ({logDosage})";
             var time = ScheduleCalendar.FormatLocalTime(log.ScheduledAt, Tz);
 
             await _notificationService.SendMulticastAsync(

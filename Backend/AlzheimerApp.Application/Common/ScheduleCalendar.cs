@@ -119,6 +119,38 @@ public static class ScheduleCalendar
         if (normalized.Count > 12) throw new ArgumentException("A medicine can have at most 12 times per day.");
         return normalized;
     }
+
+    /// <summary>
+    /// Validates and normalizes times with their own doses. Returns the sorted times and, in the same order, each
+    /// time's dose ("" = the default dose). When every time uses the default dose, the dose list is empty.
+    /// </summary>
+    /// <exception cref="ArgumentException">Invalid times, or the same time twice with different doses.</exception>
+    public static (List<TimeSpan> Times, List<string> Dosages) NormalizeSchedules(
+        IEnumerable<(TimeSpan Time, string? Dosage)>? schedules, string defaultDosage)
+    {
+        var items = (schedules ?? Enumerable.Empty<(TimeSpan Time, string? Dosage)>())
+            .Select(s => (Time: TimeSpan.FromMinutes(Math.Floor(s.Time.TotalMinutes)), Dosage: s.Dosage?.Trim() ?? ""))
+            .ToList();
+
+        var times = NormalizeScheduleTimes(items.Select(i => i.Time));
+
+        var dosages = new List<string>(times.Count);
+        foreach (var time in times)
+        {
+            var doses = items
+                .Where(i => i.Time == time)
+                .Select(i => i.Dosage == defaultDosage ? "" : i.Dosage) // same as default = no own dose
+                .Distinct()
+                .ToList();
+            if (doses.Count > 1)
+                throw new ArgumentException($"{time:hh\\:mm} is listed twice with different doses.");
+            dosages.Add(doses[0]);
+        }
+
+        if (dosages.All(d => d.Length == 0)) dosages.Clear();
+        return (times, dosages);
+    }
+
     private static DateTime EnsureUtc(DateTime value) => value.Kind switch
     {
         DateTimeKind.Utc => value,

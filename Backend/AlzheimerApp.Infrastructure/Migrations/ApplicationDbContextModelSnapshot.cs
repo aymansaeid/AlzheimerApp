@@ -149,6 +149,10 @@ namespace AlzheimerApp.Infrastructure.Migrations
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<List<string>>("ScheduleDosages")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.PrimitiveCollection<List<TimeSpan>>("ScheduleTimes")
                         .IsRequired()
                         .HasColumnType("interval[]");
@@ -170,6 +174,9 @@ namespace AlzheimerApp.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Dosage")
+                        .HasColumnType("text");
 
                     b.Property<bool>("IsAlarmSent")
                         .HasColumnType("boolean");
