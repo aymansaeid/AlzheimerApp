@@ -59,6 +59,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           surfaceTintColor: Colors.transparent,
         ),
         body: BlocBuilder<AuthBloc, AuthState>(
+          buildWhen: (previous, current) =>
+              current is AuthAuthenticated || previous is! AuthAuthenticated,
           builder: (context, authState) {
             if (authState is AuthLoading ||
                 authState is AuthUnauthenticated ||

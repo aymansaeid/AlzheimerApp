@@ -19,6 +19,7 @@ import '../../../memory_content/features/feed/presentation/bloc/memory_bloc.dart
 import '../bloc/patient_dashboard_bloc.dart';
 import '../widgets/loved_ones_grid.dart';
 import '../widgets/patient_medication_card.dart';
+import '../widgets/slide_to_sos_button.dart';
 
 class PatientDashboardScreen extends StatelessWidget {
   const PatientDashboardScreen({super.key});
@@ -355,54 +356,13 @@ class PatientDashboardView extends StatelessWidget {
     ThemeData theme, {
     required bool isSendingSos,
   }) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton.icon(
-        onPressed: isSendingSos
-            ? null
-            : () {
-                context.read<PatientDashboardBloc>().add(
-                  const TriggerEmergencySosEvent(),
-                );
-              },
-        style: ElevatedButton.styleFrom(
-          backgroundColor: theme.colorScheme.error,
-          foregroundColor: theme.colorScheme.onError,
-          disabledBackgroundColor: theme.colorScheme.error.withValues(
-            alpha: 0.7,
-          ),
-          disabledForegroundColor: theme.colorScheme.onError,
-          padding: const EdgeInsets.symmetric(vertical: 18),
-        ),
-        icon: isSendingSos
-            ? const SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: Colors.white,
-                ),
-              )
-            : Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white70, width: 2),
-                ),
-                child: const Center(
-                  child: Text(
-                    '!',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-        label: Text(isSendingSos ? 'Gönderiliyor...' : 'Acil Durum'),
-      ),
+    return SlideToSosButton(
+      isSendingSos: isSendingSos,
+      onTriggered: () {
+        context.read<PatientDashboardBloc>().add(
+          const TriggerEmergencySosEvent(),
+        );
+      },
     );
   }
 }
