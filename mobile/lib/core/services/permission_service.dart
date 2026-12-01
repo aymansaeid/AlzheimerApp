@@ -7,6 +7,8 @@ abstract class PermissionService {
   Future<bool> requestGalleryPermission();
   Future<bool> requestCameraPermission();
   Future<bool> requestMicrophonePermission();
+  Future<bool> isNotificationPermissionGranted();
+  Future<bool> isNotificationPermissionPermanentlyDenied();
   Future<bool> openSettings();
 }
 
@@ -68,6 +70,18 @@ class PermissionServiceImpl implements PermissionService {
 
     final result = await Permission.microphone.request();
     return result.isGranted;
+  }
+
+  @override
+  Future<bool> isNotificationPermissionGranted() async {
+    final status = await Permission.notification.status;
+    return status.isGranted;
+  }
+
+  @override
+  Future<bool> isNotificationPermissionPermanentlyDenied() async {
+    final status = await Permission.notification.status;
+    return status.isPermanentlyDenied || status.isRestricted;
   }
 
   @override

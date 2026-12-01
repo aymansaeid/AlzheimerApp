@@ -6,6 +6,8 @@ import '../../domain/entities/safe_zone_entity.dart';
 
 enum TrackerMapStatus { initial, loading, loaded, failure }
 
+enum FollowerLocationStatus { unknown, resolving, available, unavailable }
+
 class TrackerMapState extends Equatable {
   final TrackerMapStatus status;
   final List<PatientEntity> patients;
@@ -13,6 +15,7 @@ class TrackerMapState extends Equatable {
   final bool isEditingSafeZone;
   final SafeZoneEntity? editingSafeZone;
   final LatLng? followerLocation;
+  final FollowerLocationStatus followerLocationStatus;
   final String? errorMessage;
   final String? actionErrorMessage;
 
@@ -23,6 +26,7 @@ class TrackerMapState extends Equatable {
     this.isEditingSafeZone = false,
     this.editingSafeZone,
     this.followerLocation,
+    this.followerLocationStatus = FollowerLocationStatus.unknown,
     this.errorMessage,
     this.actionErrorMessage,
   });
@@ -46,6 +50,7 @@ class TrackerMapState extends Equatable {
     SafeZoneEntity? editingSafeZone,
     bool clearEditingSafeZone = false,
     LatLng? followerLocation,
+    FollowerLocationStatus? followerLocationStatus,
     String? errorMessage,
     bool clearErrorMessage = false,
     String? actionErrorMessage,
@@ -62,6 +67,8 @@ class TrackerMapState extends Equatable {
           ? null
           : (editingSafeZone ?? this.editingSafeZone),
       followerLocation: followerLocation ?? this.followerLocation,
+      followerLocationStatus:
+          followerLocationStatus ?? this.followerLocationStatus,
       errorMessage: clearErrorMessage
           ? null
           : (errorMessage ?? this.errorMessage),
@@ -79,6 +86,7 @@ class TrackerMapState extends Equatable {
         isEditingSafeZone,
         editingSafeZone,
         followerLocation,
+        followerLocationStatus,
         errorMessage,
         actionErrorMessage,
       ];

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 class ProfileActionButtons extends StatelessWidget {
   final VoidCallback onEditProfile;
-  final VoidCallback onLogout;
+  final VoidCallback? onLogout;
+  final bool isLoggingOut;
 
   const ProfileActionButtons({
     super.key,
     required this.onEditProfile,
     required this.onLogout,
+    this.isLoggingOut = false,
   });
 
   @override
@@ -37,8 +39,8 @@ class ProfileActionButtons extends StatelessWidget {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: onLogout,
+            child: ElevatedButton(
+              onPressed: isLoggingOut ? null : onLogout,
               style: ElevatedButton.styleFrom(
                 backgroundColor: theme.colorScheme.error,
                 foregroundColor: theme.colorScheme.onError,
@@ -48,8 +50,23 @@ class ProfileActionButtons extends StatelessWidget {
                 ),
                 elevation: 0,
               ),
-              icon: const Icon(Icons.logout_rounded),
-              label: const Text('Çıkış Yap'),
+              child: isLoggingOut
+                  ? SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: theme.colorScheme.onError,
+                      ),
+                    )
+                  : const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.logout_rounded),
+                        SizedBox(width: 8),
+                        Text('Çıkış Yap'),
+                      ],
+                    ),
             ),
           ),
         ],

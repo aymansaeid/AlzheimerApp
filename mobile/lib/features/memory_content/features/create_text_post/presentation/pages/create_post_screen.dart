@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../../../core/di/injection.dart';
+import '../../../../../../core/widgets/profile_picture_options_sheet.dart';
 import '../../../../../auth/presentation/bloc/auth_bloc.dart';
-import '../../../../../auth/presentation/bloc/auth_state.dart' show AuthAuthenticated;
+import '../../../../../auth/presentation/bloc/auth_state.dart'
+    show AuthAuthenticated;
 import '../../../../../caregiver/presentation/bloc/dashboard_bloc.dart';
 import '../../../feed/domain/entities/memory_content.dart';
 import '../../../feed/presentation/bloc/memory_bloc.dart';
@@ -17,8 +20,13 @@ import '../widgets/post_image_picker_section.dart';
 
 class CreatePostScreen extends StatelessWidget {
   final String? patientId;
+  final MemoryContent? memoryToEdit;
 
-  const CreatePostScreen({super.key, this.patientId});
+  const CreatePostScreen({
+    super.key,
+    this.patientId,
+    this.memoryToEdit,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -30,19 +38,33 @@ class CreatePostScreen extends StatelessWidget {
 
     return MultiBlocProvider(
       providers: [
-        BlocProvider(create: (_) => getIt<CreatePostCubit>()),
-        if (!hasMemoryBloc)
-          BlocProvider(create: (_) => getIt<MemoryBloc>()),
+        BlocProvider(
+          create: (_) {
+            final cubit = getIt<CreatePostCubit>();
+            if (memoryToEdit != null) {
+              cubit.initForEdit(memoryToEdit!);
+            }
+            return cubit;
+          },
+        ),
+        if (!hasMemoryBloc) BlocProvider(create: (_) => getIt<MemoryBloc>()),
       ],
-      child: _CreatePostView(patientId: patientId),
+      child: _CreatePostView(
+        patientId: patientId,
+        memoryToEdit: memoryToEdit,
+      ),
     );
   }
 }
 
 class _CreatePostView extends StatefulWidget {
   final String? patientId;
+  final MemoryContent? memoryToEdit;
 
-  const _CreatePostView({this.patientId});
+  const _CreatePostView({
+    this.patientId,
+    this.memoryToEdit,
+  });
 
   @override
   State<_CreatePostView> createState() => _CreatePostViewState();
@@ -52,11 +74,17 @@ class _CreatePostViewState extends State<_CreatePostView> {
   late final TextEditingController _titleController;
   late final TextEditingController _contentController;
 
+  bool get _isEditMode => widget.memoryToEdit != null;
+
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController();
-    _contentController = TextEditingController();
+    _titleController = TextEditingController(
+      text: widget.memoryToEdit?.title ?? '',
+    );
+    _contentController = TextEditingController(
+      text: widget.memoryToEdit?.description ?? '',
+    );
   }
 
   @override
@@ -64,6 +92,27 @@ class _CreatePostViewState extends State<_CreatePostView> {
     _titleController.dispose();
     _contentController.dispose();
     super.dispose();
+  }
+
+  Future<void> _onPickImageTap(BuildContext context) async {
+    final action = await showProfilePictureOptionsSheet(
+      context,
+      hasPhoto: false,
+      title: 'Fotoğraf Ekle',
+    );
+    if (action == null || !context.mounted) return;
+
+    final cubit = context.read<CreatePostCubit>();
+    switch (action) {
+      case ProfilePictureAction.camera:
+        await cubit.pickImage(source: ImageSource.camera);
+        break;
+      case ProfilePictureAction.gallery:
+        await cubit.pickImage(source: ImageSource.gallery);
+        break;
+      case ProfilePictureAction.remove:
+        break;
+    }
   }
 
   void _submitPost(BuildContext context, CreatePostState postState) {
@@ -105,6 +154,48 @@ class _CreatePostViewState extends State<_CreatePostView> {
 
     final trimmedTitle = _titleController.text.trim();
     final trimmedContent = _contentController.text.trim();
+
+    if (_isEditMode) {
+      final memory = widget.memoryToEdit!;
+      final originalTitle = (memory.title ?? '').trim();
+      final originalContent = (memory.description ?? '').trim();
+      final hadOriginalImage = memory.fileUrl.trim().isNotEmpty;
+
+      final String? titleToSend = trimmedTitle != originalTitle
+          ? trimmedTitle
+          : null;
+      final String? descriptionToSend = trimmedContent != originalContent
+          ? trimmedContent
+          : null;
+      final newFile = postState.selectedImage;
+      final bool removeExistingFile =
+          hadOriginalImage &&
+          newFile == null &&
+          (postState.existingImageUrl == null ||
+              postState.existingImageUrl!.trim().isEmpty);
+
+      if (titleToSend == null &&
+          descriptionToSend == null &&
+          newFile == null &&
+          !removeExistingFile) {
+        context.pop(false);
+        return;
+      }
+
+      context.read<MemoryBloc>().add(
+        UpdateMemory(
+          memoryId: memory.id,
+          patientId: memory.patientId.isNotEmpty
+              ? memory.patientId
+              : targetPatientId,
+          newFile: newFile,
+          removeExistingFile: removeExistingFile,
+          title: titleToSend,
+          description: descriptionToSend,
+        ),
+      );
+      return;
+    }
 
     // 3. MemoryBloc üzerinden gönderim:
     // Eğer postState.selectedImage null ise Firebase Storage'a yükleme yapılmaz,
@@ -152,9 +243,17 @@ class _CreatePostViewState extends State<_CreatePostView> {
         listener: (context, state) {
           // İzin reddedildiyse dialog aç
           if (state.permissionDenied) {
+            final isCamera =
+                state.deniedPermissionSource == ImageSource.camera;
             showDialog(
               context: context,
               builder: (_) => PermissionDeniedDialog(
+                title: isCamera
+                    ? 'Kamera İzni Gerekli'
+                    : 'Galeri İzni Gerekli',
+                message: isCamera
+                    ? 'Fotoğraf çekebilmek için uygulamanın kamera erişim iznine ihtiyacı var. Ayarlardan izni açabilirsiniz.'
+                    : 'Gönderinize fotoğraf ekleyebilmek için uygulamanın galeriye erişim iznine ihtiyacı var. Ayarlardan izni açabilirsiniz.',
                 onOpenSettings: () =>
                     context.read<CreatePostCubit>().openAppSettings(),
               ),
@@ -163,14 +262,17 @@ class _CreatePostViewState extends State<_CreatePostView> {
         },
         builder: (context, state) {
           final memoryState = context.watch<MemoryBloc>().state;
-          final isSubmitting = memoryState is MemoryLoading ||
+          final isSubmitting =
+              memoryState is MemoryLoading ||
               (memoryState is MemoryLoaded && memoryState.isActionInProgress);
 
           final canSubmit = state.isValid && !isSubmitting;
 
           return Scaffold(
             appBar: AppBar(
-              title: const Text('Yeni Gönderi'),
+              title: Text(
+                _isEditMode ? 'Gönderiyi Düzenle' : 'Yeni Gönderi',
+              ),
               actions: [
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
@@ -187,7 +289,7 @@ class _CreatePostViewState extends State<_CreatePostView> {
                               ? () => _submitPost(context, state)
                               : null,
                           child: Text(
-                            'Paylaş',
+                            _isEditMode ? 'Kaydet' : 'Paylaş',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -239,9 +341,11 @@ class _CreatePostViewState extends State<_CreatePostView> {
                   const SizedBox(height: 16),
                   PostImagePickerSection(
                     selectedImage: state.selectedImage,
+                    existingImageUrl: state.existingImageUrl,
+                    isPickingImage: state.isPickingImage,
                     onPickImage: isSubmitting
                         ? () {}
-                        : () => context.read<CreatePostCubit>().pickImage(),
+                        : () => _onPickImageTap(context),
                     onRemoveImage: isSubmitting
                         ? () {}
                         : () => context.read<CreatePostCubit>().removeImage(),

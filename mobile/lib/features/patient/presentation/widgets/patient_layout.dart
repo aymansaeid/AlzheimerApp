@@ -1,24 +1,94 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:mobile/features/medication/presentation/bloc/medicine_bloc.dart';
-import 'package:mobile/features/medication/presentation/bloc/medicine_event.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mobile/core/di/injection.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_state.dart';
+import 'package:mobile/features/medication/domain/usecases/get_medicines_usecase.dart';
+import 'package:mobile/features/medication/presentation/bloc/medicine_bloc.dart';
+import 'package:mobile/features/medication/presentation/bloc/medicine_event.dart';
+import 'package:mobile/features/notifications/domain/entities/notification_payload.dart';
+import 'package:mobile/features/notifications/service/notification_service.dart';
 import '../../../../core/widgets/app_bottom_nav_bar.dart';
-import 'package:go_router/go_router.dart';
 
-class PatientLayout extends StatelessWidget {
+class PatientLayout extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
 
   const PatientLayout({super.key, required this.navigationShell});
 
   @override
+  State<PatientLayout> createState() => _PatientLayoutState();
+}
+
+class _PatientLayoutState extends State<PatientLayout>
+    with WidgetsBindingObserver {
+  StreamSubscription<NotificationPayload>? _tapSubscription;
+  DateTime? _lastMedicationSyncAt;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _tapSubscription = getIt<NotificationService>().onNotificationTap.listen(
+      _handleNotificationTap,
+    );
+    _syncMedicationAlarms(force: true);
+  }
+
+  @override
+  void dispose() {
+    _tapSubscription?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _syncMedicationAlarms();
+    }
+  }
+
+  void _syncMedicationAlarms({bool force = false}) {
+    if (!force &&
+        _lastMedicationSyncAt != null &&
+        DateTime.now().difference(_lastMedicationSyncAt!) <
+            const Duration(seconds: 30)) {
+      return;
+    }
+
+    final authState = context.read<AuthBloc>().state;
+    if (authState is AuthAuthenticated && authState.user.role == 'patient') {
+      _lastMedicationSyncAt = DateTime.now();
+      unawaited(getIt<GetMedicinesUseCase>()(authState.user.id));
+    }
+  }
+
+  void _handleNotificationTap(NotificationPayload payload) {
+    if (!mounted) return;
+    if (payload.actionType == NotificationActionType.medicationReminder) {
+      final authState = context.read<AuthBloc>().state;
+      if (authState is AuthAuthenticated) {
+        context.read<MedicineBloc>().add(
+          LoadDailyMedicinesEvent(
+            authState.user.id,
+            DateTime.now(),
+            loadMedicinesList: true,
+          ),
+        );
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body:
-          navigationShell, // go_router arka planda IndexedStack'i kendi yönetir
+      body: widget
+          .navigationShell, // go_router arka planda IndexedStack'i kendi yönetir
       bottomNavigationBar: AppBottomNavBar(
-        currentIndex: navigationShell.currentIndex,
+        currentIndex: widget.navigationShell.currentIndex,
         items: const [
           AppNavItem(icon: Icons.home_rounded, label: 'Ana Sayfa'),
           AppNavItem(icon: Icons.medication_rounded, label: 'İlaçlarım'),
@@ -28,9 +98,9 @@ class PatientLayout extends StatelessWidget {
         onTap: (index) {
           // Path'leri bilmemize gerek yok, go_router index'e göre Branch'e (dallanmaya) gider.
           // initialLocation parametresi ile o sekmeye tıklandığında sekmenin ilk haline sıfırlanmasını tetikleriz.
-          navigationShell.goBranch(
+          widget.navigationShell.goBranch(
             index,
-            initialLocation: index == navigationShell.currentIndex,
+            initialLocation: index == widget.navigationShell.currentIndex,
           );
           if (index == 1) {
             final authState = context.read<AuthBloc>().state;
@@ -45,12 +115,6 @@ class PatientLayout extends StatelessWidget {
               );
             }
           }
-          /* BLoC Veri Tazeleme Örneği:
-          if (index == 1) {
-             // Anılar sekmesine geçildiğinde veriyi sessizce tazele
-             // context.read<MemoryBloc>().add(RefreshMemoriesEvent());
-          }
-          */
         },
       ),
     );

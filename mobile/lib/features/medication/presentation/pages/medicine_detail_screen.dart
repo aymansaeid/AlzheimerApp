@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/core/di/injection.dart';
 import 'package:mobile/features/medication/presentation/bloc/medicine_state.dart';
@@ -17,11 +19,17 @@ import '../widgets/medicine_detail_action_buttons.dart';
 class MedicineDetailScreen extends StatefulWidget {
   final String medicationId;
   final MedicineLog? initialMedicationLog;
+  final bool? isPrimaryAdminOverride;
+  final String? patientIdOverride;
+  final bool useRootFormRoute;
 
   const MedicineDetailScreen({
     super.key,
     required this.medicationId,
     this.initialMedicationLog,
+    this.isPrimaryAdminOverride,
+    this.patientIdOverride,
+    this.useRootFormRoute = false,
   });
 
   @override
@@ -30,6 +38,20 @@ class MedicineDetailScreen extends StatefulWidget {
 
 class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
   Medicine? _medicine;
+
+  @override
+  void initState() {
+    super.initState();
+    initializeDateFormatting('tr_TR', null);
+  }
+
+  String _formatScheduledDate(DateTime date) {
+    try {
+      return DateFormat('d MMMM', 'tr_TR').format(date);
+    } catch (_) {
+      return DateFormat('dd.MM.yyyy').format(date);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,8 +65,8 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
           isCaregiver = authState.user.role == 'caregiver';
         }
 
-        bool isPrimaryAdmin = false;
-        if (isCaregiver) {
+        bool isPrimaryAdmin = widget.isPrimaryAdminOverride ?? false;
+        if (widget.isPrimaryAdminOverride == null && isCaregiver) {
           try {
             final dashboardState = context.watch<DashboardBloc>().state;
             isPrimaryAdmin =
@@ -57,13 +79,31 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
           backgroundColor: Colors.grey[50], // Soft background
           appBar: AppBar(
             title: const Text('İlaç Detayı'),
-            backgroundColor: Colors.transparent,
             elevation: 0,
           ),
           body: BlocConsumer<MedicineBloc, MedicineState>(
             listener: (context, state) {
               if (ModalRoute.of(context)?.isCurrent == false) {
                 return;
+              }
+              if (widget.useRootFormRoute) {
+                if (state is MedicineOperationSuccess) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(content: Text(state.message)));
+                  context.pop(true);
+                  return;
+                } else if (state is MedicineError) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        content: Text(state.message),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  return;
+                }
               }
               if (state is MedicineDetailsLoaded) {
                 setState(() {
@@ -106,12 +146,26 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
             },
             builder: (context, state) {
               MedicineLog? medication;
-              if (state is MedicineLoaded) {
-                try {
-                  medication = state.medicines.firstWhere(
-                    (m) => m.id == widget.medicationId,
-                  );
-                } catch (_) {}
+              const emptyGuid = '00000000-0000-0000-0000-000000000000';
+              if (state is MedicineLoaded &&
+                  widget.medicationId.isNotEmpty &&
+                  widget.medicationId != emptyGuid) {
+                final initialLog = widget.initialMedicationLog;
+                final isSameDayAsInitial =
+                    initialLog == null ||
+                    (state.selectedDate.year ==
+                            initialLog.scheduledAt.toLocal().year &&
+                        state.selectedDate.month ==
+                            initialLog.scheduledAt.toLocal().month &&
+                        state.selectedDate.day ==
+                            initialLog.scheduledAt.toLocal().day);
+                if (isSameDayAsInitial) {
+                  try {
+                    medication = state.medicines.firstWhere(
+                      (m) => m.id == widget.medicationId,
+                    );
+                  } catch (_) {}
+                }
               }
               medication ??= widget.initialMedicationLog;
 
@@ -136,12 +190,11 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
               }
 
               final scheduledLocal = medication.scheduledAt.toLocal();
+              final dateStr = _formatScheduledDate(scheduledLocal);
               final timeStr = DateFormat('HH:mm').format(scheduledLocal);
               final isFuture = scheduledLocal.isAfter(DateTime.now());
 
-              final selectedDate = state is MedicineLoaded
-                  ? state.selectedDate
-                  : DateTime.now();
+              final selectedDate = scheduledLocal;
 
               final instructions =
                   (medication.instructions?.trim().isNotEmpty == true)
@@ -164,8 +217,16 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                               width: 120,
                               height: 120,
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: medication.status == 2
+                                    ? Colors.red.shade50
+                                    : Colors.white,
                                 shape: BoxShape.circle,
+                                border: medication.status == 2
+                                    ? Border.all(
+                                        color: Colors.red.shade300,
+                                        width: 2,
+                                      )
+                                    : null,
                                 boxShadow: [
                                   BoxShadow(
                                     color: Colors.black.withValues(
@@ -177,12 +238,16 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                                 ],
                               ),
                               child: Icon(
-                                Icons.medication,
+                                medication.status == 2
+                                    ? Icons.warning_amber_rounded
+                                    : Icons.medication,
                                 size: 64,
-                                color: Theme.of(context).primaryColor,
+                                color: medication.status == 2
+                                    ? Colors.red.shade700
+                                    : Theme.of(context).primaryColor,
                               ),
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 12),
 
                             // Name
                             Text(
@@ -194,11 +259,13 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                               ),
                               textAlign: TextAlign.center,
                             ),
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 24),
 
                             // Info Chips
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 12,
+                              runSpacing: 12,
                               children: [
                                 MedicineInfoChip(
                                   icon: Icons.science,
@@ -208,13 +275,18 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                                       medication.dosage,
                                 ),
                                 MedicineInfoChip(
+                                  icon: Icons.calendar_today,
+                                  label: 'Tarih',
+                                  value: dateStr,
+                                ),
+                                MedicineInfoChip(
                                   icon: Icons.access_time,
                                   label: 'Saat',
                                   value: timeStr,
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 24),
 
                             // Status Info Card
                             MedicineStatusInfoCard(
@@ -284,13 +356,15 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                     // Bottom Action Buttons
                     if (isPatient || isPrimaryAdmin)
                       Padding(
-                        padding: const EdgeInsets.all(24.0),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                         child: MedicineDetailActionButtons(
                           medication: medication,
                           isPatient: isPatient,
                           isPrimaryAdmin: isPrimaryAdmin,
                           isFuture: isFuture,
                           selectedDate: selectedDate,
+                          patientIdOverride: widget.patientIdOverride,
+                          useRootFormRoute: widget.useRootFormRoute,
                         ),
                       ),
                   ],

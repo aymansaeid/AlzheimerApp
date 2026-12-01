@@ -6,15 +6,12 @@ import 'package:just_audio/just_audio.dart';
 
 import '../../../../../../core/services/audio_record_service.dart';
 import '../../../../../../core/services/permission_service.dart';
-import '../../../feed/domain/entities/post.dart';
-import '../../../feed/domain/usecases/add_post_usecase.dart';
 import 'record_audio_state.dart';
 
 @injectable
 class RecordAudioCubit extends Cubit<RecordAudioState> {
   final AudioRecordService _audioService;
   final PermissionService _permissionService;
-  final AddPostUseCase _addPostUseCase;
 
   Timer? _timer;
   StreamSubscription<PlayerState>? _playerStateSub;
@@ -24,7 +21,6 @@ class RecordAudioCubit extends Cubit<RecordAudioState> {
   RecordAudioCubit(
     this._audioService,
     this._permissionService,
-    this._addPostUseCase,
   ) : super(const RecordAudioState()) {
     _listenPlayerStreams();
   }
@@ -170,34 +166,6 @@ class RecordAudioCubit extends Cubit<RecordAudioState> {
 
   Future<void> openAppSettings() async {
     await _permissionService.openSettings();
-  }
-
-  Future<void> submitAudioPost() async {
-    if (state.audioPath == null || state.step == RecordStep.submitting) return;
-
-    emit(state.copyWith(step: RecordStep.submitting));
-
-    final newPost = Post(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      type: PostType.audio,
-      createdAt: DateTime.now(),
-      audioUrl: state.audioPath,
-      audioDuration: state.previewTotalDuration,
-      userId: 'user_1',
-      userName: 'Ekrem',
-    );
-
-    final result = await _addPostUseCase(newPost);
-
-    result.fold(
-      (failure) => emit(
-        state.copyWith(
-          step: RecordStep.failure,
-          errorMessage: () => failure.message,
-        ),
-      ),
-      (_) => emit(state.copyWith(step: RecordStep.success)),
-    );
   }
 
   @override

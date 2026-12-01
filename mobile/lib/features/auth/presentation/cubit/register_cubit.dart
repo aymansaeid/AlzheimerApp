@@ -41,7 +41,10 @@ class RegisterCubit extends Cubit<RegisterState> {
     }
 
     try {
-      final file = await _mediaService.pickAndCropImage(source: source);
+      final file = await _mediaService.pickAndCropImage(
+        source: source,
+        preset: MediaImagePreset.avatar,
+      );
       if (file != null) {
         emit(state.copyWith(selectedAvatarFile: file));
       }

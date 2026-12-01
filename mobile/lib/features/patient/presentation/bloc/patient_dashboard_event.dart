@@ -20,3 +20,7 @@ class DashboardMedicineTakenEvent extends PatientDashboardEvent {
   @override
   List<Object?> get props => [logId, status];
 }
+
+class TriggerEmergencySosEvent extends PatientDashboardEvent {
+  const TriggerEmergencySosEvent();
+}

@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'package:dartz/dartz.dart';
 import 'package:injectable/injectable.dart';
+import '../../../../core/di/injection.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../notifications/domain/repository/notification_repository.dart';
 import '../../domain/entities/medicine.dart';
 import '../../domain/repositories/medicine_repository.dart';
@@ -38,14 +41,28 @@ class MedicineRepositoryImpl implements MedicineRepository {
     }
   }
 
+  bool _isCurrentPatient(String patientId) {
+    final authState = getIt<AuthBloc>().state;
+    return authState is AuthAuthenticated &&
+        authState.user.role == 'patient' &&
+        authState.user.id == patientId;
+  }
+
+  bool get _isAuthenticatedPatient {
+    final authState = getIt<AuthBloc>().state;
+    return authState is AuthAuthenticated && authState.user.role == 'patient';
+  }
+
   @override
   Future<Either<Failure, List<Medicine>>> getMedicines(
     String patientId,
   ) async {
     try {
       final medicines = await remoteDataSource.getMedicines(patientId);
-      // UI akışını bloklamadan asenkron olarak yerel bildirimleri senkronize et
-      unawaited(notificationRepository.syncMedicationReminders(medicines));
+      // Yalnızca hasta cihazında yerel bildirimleri senkronize et
+      if (_isCurrentPatient(patientId)) {
+        unawaited(notificationRepository.syncMedicationReminders(medicines));
+      }
       return Right(medicines);
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
@@ -86,8 +103,10 @@ class MedicineRepositoryImpl implements MedicineRepository {
   Future<Either<Failure, void>> deleteMedicine(String id) async {
     try {
       await remoteDataSource.deleteMedicine(id);
-      // Silinen ilacın yerel bildirimini de temizle
-      unawaited(notificationRepository.cancelMedicationReminders(id));
+      // Hasta cihazındaysa silinen ilacın yerel bildirimini de temizle
+      if (_isAuthenticatedPatient) {
+        unawaited(notificationRepository.cancelMedicationReminders(id));
+      }
       _medicinesChangedController.add(null);
       return const Right(null);
     } on ServerException catch (e) {

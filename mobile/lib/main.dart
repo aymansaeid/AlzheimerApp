@@ -11,16 +11,23 @@ import 'core/router/app_router.dart';
 import 'features/location_tracking/data/services/location_bg_service.dart';
 import 'features/notifications/data/datasources/notification_local_data_source.dart';
 import 'features/notifications/service/notification_service.dart';
-import 'features/notifications/presentation/widgets/notification_permission_guard.dart';
+import 'features/onboarding/domain/repositories/app_onboarding_repository.dart';
+import 'features/permission_overlay/presentation/widgets/permission_overlay_host.dart';
 import 'firebase_options.dart';
 
 // Arka planda bildirimleri yakalayan fonksiyon
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  // Arka plandayken gelen safezone alert'leri sistem tarafından otomatik push banner olarak gösterilir
-  debugPrint('Arka plan bildirimi: ${message.messageId}');
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  // Backend tüm push bildirimlerinde `notification` + `data` gönderdiği için
+  // arka planda/kapalı durumda banner sistem tarafından otomatik gösterilir;
+  // burada tekrar yerel bildirim göstermeyerek çift bildirimi önleriz.
+  debugPrint(
+    'Arka plan bildirimi: ${message.messageId} (type=${message.data['type']})',
+  );
 }
 
 Future<void> main() async {
@@ -37,6 +44,7 @@ Future<void> main() async {
 
   configureDependencies();
 
+  await getIt<AppOnboardingRepository>().hasCompletedOnboarding();
   await getIt<NotificationLocalDataSource>().init();
   await LocationBgService.initializeService();
   await getIt<NotificationService>().initialize();
@@ -59,7 +67,7 @@ class AlzheimerApp extends StatelessWidget {
         theme: AppTheme.lightTheme,
         routerConfig: appRouter,
         builder: (context, child) {
-          return NotificationPermissionGuard(
+          return PermissionOverlayHost(
             child: child ?? const SizedBox.shrink(),
           );
         },

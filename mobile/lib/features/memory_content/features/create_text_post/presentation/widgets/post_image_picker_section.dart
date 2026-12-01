@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/app_cached_image.dart';
 
 class PostImagePickerSection extends StatelessWidget {
   final File? selectedImage;
+  final String? existingImageUrl;
   final VoidCallback onPickImage;
   final VoidCallback onRemoveImage;
   final bool isPickingImage;
@@ -11,6 +13,7 @@ class PostImagePickerSection extends StatelessWidget {
   const PostImagePickerSection({
     super.key,
     required this.selectedImage,
+    this.existingImageUrl,
     required this.onPickImage,
     required this.onRemoveImage,
     this.isPickingImage = false,
@@ -18,18 +21,26 @@ class PostImagePickerSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (selectedImage != null) {
+    final trimmedExistingUrl = existingImageUrl?.trim() ?? '';
+    final hasExistingImage =
+        selectedImage == null && trimmedExistingUrl.isNotEmpty;
+
+    if (selectedImage != null || hasExistingImage) {
       return Stack(
         alignment: Alignment.topRight,
         children: [
-          Container(
-            width: double.infinity,
-            constraints: const BoxConstraints(maxHeight: 280),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              image: DecorationImage(
-                image: FileImage(selectedImage!),
-                fit: BoxFit.cover,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280),
+              child: SizedBox(
+                width: double.infinity,
+                child: selectedImage != null
+                    ? Image.file(selectedImage!, fit: BoxFit.cover)
+                    : AppCachedImage(
+                        imageUrl: trimmedExistingUrl,
+                        fit: BoxFit.cover,
+                      ),
               ),
             ),
           ),
@@ -56,8 +67,9 @@ class PostImagePickerSection extends StatelessWidget {
         width: double.infinity,
         height: 120,
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest
-              .withValues(alpha: 0.3),
+          color: Theme.of(
+            context,
+          ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: Theme.of(context).colorScheme.outlineVariant,
@@ -65,25 +77,48 @@ class PostImagePickerSection extends StatelessWidget {
             width: 1.2,
           ),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.add_photo_alternate_outlined,
-              size: 36,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Fotoğraf Ekle (Opsiyonel)',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+        child: isPickingImage
+            ? Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Görsel seçiliyor...',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.add_photo_alternate_outlined,
+                    size: 36,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Fotoğraf Ekle (Opsiyonel)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }

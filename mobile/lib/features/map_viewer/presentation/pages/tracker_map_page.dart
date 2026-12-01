@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -5,13 +7,17 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/utils/safe_zone_calculator.dart';
-import '../../../caregiver/domain/entities/followed_patient.dart';
 import '../../../caregiver/presentation/bloc/dashboard_bloc.dart';
+import '../../../location_tracking/data/services/location_permission_service.dart';
+import '../../../notifications/domain/entities/notification_payload.dart';
+import '../../../notifications/service/notification_service.dart';
 import '../../domain/entities/patient_entity.dart';
 import '../../domain/entities/safe_zone_entity.dart';
 import '../bloc/tracker_map_bloc.dart';
 import '../bloc/tracker_map_event.dart';
 import '../bloc/tracker_map_state.dart';
+import '../utils/initial_map_camera_resolver.dart';
+import '../widgets/caregiver_location_permission_sheet.dart';
 import '../widgets/expandable_patient_marker.dart';
 import '../widgets/follower_location_marker.dart';
 import '../widgets/patient_horizontal_list.dart';
@@ -51,26 +57,163 @@ class _TrackerMapView extends StatefulWidget {
 }
 
 class _TrackerMapViewState extends State<_TrackerMapView>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final MapController _mapController = MapController();
+  final LocationPermissionService _locationPermissionService =
+      getIt<LocationPermissionService>();
 
-  final LatLng _cameraCenter = const LatLng(40.9880, 29.0255);
-  final double _cameraZoom = 14.5;
+  static const double _defaultFocusZoom =
+      InitialMapCameraResolver.followerFocusZoom;
+  static const double _maxAnimatedMoveDistanceMeters = 2500.0;
 
+  late final NetworkTileProvider _tileProvider;
+  late final TileLayer _tileLayer;
+  AnimationController? _activeMoveController;
+
+  InitialMapCameraTarget? _initialCameraTarget;
   bool _isMapReady = false;
   bool _hasAutoCentered = false;
+  bool _hasUserInteracted = false;
+  bool _hasShownInitialFailure = false;
   bool _isCenteredOnFollower = false;
+  bool _isPatientOverviewMode = false;
+  bool _hasPromptedLocation = false;
   String? _focusedSafeZoneId;
+  String? _pendingNotificationFocusPatientId;
+  StreamSubscription<NotificationPayload>? _notificationTapSubscription;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _tileProvider = NetworkTileProvider(
+      cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
+        overrideFreshAge: const Duration(days: 7),
+        maxCacheSize: 250 * 1024 * 1024,
+      ),
+    );
+    _tileLayer = TileLayer(
+      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      userAgentPackageName: 'com.alzcare.mobile',
+      tileProvider: _tileProvider,
+      keepBuffer: 5,
+      panBuffer: 1,
+      // Note: TileDisplay.instantaneous() triggers synchronous _pruneWithCurrentCamera()
+      // in flutter_map 8.3.2 before the next frame updates MapCamera.of(context),
+      // which prunes RAM-cached destination tiles on long-distance moveAndRotate jumps.
+      // Using fadeIn with startOpacity: 0.99 (must be < 1.0 so AnimationController advances)
+      // keeps tiles visually instant while deferring pruning past the frame rebuild.
+      tileDisplay: const TileDisplay.fadeIn(
+        duration: Duration(milliseconds: 60),
+        startOpacity: 0.99,
+        reloadStartOpacity: 0.99,
+      ),
+      tileUpdateTransformer: TileUpdateTransformers.throttle(
+        const Duration(milliseconds: 100),
+      ),
+      evictErrorTileStrategy: EvictErrorTileStrategy.notVisibleRespectMargin,
+    );
+    _notificationTapSubscription = getIt<NotificationService>()
+        .onNotificationTap
+        .listen(_onNotificationTap);
     final bloc = context.read<TrackerMapBloc>();
     if (bloc.state.status == TrackerMapStatus.initial) {
       bloc.add(TrackerMapStarted(initialPatientId: widget.initialPatientId));
     } else if (widget.initialPatientId != null) {
       bloc.add(PatientSelected(widget.initialPatientId));
     }
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _checkFollowerLocationPermission(promptIfDenied: true),
+    );
+  }
+
+  void _onNotificationTap(NotificationPayload payload) {
+    if (!mounted) return;
+    if (payload.actionType != NotificationActionType.safeZoneExit &&
+        payload.actionType != NotificationActionType.emergencySos) {
+      return;
+    }
+    final patientId = payload.patientId;
+    if (patientId == null || patientId.isEmpty) return;
+
+    _pendingNotificationFocusPatientId = patientId;
+    _focusPatientIfReady(patientId);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkFollowerLocationPermission(promptIfDenied: false);
+    }
+  }
+
+  Future<void> _checkFollowerLocationPermission({
+    required bool promptIfDenied,
+  }) async {
+    final status = await _locationPermissionService.checkStatus(
+      requireAlways: false,
+    );
+    if (!mounted) return;
+
+    if (status == LocationAccessStatus.granted) {
+      final mapState = context.read<TrackerMapBloc>().state;
+      if (mapState.followerLocation == null &&
+          mapState.followerLocationStatus != FollowerLocationStatus.resolving) {
+        context.read<TrackerMapBloc>().add(
+          const FollowerLocationTrackingRequested(),
+        );
+      }
+      return;
+    }
+
+    if (promptIfDenied && !_hasPromptedLocation) {
+      _hasPromptedLocation = true;
+      final granted = await _showLocationPermissionSheet(status);
+      if (granted == true && mounted) {
+        context.read<TrackerMapBloc>().add(
+          const FollowerLocationTrackingRequested(),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleCenterWithoutLocation() async {
+    final status = await _locationPermissionService.checkStatus(
+      requireAlways: false,
+    );
+    if (!mounted) return;
+
+    if (status == LocationAccessStatus.granted) {
+      context.read<TrackerMapBloc>().add(
+        const FollowerLocationTrackingRequested(),
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Konumunuz alınıyor...')),
+      );
+      return;
+    }
+
+    final granted = await _showLocationPermissionSheet(status);
+    if (granted == true && mounted) {
+      context.read<TrackerMapBloc>().add(
+        const FollowerLocationTrackingRequested(),
+      );
+    }
+  }
+
+  Future<bool?> _showLocationPermissionSheet(LocationAccessStatus status) {
+    return showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => CaregiverLocationPermissionSheet(
+        initialStatus: status,
+        permissionService: _locationPermissionService,
+      ),
+    );
   }
 
   @override
@@ -94,11 +237,33 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     );
     if (target != null) {
       final hasMissingBanner = state.patients.any((p) => !p.hasSafeZones);
-      _focusOnPatient(target, hasMissingBanner: hasMissingBanner);
+      _focusOnPatientLocation(target, hasMissingBanner: hasMissingBanner);
     }
   }
 
-  void _focusOnPatient(
+  void _focusOnPatientLocation(
+    PatientEntity patient, {
+    required bool hasMissingBanner,
+  }) {
+    if (!_isMapReady) return;
+    _isCenteredOnFollower = false;
+
+    if (patient.currentLocation != null) {
+      _isPatientOverviewMode = false;
+      final currentZoom = _mapController.camera.zoom;
+      _animatedMapMove(
+        patient.currentLocation!,
+        currentZoom < 15.5 ? 15.5 : currentZoom,
+      );
+      return;
+    }
+
+    if (patient.hasSafeZones) {
+      _focusOnPatientOverview(patient, hasMissingBanner: hasMissingBanner);
+    }
+  }
+
+  void _focusOnPatientOverview(
     PatientEntity patient, {
     required bool hasMissingBanner,
   }) {
@@ -106,6 +271,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     _isCenteredOnFollower = false;
 
     if (patient.hasSafeZones) {
+      _isPatientOverviewMode = true;
       const distance = Distance();
       final points = <LatLng>[
         for (final zone in patient.safeZones) ...[
@@ -134,13 +300,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
       return;
     }
 
-    if (patient.currentLocation != null) {
-      final currentZoom = _mapController.camera.zoom;
-      _animatedMapMove(
-        patient.currentLocation!,
-        currentZoom < 15.5 ? 15.5 : currentZoom,
-      );
-    }
+    _focusOnPatientLocation(patient, hasMissingBanner: hasMissingBanner);
   }
 
   void _focusOnSafeZone(
@@ -175,23 +335,67 @@ class _TrackerMapViewState extends State<_TrackerMapView>
   }
 
   void _tryAutoCenter(TrackerMapState state) {
-    if (_hasAutoCentered || !_isMapReady) return;
-    final selected = state.selectedPatient;
-    if (selected != null &&
-        (selected.hasSafeZones || selected.currentLocation != null)) {
-      _hasAutoCentered = true;
-      final hasMissingBanner = state.patients.any((p) => !p.hasSafeZones);
-      _focusOnPatient(selected, hasMissingBanner: hasMissingBanner);
+    if (_hasAutoCentered ||
+        !_isMapReady ||
+        _hasUserInteracted ||
+        state.isEditingSafeZone) {
       return;
     }
 
-    final targetLocation = state.patients
-        .where((p) => p.currentLocation != null)
-        .map((p) => p.currentLocation!)
-        .firstOrNull;
-    if (targetLocation != null) {
-      _hasAutoCentered = true;
-      _mapController.move(targetLocation, _cameraZoom);
+    final allowFollower =
+        state.status == TrackerMapStatus.loaded ||
+        state.status == TrackerMapStatus.failure;
+    final target = InitialMapCameraResolver.resolve(
+      mapState: state,
+      initialPatientId: widget.initialPatientId,
+      allowFallback: allowFollower,
+    );
+    if (target == null || target.isFallback) return;
+
+    if (_initialCameraTarget?.source ==
+            InitialCameraSource.dashboardSummaryLocation &&
+        target.bounds == null) {
+      final deltaMeters = const Distance().as(
+        LengthUnit.Meter,
+        _mapController.camera.center,
+        target.center,
+      );
+      if (deltaMeters < 50.0) {
+        _hasAutoCentered = true;
+        return;
+      }
+    }
+
+    _hasAutoCentered = true;
+    _isPatientOverviewMode =
+        target.source == InitialCameraSource.selectedPatientSafeZones ||
+        target.source == InitialCameraSource.patientSafeZones;
+
+    if (target.bounds != null) {
+      final hasMissingBanner = state.patients.any((p) => !p.hasSafeZones);
+      final fitted = CameraFit.bounds(
+        bounds: target.bounds!,
+        padding: EdgeInsets.fromLTRB(
+          36,
+          hasMissingBanner ? 175 : 120,
+          36,
+          state.selectedPatient != null ? 236 : 96,
+        ),
+        maxZoom: 16.5,
+        minZoom: 3.0,
+      ).fit(_mapController.camera);
+      _animatedMapMove(fitted.center, fitted.zoom);
+    } else {
+      _animatedMapMove(target.center, target.zoom);
+    }
+  }
+
+  void _cancelActiveMoveAnimation() {
+    final active = _activeMoveController;
+    if (active != null) {
+      _activeMoveController = null;
+      active.stop();
+      active.dispose();
     }
   }
 
@@ -201,7 +405,25 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     double destZoom, {
     double? destRotation,
   }) {
+    _cancelActiveMoveAnimation();
+
     final camera = _mapController.camera;
+
+    double startRotation = camera.rotation % 360;
+    if (startRotation > 180) startRotation -= 360;
+    if (startRotation < -180) startRotation += 360;
+
+    final double targetRotation = destRotation ?? startRotation;
+
+    final distanceMeters = const Distance().as(
+      LengthUnit.Meter,
+      camera.center,
+      destLocation,
+    );
+    if (distanceMeters > _maxAnimatedMoveDistanceMeters) {
+      _mapController.moveAndRotate(destLocation, destZoom, targetRotation);
+      return;
+    }
 
     final latTween = Tween<double>(
       begin: camera.center.latitude,
@@ -216,21 +438,16 @@ class _TrackerMapViewState extends State<_TrackerMapView>
       end: destZoom,
     );
 
-    double startRotation = camera.rotation % 360;
-    if (startRotation > 180) startRotation -= 360;
-    if (startRotation < -180) startRotation += 360;
-
-    final double targetRotation = destRotation ?? startRotation;
-
     final rotateTween = Tween<double>(
       begin: startRotation,
       end: targetRotation,
     );
 
     final controller = AnimationController(
-      duration: const Duration(milliseconds: 500),
+      duration: const Duration(milliseconds: 320),
       vsync: this,
     );
+    _activeMoveController = controller;
 
     final Animation<double> animation = CurvedAnimation(
       parent: controller,
@@ -238,6 +455,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     );
 
     controller.addListener(() {
+      if (!mounted || _activeMoveController != controller) return;
       _mapController.moveAndRotate(
         LatLng(latTween.evaluate(animation), lngTween.evaluate(animation)),
         zoomTween.evaluate(animation),
@@ -248,7 +466,10 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     animation.addStatusListener((status) {
       if (status == AnimationStatus.completed ||
           status == AnimationStatus.dismissed) {
-        controller.dispose();
+        if (_activeMoveController == controller) {
+          _activeMoveController = null;
+          controller.dispose();
+        }
       }
     });
 
@@ -286,36 +507,127 @@ class _TrackerMapViewState extends State<_TrackerMapView>
 
   // Sadece pusula dönüşünü, zoom seviyesini ve Safe-Zone yarıçapını dinleyecek izleyiciler
   final ValueNotifier<double> _mapRotationNotifier = ValueNotifier(0.0);
-  final ValueNotifier<double> _mapZoomNotifier = ValueNotifier(14.5);
+  final ValueNotifier<double> _mapZoomNotifier = ValueNotifier(
+    InitialMapCameraResolver.followerFocusZoom,
+  );
   final ValueNotifier<double> _safeZoneRadiusNotifier = ValueNotifier(0.0);
 
   @override
   void dispose() {
+    _cancelActiveMoveAnimation();
+    if (_initialCameraTarget == null) {
+      unawaited(_tileProvider.dispose());
+    }
+    _notificationTapSubscription?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _mapRotationNotifier.dispose();
     _mapZoomNotifier.dispose();
     _safeZoneRadiusNotifier.dispose();
     super.dispose();
   }
 
-  List<FollowedPatient> _watchFollowedPatients(BuildContext context) {
+  String _watchAdminPatientIdsKey(BuildContext context) {
     try {
-      final dashboardState = context.watch<DashboardBloc>().state;
-      if (dashboardState is DashboardLoaded) {
-        return dashboardState.patients;
-      }
-      if (dashboardState is DashboardLoading) {
-        return dashboardState.patients ?? const [];
-      }
-      if (dashboardState is DashboardError) {
-        return dashboardState.patients ?? const [];
+      return context.select<DashboardBloc, String>((bloc) {
+        final dashboardState = bloc.state;
+        final patients = switch (dashboardState) {
+          DashboardLoaded() => dashboardState.patients,
+          DashboardLoading() => dashboardState.patients,
+          DashboardError() => dashboardState.patients,
+          _ => null,
+        };
+        if (patients == null || patients.isEmpty) return '';
+        final ids = patients
+            .where((p) => p.isPrimaryAdmin)
+            .map((p) => p.patientId)
+            .toList()
+          ..sort();
+        return ids.join(',');
+      });
+    } catch (_) {
+      return '';
+    }
+  }
+
+  LatLng? _readDashboardHintLocation(BuildContext context) {
+    final targetId = widget.initialPatientId;
+    if (targetId == null || targetId.isEmpty) return null;
+
+    try {
+      final dashboardState = context.read<DashboardBloc>().state;
+      if (dashboardState is DashboardLoaded &&
+          dashboardState.summary.patientId == targetId &&
+          dashboardState.summary.lastLatitude != null &&
+          dashboardState.summary.lastLongitude != null) {
+        return LatLng(
+          dashboardState.summary.lastLatitude!,
+          dashboardState.summary.lastLongitude!,
+        );
       }
     } catch (_) {}
-    return const [];
+    return null;
+  }
+
+  InitialMapCameraTarget? _resolveOrLatchInitialTarget(
+    TrackerMapState state,
+    LatLng? dashboardHint,
+  ) {
+    if (_initialCameraTarget != null) {
+      return _initialCameraTarget;
+    }
+
+    final allowFallback =
+        state.status == TrackerMapStatus.loaded ||
+        state.status == TrackerMapStatus.failure;
+    final resolved = InitialMapCameraResolver.resolve(
+      mapState: state,
+      initialPatientId: widget.initialPatientId,
+      dashboardHintLocation: dashboardHint,
+      allowFallback: allowFallback,
+    );
+    if (resolved == null) return null;
+
+    _initialCameraTarget = resolved;
+    _mapZoomNotifier.value = resolved.zoom;
+    _isCenteredOnFollower =
+        resolved.source == InitialCameraSource.followerLocation;
+    _hasAutoCentered =
+        !resolved.isFallback &&
+        resolved.source != InitialCameraSource.dashboardSummaryLocation;
+    _isPatientOverviewMode =
+        resolved.source == InitialCameraSource.selectedPatientSafeZones ||
+        resolved.source == InitialCameraSource.patientSafeZones;
+    return resolved;
+  }
+
+  Widget _buildInitialLoadingView(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: colorScheme.surfaceContainerLowest,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text(
+              'Harita hazırlanıyor...',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final followedPatients = _watchFollowedPatients(context);
+    final adminPatientIdsKey = _watchAdminPatientIdsKey(context);
+    final adminPatientIds = adminPatientIdsKey.isEmpty
+        ? const <String>{}
+        : adminPatientIdsKey.split(',').toSet();
 
     return Scaffold(
       appBar: AppBar(
@@ -324,7 +636,25 @@ class _TrackerMapViewState extends State<_TrackerMapView>
       body: BlocConsumer<TrackerMapBloc, TrackerMapState>(
         listener: (context, state) {
           if (state.status == TrackerMapStatus.loaded) {
+            _hasShownInitialFailure = false;
             _tryAutoCenter(state);
+            final pendingId = _pendingNotificationFocusPatientId;
+            if (pendingId != null && _isMapReady) {
+              _pendingNotificationFocusPatientId = null;
+              _focusPatientIfReady(pendingId);
+            }
+          } else if (state.followerLocation != null) {
+            _tryAutoCenter(state);
+          }
+
+          if (state.status == TrackerMapStatus.failure &&
+              state.patients.isEmpty &&
+              state.errorMessage != null &&
+              !_hasShownInitialFailure) {
+            _hasShownInitialFailure = true;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(state.errorMessage!)),
+            );
           }
 
           if (state.actionErrorMessage != null) {
@@ -335,13 +665,20 @@ class _TrackerMapViewState extends State<_TrackerMapView>
           }
         },
         builder: (context, state) {
+          final initialTarget = _resolveOrLatchInitialTarget(
+            state,
+            _readDashboardHintLocation(context),
+          );
+          if (initialTarget == null) {
+            return _buildInitialLoadingView(context);
+          }
+
           final bloc = context.read<TrackerMapBloc>();
           final selectedPatient = state.selectedPatient;
+          final hasMissingBanner = state.patients.any((p) => !p.hasSafeZones);
           final canManageSelectedPatient =
               selectedPatient != null &&
-              followedPatients.any(
-                (p) => p.patientId == selectedPatient.id && p.isPrimaryAdmin,
-              );
+              adminPatientIds.contains(selectedPatient.id);
 
           return Stack(
             children: [
@@ -349,11 +686,35 @@ class _TrackerMapViewState extends State<_TrackerMapView>
               FlutterMap(
                 mapController: _mapController,
                 options: MapOptions(
-                  initialCenter: _cameraCenter,
-                  initialZoom: _cameraZoom,
+                  backgroundColor: const Color(0xFFECEFF1),
+                  initialCenter: initialTarget.center,
+                  initialZoom: initialTarget.zoom,
+                  initialCameraFit: initialTarget.bounds != null
+                      ? CameraFit.bounds(
+                          bounds: initialTarget.bounds!,
+                          padding: EdgeInsets.fromLTRB(
+                            36,
+                            hasMissingBanner ? 175 : 120,
+                            36,
+                            selectedPatient != null ? 236 : 96,
+                          ),
+                          maxZoom: 16.5,
+                          minZoom: 3.0,
+                        )
+                      : null,
+                  minZoom: 3.0,
+                  maxZoom: 19.0,
+                  cameraConstraint: CameraConstraint.contain(
+                    bounds: LatLngBounds(
+                      const LatLng(-85.0, -180.0),
+                      const LatLng(85.0, 180.0),
+                    ),
+                  ),
                   onPositionChanged: (camera, hasGesture) {
                     if (hasGesture) {
+                      _cancelActiveMoveAnimation();
                       _isCenteredOnFollower = false;
+                      _hasUserInteracted = true;
                     }
 
                     // Eğer Safe-Zone düzenleme modundaysak, çemberin yarıçapını güncelle
@@ -375,6 +736,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                     if (!state.isEditingSafeZone &&
                         state.selectedPatientId != null) {
                       setState(() => _focusedSafeZoneId = null);
+                      _isPatientOverviewMode = false;
                       bloc.add(const PatientSelected(null));
                     }
                   },
@@ -388,17 +750,19 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                       circleRadiusInPixels: SafeZoneSetupOverlay.circleRadius,
                     );
                     _tryAutoCenter(bloc.state);
+                    final pendingId = _pendingNotificationFocusPatientId;
+                    if (pendingId != null &&
+                        bloc.state.status == TrackerMapStatus.loaded) {
+                      _pendingNotificationFocusPatientId = null;
+                      _focusPatientIfReady(pendingId);
+                    }
                   },
                   onMapEvent: (event) {
                     _mapRotationNotifier.value = _mapController.camera.rotation;
                   },
                 ),
                 children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.alzcare.mobile',
-                  ),
+                  _tileLayer,
 
                   // 2. KAYITLI SAFE-ZONE ÇEMBERLERİ KATMANI
                   CircleLayer(
@@ -513,7 +877,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                                         );
                                       }
                                       bloc.add(PatientSelected(patient.id));
-                                      _focusOnPatient(
+                                      _focusOnPatientLocation(
                                         patient,
                                         hasMissingBanner: hasMissingBanner,
                                       );
@@ -530,7 +894,15 @@ class _TrackerMapViewState extends State<_TrackerMapView>
 
               if (state.status == TrackerMapStatus.loading &&
                   state.patients.isEmpty)
-                const Center(child: CircularProgressIndicator()),
+                const Positioned(
+                  top: 16,
+                  right: 16,
+                  child: SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2.5),
+                  ),
+                ),
 
               // 4. ÜST YATAY HASTA LİSTESİ
               if (!state.isEditingSafeZone && state.patients.isNotEmpty)
@@ -542,20 +914,46 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                     patients: state.patients,
                     selectedPatientId: state.selectedPatientId,
                     onPatientTap: (patient) {
-                      if (_focusedSafeZoneId != null) {
+                      final isAlreadySelected =
+                          state.selectedPatientId == patient.id;
+                      final wasFocusedOnSafeZone = _focusedSafeZoneId != null;
+                      if (wasFocusedOnSafeZone) {
                         setState(() => _focusedSafeZoneId = null);
                       }
-                      bloc.add(PatientSelected(patient.id));
+                      if (!isAlreadySelected) {
+                        bloc.add(PatientSelected(patient.id));
+                      }
                       if (patient.currentLocation != null ||
                           patient.hasSafeZones) {
                         final hasMissingBanner = state.patients.any(
                           (p) => !p.hasSafeZones,
                         );
-                        _focusOnPatient(
-                          patient,
-                          hasMissingBanner: hasMissingBanner,
-                        );
+                        final canToggleOverview =
+                            isAlreadySelected &&
+                            !wasFocusedOnSafeZone &&
+                            patient.hasSafeZones &&
+                            patient.currentLocation != null;
+
+                        if (canToggleOverview) {
+                          if (_isPatientOverviewMode) {
+                            _focusOnPatientLocation(
+                              patient,
+                              hasMissingBanner: hasMissingBanner,
+                            );
+                          } else {
+                            _focusOnPatientOverview(
+                              patient,
+                              hasMissingBanner: hasMissingBanner,
+                            );
+                          }
+                        } else {
+                          _focusOnPatientLocation(
+                            patient,
+                            hasMissingBanner: hasMissingBanner,
+                          );
+                        }
                       } else {
+                        _isPatientOverviewMode = false;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
@@ -651,6 +1049,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                     canManageSafeZones: canManageSelectedPatient,
                     onClose: () {
                       setState(() => _focusedSafeZoneId = null);
+                      _isPatientOverviewMode = false;
                       bloc.add(const PatientSelected(null));
                     },
                     onAddSafeZone: () {
@@ -663,7 +1062,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                               : null) ??
                           state.followerLocation;
                       if (target != null) {
-                        _animatedMapMove(target, _cameraZoom);
+                        _animatedMapMove(target, _defaultFocusZoom);
                       }
                       bloc.add(const SafeZoneEditModeToggled(true));
                     },
@@ -673,10 +1072,17 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                       );
                       if (_focusedSafeZoneId == zone.id) {
                         setState(() => _focusedSafeZoneId = null);
-                        _focusOnPatient(
-                          selectedPatient,
-                          hasMissingBanner: hasMissingBanner,
-                        );
+                        if (_isPatientOverviewMode) {
+                          _focusOnPatientOverview(
+                            selectedPatient,
+                            hasMissingBanner: hasMissingBanner,
+                          );
+                        } else {
+                          _focusOnPatientLocation(
+                            selectedPatient,
+                            hasMissingBanner: hasMissingBanner,
+                          );
+                        }
                       } else {
                         setState(() => _focusedSafeZoneId = zone.id);
                         _focusOnSafeZone(
@@ -752,11 +1158,61 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                         backgroundColor: Colors.white,
                         foregroundColor: Colors.blueAccent,
                         tooltip: 'Konumuma Odaklan',
-                        onPressed: () =>
-                            _centerOnFollower(state.followerLocation),
+                        onPressed: () {
+                          if (state.followerLocation != null) {
+                            _centerOnFollower(state.followerLocation);
+                          } else {
+                            _handleCenterWithoutLocation();
+                          }
+                        },
                         child: const Icon(Icons.my_location),
                       ),
                     ],
+                  ),
+                ),
+
+              // 6.5. KONUM YOKSA FALLBACK BİLGİ KARTI
+              if (state.status == TrackerMapStatus.loaded &&
+                  !state.isEditingSafeZone &&
+                  selectedPatient == null &&
+                  !InitialMapCameraResolver.hasAnyRealTarget(state))
+                Positioned(
+                  left: 16,
+                  right: 88,
+                  bottom: 24,
+                  child: Material(
+                    color: Colors.white.withValues(alpha: 0.95),
+                    elevation: 3,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: _handleCenterWithoutLocation,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.location_off_outlined,
+                              size: 20,
+                              color: Colors.orange.shade700,
+                            ),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'Henüz konum bilgisi yok. Kendi konumunuzu görmek için dokunun.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
 

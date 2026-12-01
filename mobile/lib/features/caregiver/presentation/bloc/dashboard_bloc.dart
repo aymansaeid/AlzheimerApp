@@ -7,6 +7,7 @@ import '../../domain/usecases/get_dashboard_summary.dart';
 import '../../domain/usecases/get_followed_patients.dart';
 import '../../../care_network/domain/repositories/care_network_repository.dart';
 import '../../../medication/domain/repositories/medicine_repository.dart';
+import '../../../notifications/domain/repositories/alert_repository.dart';
 import '../../../notifications/service/notification_service.dart';
 import '../../../onboarding/domain/repositories/follower_repository.dart';
 import 'dashboard_event.dart';
@@ -23,6 +24,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
   final CareNetworkRepository careNetworkRepository;
   final FollowerRepository followerRepository;
   final MedicineRepository medicineRepository;
+  final AlertRepository alertRepository;
   final NotificationService notificationService;
 
   // Track the target patient ID currently being loaded
@@ -32,7 +34,9 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
   StreamSubscription? _adminTransferredSubscription;
   StreamSubscription? _inviteSubscription;
   StreamSubscription? _medicineSubscription;
+  StreamSubscription? _alertsSubscription;
   StreamSubscription? _careTeamNotificationSubscription;
+  StreamSubscription? _alertReceivedNotificationSubscription;
 
   DashboardBloc({
     required this.getFollowedPatients,
@@ -41,6 +45,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     required this.careNetworkRepository,
     required this.followerRepository,
     required this.medicineRepository,
+    required this.alertRepository,
     required this.notificationService,
   }) : super(DashboardInitial()) {
     on<LoadDashboard>(_onLoadDashboard);
@@ -75,9 +80,30 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       add(LoadDashboard(activeId));
     });
 
+    _alertsSubscription = alertRepository.onAlertsChanged.listen((_) {
+      final activeId = state is DashboardLoaded
+          ? (state as DashboardLoaded).summary.patientId
+          : _currentlyLoadingPatientId;
+      if (activeId != null && activeId.isNotEmpty) {
+        add(LoadDashboard(activeId, silent: true));
+      }
+    });
+
     _careTeamNotificationSubscription =
         notificationService.onCareTeamUpdated.listen((_) {
       add(const RefreshFollowedPatients());
+    });
+
+    _alertReceivedNotificationSubscription =
+        notificationService.onAlertReceived.listen((payload) {
+      final activeId = state is DashboardLoaded
+          ? (state as DashboardLoaded).summary.patientId
+          : _currentlyLoadingPatientId;
+      if (activeId != null &&
+          activeId.isNotEmpty &&
+          (payload.patientId == null || payload.patientId == activeId)) {
+        add(LoadDashboard(activeId, silent: true));
+      }
     });
   }
 
@@ -87,7 +113,9 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     _adminTransferredSubscription?.cancel();
     _inviteSubscription?.cancel();
     _medicineSubscription?.cancel();
+    _alertsSubscription?.cancel();
     _careTeamNotificationSubscription?.cancel();
+    _alertReceivedNotificationSubscription?.cancel();
     return super.close();
   }
 

@@ -17,11 +17,16 @@ class AuthLoading extends AuthState {}
 class AuthAuthenticated extends AuthState {
   final User user;
   final bool isSetupComplete;
+  final bool isLoggingOut;
 
-  const AuthAuthenticated(this.user, {required this.isSetupComplete});
+  const AuthAuthenticated(
+    this.user, {
+    required this.isSetupComplete,
+    this.isLoggingOut = false,
+  });
 
   @override
-  List<Object?> get props => [user, isSetupComplete];
+  List<Object?> get props => [user, isSetupComplete, isLoggingOut];
 }
 
 class AuthError extends AuthState {

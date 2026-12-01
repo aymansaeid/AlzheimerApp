@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_cached_image.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../domain/entities/loved_one.dart';
@@ -6,7 +7,7 @@ import '../../domain/entities/loved_one.dart';
 class LovedOnesGrid extends StatelessWidget {
   final List<LovedOne> lovedOnes;
   final BoxConstraints constraints;
-  final ValueChanged<String> onMemoryPersonTapped;
+  final ValueChanged<LovedOne> onMemoryPersonTapped;
 
   const LovedOnesGrid({
     super.key,
@@ -36,7 +37,7 @@ class LovedOnesGrid extends StatelessWidget {
         crossAxisCount: crossAxisCount,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
-        childAspectRatio: 1.15,
+        childAspectRatio: 0.95,
       ),
       itemCount: lovedOnes.length,
       itemBuilder: (context, i) {
@@ -65,21 +66,19 @@ class LovedOnesGrid extends StatelessWidget {
 
         return AppCard(
           padding: EdgeInsets.zero,
-          onTap: () => onMemoryPersonTapped(p.fullName),
+          onTap: () => onMemoryPersonTapped(p),
           child: Column(
             children: [
               Expanded(
                 child: hasPhoto
-                    ? Image.network(
-                        trimmedUrl,
+                    ? AppCachedImage(
+                        imageUrl: trimmedUrl,
                         width: double.infinity,
                         height: double.infinity,
                         fit: BoxFit.cover,
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return fallback;
-                        },
-                        errorBuilder: (context, error, stackTrace) => fallback,
+                        alignment: const Alignment(0, -0.2),
+                        placeholderBuilder: (_) => fallback,
+                        errorBuilder: (_) => fallback,
                       )
                     : fallback,
               ),

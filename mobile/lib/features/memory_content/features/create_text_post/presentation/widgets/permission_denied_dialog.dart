@@ -2,16 +2,22 @@ import 'package:flutter/material.dart';
 
 class PermissionDeniedDialog extends StatelessWidget {
   final VoidCallback onOpenSettings;
+  final String title;
+  final String message;
 
-  const PermissionDeniedDialog({super.key, required this.onOpenSettings});
+  const PermissionDeniedDialog({
+    super.key,
+    required this.onOpenSettings,
+    this.title = 'Galeri İzni Gerekli',
+    this.message =
+        'Gönderinize fotoğraf ekleyebilmek için uygulamanın galeriye erişim iznine ihtiyacı var. Ayarlardan izni açabilirsiniz.',
+  });
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Galeri İzni Gerekli'),
-      content: const Text(
-        'Gönderinize fotoğraf ekleyebilmek için uygulamanın galeriye erişim iznine ihtiyacı var. Ayarlardan izni açabilirsiniz.',
-      ),
+      title: Text(title),
+      content: Text(message),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),

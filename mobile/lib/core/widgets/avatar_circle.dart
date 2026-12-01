@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_cached_image.dart';
+
 class AvatarCircle extends StatelessWidget {
   final String initials;
   final double size;
@@ -41,16 +43,14 @@ class AvatarCircle extends StatelessWidget {
       ),
       child: hasImage
           ? ClipOval(
-              child: Image.network(
-                trimmedUrl,
+              child: AppCachedImage(
+                imageUrl: trimmedUrl,
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return fallback;
-                },
-                errorBuilder: (context, error, stackTrace) => fallback,
+                alignment: const Alignment(0, -0.15),
+                placeholderBuilder: (_) => fallback,
+                errorBuilder: (_) => fallback,
               ),
             )
           : fallback,

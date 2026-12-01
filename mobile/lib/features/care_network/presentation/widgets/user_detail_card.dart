@@ -5,8 +5,14 @@ import '../../domain/entities/care_team_member.dart';
 class UserDetailCard extends StatelessWidget {
   final CareTeamMember user;
   final bool isMe;
+  final bool isPatientView;
 
-  const UserDetailCard({super.key, required this.user, required this.isMe});
+  const UserDetailCard({
+    super.key,
+    required this.user,
+    required this.isMe,
+    this.isPatientView = false,
+  });
 
   String _getInitials(String fullName) {
     if (fullName.trim().isEmpty) return '?';
@@ -45,14 +51,16 @@ class UserDetailCard extends StatelessWidget {
             color: theme.colorScheme.onSurface,
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          user.role == 'Admin' ? 'Yönetici (Admin)' : 'Takipçi (Viewer)',
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: theme.colorScheme.primary,
-            fontWeight: FontWeight.bold,
+        if (!isPatientView) ...[
+          const SizedBox(height: 8),
+          Text(
+            user.role == 'Admin' ? 'Yönetici (Admin)' : 'Takipçi (Viewer)',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ),
+        ],
         if (user.relationshipType != null &&
             user.relationshipType!.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -73,7 +81,9 @@ class UserDetailCard extends StatelessWidget {
             ),
           ),
         ],
-        if (user.phoneNumber != null && user.phoneNumber!.isNotEmpty) ...[
+        if (!isPatientView &&
+            user.phoneNumber != null &&
+            user.phoneNumber!.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(
             "Telefon: ${user.phoneNumber}",
@@ -83,7 +93,9 @@ class UserDetailCard extends StatelessWidget {
             ),
           ),
         ],
-        if (user.email != null && user.email!.isNotEmpty) ...[
+        if (!isPatientView &&
+            user.email != null &&
+            user.email!.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(
             "E-posta: ${user.email}",
@@ -93,7 +105,7 @@ class UserDetailCard extends StatelessWidget {
             ),
           ),
         ],
-        if (isMe)
+        if (!isPatientView && isMe)
           Center(
             child: Padding(
               padding: const EdgeInsets.only(top: 20),

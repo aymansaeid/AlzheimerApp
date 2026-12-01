@@ -5,7 +5,6 @@ import 'package:visibility_detector/visibility_detector.dart';
 import '../../../../../../core/di/injection.dart';
 import '../../../../../../core/services/feed_audio_coordinator.dart';
 import '../../domain/entities/memory_content.dart';
-import '../../domain/entities/post.dart';
 import 'post_header_widget.dart';
 
 class AudioPostCard extends StatefulWidget {
@@ -13,6 +12,7 @@ class AudioPostCard extends StatefulWidget {
   final Duration? audioDuration;
   final bool canDelete;
   final VoidCallback? onDelete;
+  final VoidCallback? onAuthorTap;
 
   const AudioPostCard({
     super.key,
@@ -20,33 +20,8 @@ class AudioPostCard extends StatefulWidget {
     this.audioDuration,
     this.canDelete = false,
     this.onDelete,
+    this.onAuthorTap,
   });
-
-  factory AudioPostCard.fromPost({
-    Key? key,
-    required Post post,
-    bool canDelete = false,
-    VoidCallback? onDelete,
-  }) {
-    return AudioPostCard(
-      key: key,
-      memory: MemoryContent(
-        id: post.id,
-        patientId: '',
-        fileUrl: post.audioUrl ?? '',
-        title: post.title,
-        description: post.content,
-        relationship: post.userName,
-        contentType: MemoryContentType.voice,
-        isActive: true,
-        createdAt: post.createdAt.toIso8601String(),
-        uploaderId: post.userId,
-      ),
-      audioDuration: post.audioDuration,
-      canDelete: canDelete,
-      onDelete: onDelete,
-    );
-  }
 
   @override
   State<AudioPostCard> createState() => _AudioPostCardState();
@@ -55,6 +30,9 @@ class AudioPostCard extends StatefulWidget {
 class _AudioPostCardState extends State<AudioPostCard> {
   late final AudioPlayer _player;
   late final FeedAudioCoordinator _coordinator;
+  late final Key _visibilityKey = ValueKey(
+    'audio_memory_${widget.memory.id}_${identityHashCode(this)}',
+  );
 
   bool _isInit = false;
   bool _isDragging = false;
@@ -122,19 +100,21 @@ class _AudioPostCardState extends State<AudioPostCard> {
     final maxMs = totalMs > 0 ? totalMs : 1.0;
     final createdAt =
         DateTime.tryParse(widget.memory.createdAt) ?? DateTime.now();
-    final displayName = (widget.memory.uploaderName != null &&
+    final displayName =
+        (widget.memory.uploaderName != null &&
             widget.memory.uploaderName!.isNotEmpty)
         ? widget.memory.uploaderName!
         : (widget.memory.relationship.isNotEmpty
-            ? widget.memory.relationship
-            : 'Yakını');
-    final hasTitle =
-        widget.memory.title != null && widget.memory.title!.trim().isNotEmpty;
-    final hasDescription = widget.memory.description != null &&
-        widget.memory.description!.trim().isNotEmpty;
+              ? widget.memory.relationship
+              : 'Yakını');
+    // final hasTitle =
+    //     widget.memory.title != null && widget.memory.title!.trim().isNotEmpty;
+    // final hasDescription =
+    //     widget.memory.description != null &&
+    //     widget.memory.description!.trim().isNotEmpty;
 
     return VisibilityDetector(
-      key: Key('audio_memory_${widget.memory.id}'),
+      key: _visibilityKey,
       onVisibilityChanged: (info) {
         if (info.visibleFraction == 0.0 && _player.playing) {
           _player.pause();
@@ -154,43 +134,52 @@ class _AudioPostCardState extends State<AudioPostCard> {
               createdAt: createdAt,
               canDelete: widget.canDelete,
               onDelete: widget.onDelete,
+              onProfileTap: widget.onAuthorTap,
             ),
-            if (hasTitle || hasDescription)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (hasTitle)
-                      Text(
-                        widget.memory.title!,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                    if (hasDescription)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          widget.memory.description!,
-                          style:
-                              const TextStyle(fontSize: 13, height: 1.3),
-                        ),
-                      ),
-                  ],
-                ),
+            // if (hasTitle || hasDescription)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 4,
               ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // if (hasTitle)
+                  //   Text(
+                  //     widget.memory.title!,
+                  //     style: const TextStyle(
+                  //       fontWeight: FontWeight.bold,
+                  //       fontSize: 15,
+                  //     ),
+                  //   ),
+                  // if (hasDescription)
+                  //   Padding(
+                  //     padding: const EdgeInsets.only(top: 2),
+                  //     child: Text(
+                  //       widget.memory.description!,
+                  //       style: const TextStyle(fontSize: 13, height: 1.3),
+                  //     ),
+                  //   ),
+
+                  // if (hasTitle || hasDescription) const SizedBox(height: 8),
+                ],
+              ),
+            ),
             const Divider(height: 1, thickness: 0.5),
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              padding: const EdgeInsets.only(
+                left: 12,
+                right: 12,
+                top: 16,
+                bottom: 4,
+              ),
               child: StreamBuilder<PlayerState>(
                 stream: _player.playerStateStream,
                 builder: (context, snapshot) {
                   final isPlaying = snapshot.data?.playing ?? false;
-                  final isCompleted = snapshot.data?.processingState ==
+                  final isCompleted =
+                      snapshot.data?.processingState ==
                       ProcessingState.completed;
 
                   return Column(
@@ -244,8 +233,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
                             child: StreamBuilder<Duration>(
                               stream: _player.positionStream,
                               builder: (context, posSnap) {
-                                final position =
-                                    posSnap.data ?? Duration.zero;
+                                final position = posSnap.data ?? Duration.zero;
                                 if (position >= _lastDisplayedPosition) {
                                   _lastDisplayedPosition = position;
                                 }
@@ -264,12 +252,10 @@ class _AudioPostCardState extends State<AudioPostCard> {
                                 return SliderTheme(
                                   data: SliderTheme.of(context).copyWith(
                                     trackHeight: 3,
-                                    thumbShape:
-                                        const RoundSliderThumbShape(
+                                    thumbShape: const RoundSliderThumbShape(
                                       enabledThumbRadius: 6,
                                     ),
-                                    overlayShape:
-                                        const RoundSliderOverlayShape(
+                                    overlayShape: const RoundSliderOverlayShape(
                                       overlayRadius: 12,
                                     ),
                                   ),
@@ -277,8 +263,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
                                     value: current,
                                     max: maxMs,
                                     onChangeStart: (val) {
-                                      _wasPlayingBeforeDrag =
-                                          _player.playing;
+                                      _wasPlayingBeforeDrag = _player.playing;
                                       _isDragging = true;
                                       _dragValue = val;
                                       if (_wasPlayingBeforeDrag) {
@@ -320,7 +305,11 @@ class _AudioPostCardState extends State<AudioPostCard> {
                         ],
                       ),
                       Padding(
-                        padding: const EdgeInsets.only(right: 12, top: 2),
+                        padding: const EdgeInsets.only(
+                          right: 12,
+                          top: 2,
+                          bottom: 4,
+                        ),
                         child: Align(
                           alignment: Alignment.centerRight,
                           child: StreamBuilder<Duration>(
@@ -330,12 +319,11 @@ class _AudioPostCardState extends State<AudioPostCard> {
                                   ? Duration(
                                       milliseconds: _dragValue.toInt(),
                                     )
-                                  : (posSnap.data ??
-                                      _lastDisplayedPosition);
+                                  : (posSnap.data ?? _lastDisplayedPosition);
                               final displayedDuration =
                                   currentDuration >= _lastDisplayedPosition
-                                      ? currentDuration
-                                      : _lastDisplayedPosition;
+                                  ? currentDuration
+                                  : _lastDisplayedPosition;
                               return Text(
                                 '${_formatDuration(displayedDuration)} / ${_formatDuration(total)}',
                                 style: TextStyle(

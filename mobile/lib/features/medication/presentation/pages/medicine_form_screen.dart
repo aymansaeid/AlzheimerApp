@@ -7,6 +7,7 @@ import '../bloc/medicine_event.dart';
 import '../bloc/medicine_state.dart';
 import '../widgets/days_selector.dart';
 import '../widgets/date_picker_group.dart';
+import '../widgets/dosage_selector.dart';
 import '../widgets/times_selector.dart';
 
 class MedicineFormScreen extends StatefulWidget {
@@ -27,9 +28,12 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
   final _formKey = GlobalKey<FormState>();
 
   late TextEditingController _nameController;
-  late TextEditingController _dosageController;
+  late TextEditingController _dosageAmountController;
+  late TextEditingController _customUnitController;
   late TextEditingController _instructionsController;
 
+  String _selectedDosageUnit = DosageSelector.defaultUnit;
+  bool _isCustomDosageUnit = false;
   List<TimeOfDay> _selectedTimes = [const TimeOfDay(hour: 8, minute: 0)];
   List<int> _selectedDays = [1, 2, 3, 4, 5, 6, 7];
   DateTime _startDate = DateTime.now();
@@ -40,7 +44,8 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController();
-    _dosageController = TextEditingController();
+    _dosageAmountController = TextEditingController();
+    _customUnitController = TextEditingController();
     _instructionsController = TextEditingController();
 
     if (widget.medicationId != null && widget.medicationId!.isNotEmpty) {
@@ -53,7 +58,16 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
   void _populateFromMedicine(Medicine medicine) {
     _existingMedication = medicine;
     _nameController.text = medicine.name;
-    _dosageController.text = medicine.dosage;
+    final parsedDosage = DosageSelector.parse(medicine.dosage);
+    _dosageAmountController.text = parsedDosage.amount;
+    _isCustomDosageUnit = parsedDosage.isCustomUnit;
+    if (parsedDosage.isCustomUnit) {
+      _selectedDosageUnit = DosageSelector.defaultUnit;
+      _customUnitController.text = parsedDosage.unit;
+    } else {
+      _selectedDosageUnit = parsedDosage.unit;
+      _customUnitController.clear();
+    }
     _instructionsController.text = medicine.instructions ?? '';
     _selectedDays = List<int>.from(medicine.daysOfWeek);
     _startDate = medicine.startDate;
@@ -83,7 +97,8 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _dosageController.dispose();
+    _dosageAmountController.dispose();
+    _customUnitController.dispose();
     _instructionsController.dispose();
     super.dispose();
   }
@@ -138,7 +153,12 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
       final formattedTimes = _selectedTimes.map(_toApiTime).toSet().toList()
         ..sort();
       final trimmedName = _nameController.text.trim();
-      final trimmedDosage = _dosageController.text.trim();
+      final trimmedDosage = DosageSelector.format(
+        amount: _dosageAmountController.text,
+        unit: _isCustomDosageUnit
+            ? _customUnitController.text
+            : _selectedDosageUnit,
+      );
       final rawInstructions = _instructionsController.text.trim();
       final String? trimmedInstructions = rawInstructions.isEmpty
           ? null
@@ -226,24 +246,40 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                                 ? 'İlaç adı boş olamaz'
                                 : null,
                           ),
-                          const SizedBox(height: 20),
-                          _buildTextField(
-                            controller: _dosageController,
-                            label: 'Dozaj (Örn: 10 mg, 1 Hap)',
-                            icon: Icons.science,
-                            validator: (value) => value == null || value.isEmpty
-                                ? 'Dozaj boş olamaz'
-                                : null,
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Dozaj',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black87,
+                            ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 12),
+                          DosageSelector(
+                            amountController: _dosageAmountController,
+                            customUnitController: _customUnitController,
+                            selectedUnit: _selectedDosageUnit,
+                            isCustomUnit: _isCustomDosageUnit,
+                            onUnitChanged: (unit) {
+                              setState(() {
+                                _selectedDosageUnit = unit;
+                              });
+                            },
+                            onCustomUnitModeChanged: (isCustom) {
+                              setState(() {
+                                _isCustomDosageUnit = isCustom;
+                              });
+                            },
+                          ),
+                          const SizedBox(height: 12),
                           _buildTextField(
                             controller: _instructionsController,
                             label: 'Talimatlar (Örn: Tok karnına)',
                             icon: Icons.info,
                             maxLines: 3,
                           ),
-                          const SizedBox(height: 24),
-
+                          const SizedBox(height: 12),
                           // Days Picker
                           const Text(
                             'Hangi Günler?',
@@ -262,7 +298,7 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                               });
                             },
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 12),
 
                           // Date Picker
                           DatePickerGroup(
@@ -279,7 +315,7 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                               });
                             },
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 12),
 
                           // Time Picker
                           const Text(
@@ -299,7 +335,7 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                               });
                             },
                           ),
-                          const SizedBox(height: 40),
+                          const SizedBox(height: 12),
 
                           // Save Button
                           SizedBox(

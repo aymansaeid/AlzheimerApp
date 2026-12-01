@@ -16,12 +16,13 @@ enum ProfilePictureAction {
 Future<ProfilePictureAction?> showProfilePictureOptionsSheet(
   BuildContext context, {
   required bool hasPhoto,
+  String title = 'Profil Fotoğrafı',
 }) {
   if (Platform.isIOS) {
     return showCupertinoModalPopup<ProfilePictureAction>(
       context: context,
       builder: (ctx) => CupertinoActionSheet(
-        title: const Text('Profil Fotoğrafı'),
+        title: Text(title),
         actions: [
           CupertinoActionSheetAction(
             onPressed: () => Navigator.of(ctx).pop(ProfilePictureAction.camera),
@@ -69,7 +70,7 @@ Future<ProfilePictureAction?> showProfilePictureOptionsSheet(
           ),
           const SizedBox(height: 16),
           Text(
-            'Profil Fotoğrafı',
+            title,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),

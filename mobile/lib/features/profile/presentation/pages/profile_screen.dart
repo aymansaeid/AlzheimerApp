@@ -59,6 +59,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           surfaceTintColor: Colors.transparent,
         ),
         body: BlocBuilder<AuthBloc, AuthState>(
+          buildWhen: (previous, current) =>
+              current is AuthAuthenticated || previous is! AuthAuthenticated,
           builder: (context, authState) {
             if (authState is AuthLoading ||
                 authState is AuthUnauthenticated ||
@@ -76,14 +78,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 listener: (context, profileState) {
                   if (profileState.updatedAvatarUrl != null) {
                     context.read<AuthBloc>().add(
-                          AuthUserAvatarUpdated(
-                            profileState.updatedAvatarUrl,
-                          ),
-                        );
+                      AuthUserAvatarUpdated(
+                        profileState.updatedAvatarUrl,
+                      ),
+                    );
                   } else if (profileState.avatarRemoved) {
                     context.read<AuthBloc>().add(
-                          const AuthUserAvatarUpdated(null),
-                        );
+                      const AuthUserAvatarUpdated(null),
+                    );
                   }
 
                   if (profileState.errorMessage != null) {
@@ -104,8 +106,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       profileState.permissionDeniedType!,
                     );
                     context.read<ProfileBloc>().add(
-                          const ProfilePermissionWarningCleared(),
-                        );
+                      const ProfilePermissionWarningCleared(),
+                    );
                   }
                 },
                 builder: (context, profileState) {
@@ -171,6 +173,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ProfileInfoCard(user: user),
                         const SizedBox(height: 32),
                         ProfileActionButtons(
+                          isLoggingOut: authState.isLoggingOut,
                           onEditProfile: () {
                             Navigator.of(context)
                                 .push<bool>(
@@ -179,16 +182,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                 )
                                 .then((updated) {
-                              if (updated == true) {
-                                _resetScrollToTop();
-                              }
-                            });
+                                  if (updated == true) {
+                                    _resetScrollToTop();
+                                  }
+                                });
                           },
-                          onLogout: () {
-                            context
-                                .read<AuthBloc>()
-                                .add(AuthLogoutRequested());
-                          },
+                          onLogout: authState.isLoggingOut
+                              ? null
+                              : () {
+                                  context.read<AuthBloc>().add(
+                                    AuthLogoutRequested(),
+                                  );
+                                },
                         ),
                         const SizedBox(height: 32),
                       ],

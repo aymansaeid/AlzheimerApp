@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../features/memory_content/features/create_audio_post/presentation/pages/record_audio_screen.dart';
 import '../../features/memory_content/features/create_text_post/presentation/pages/create_post_screen.dart';
+import '../../features/memory_content/features/feed/domain/entities/memory_content.dart';
 import '../../features/memory_content/features/feed/presentation/pages/feed_screen.dart';
 import 'go_router_refresh_stream.dart';
 import '../../features/auth/presentation/pages/login_screen.dart';
@@ -20,8 +21,11 @@ import '../../features/medication/presentation/pages/medicine_list_screen.dart';
 import '../../features/medication/presentation/pages/medicine_detail_screen.dart';
 import '../../features/medication/presentation/pages/medicine_form_screen.dart';
 import '../../features/medication/presentation/bloc/medicine_bloc.dart';
+import '../../features/medication/presentation/bloc/medicine_event.dart';
 import '../../features/memory_content/features/feed/presentation/bloc/memory_bloc.dart';
 import '../../features/caregiver/presentation/bloc/dashboard_bloc.dart';
+import '../../features/onboarding/domain/repositories/app_onboarding_repository.dart';
+import '../../features/onboarding/presentation/pages/app_onboarding_screen.dart';
 import '../../features/onboarding/presentation/pages/patient_setup_screen.dart';
 import '../../features/onboarding/presentation/pages/caregiver_setup_screen.dart';
 import '../di/injection.dart';
@@ -30,7 +34,8 @@ import '../../features/auth/presentation/bloc/auth_state.dart';
 import '../../features/care_network/presentation/bloc/care_network_bloc.dart';
 import '../../features/map_viewer/presentation/bloc/tracker_map_bloc.dart';
 import '../../features/map_viewer/presentation/pages/tracker_map_page.dart';
-import '../../features/map_viewer/presentation/widgets/patient_location_guard.dart';
+import '../../features/notifications/presentation/pages/notifications_screen.dart';
+import '../../features/notifications/service/notification_service.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'root',
@@ -46,16 +51,34 @@ final appRouter = GoRouter(
     final isAtAuthPage =
         currentLocation == '/login' || currentLocation == '/register';
 
+    // While logging out, keep the user on the current screen until
+    // AuthUnauthenticated is emitted instead of flashing /splash.
+    if (authState is AuthAuthenticated && authState.isLoggingOut) {
+      return null;
+    }
+
     // 1. While controling (AuthInitial, AuthLoading)
     // Token is being checked or state of token is getting from backend
     // User must be in the /splash screen
     if (authState is AuthInitial || authState is AuthLoading) {
-      return (currentLocation == '/splash' || isAtAuthPage) ? null : '/splash';
+      return (currentLocation == '/splash' ||
+              isAtAuthPage ||
+              currentLocation == '/onboarding')
+          ? null
+          : '/splash';
     }
 
     // 2. The login failed or getted an error
     // (AuthError or AuthUnauthenticated)
     if (authState is AuthUnauthenticated || authState is AuthError) {
+      final hasSeenOnboarding =
+          getIt<AppOnboardingRepository>().isOnboardingCompletedSync;
+      if (!hasSeenOnboarding) {
+        return currentLocation == '/onboarding' ? null : '/onboarding';
+      }
+      if (currentLocation == '/onboarding') {
+        return '/login';
+      }
       // is it already at the login page? If yes, do not redirect
       // if not redirect to the login page
       return isAtAuthPage ? null : '/login';
@@ -67,10 +90,18 @@ final appRouter = GoRouter(
       // redirect to the appropriate dashboard based on the user's role
       final shouldRedirectToHome =
           isAtAuthPage ||
+          currentLocation == '/onboarding' ||
           currentLocation == '/splash' ||
           currentLocation == '/';
 
       if (shouldRedirectToHome) {
+        if (authState.isSetupComplete) {
+          final pendingRoute = getIt<NotificationService>()
+              .consumePendingRouteIfCompatible(authState);
+          if (pendingRoute != null) {
+            return pendingRoute;
+          }
+        }
         if (authState.user.role == 'patient') {
           return authState.isSetupComplete ? '/patient/home' : '/patient_setup';
         } else {
@@ -89,6 +120,11 @@ final appRouter = GoRouter(
       path: '/splash',
       name: 'splash',
       builder: (context, state) => const SplashScreen(),
+    ),
+    GoRoute(
+      path: '/onboarding',
+      name: 'app_onboarding',
+      builder: (context, state) => const AppOnboardingScreen(),
     ),
     GoRoute(
       path: '/login',
@@ -110,6 +146,93 @@ final appRouter = GoRouter(
       name: 'caregiver_setup',
       builder: (context, state) => const CaregiverSetupScreen(),
     ),
+    GoRoute(
+      path: '/caregiver/notifications',
+      name: 'caregiver_notifications',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) {
+        final patientId = state.uri.queryParameters['patientId'] ?? '';
+        final patientName = state.uri.queryParameters['patientName'];
+        final isPrimaryAdmin =
+            state.uri.queryParameters['isPrimaryAdmin'] == 'true';
+        return NotificationsScreen(
+          patientId: patientId,
+          patientName: patientName,
+          isPrimaryAdmin: isPrimaryAdmin,
+        );
+      },
+    ),
+    GoRoute(
+      path: '/caregiver/notifications/medication-detail/:id',
+      name: 'notification_medication_detail',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) {
+        final id = state.pathParameters['id']!;
+        final patientId = state.uri.queryParameters['patientId'] ?? '';
+        final isPrimaryAdmin =
+            state.uri.queryParameters['isPrimaryAdmin'] == 'true';
+        final dateStr = state.uri.queryParameters['date'];
+        final initialLog = state.extra is MedicineLog
+            ? state.extra as MedicineLog
+            : null;
+        final targetDate =
+            initialLog?.scheduledAt.toLocal() ??
+            (dateStr != null ? DateTime.tryParse(dateStr) : null) ??
+            DateTime.now();
+
+        return BlocProvider(
+          create: (_) => getIt<MedicineBloc>()
+            ..add(
+              LoadDailyMedicinesEvent(
+                patientId,
+                targetDate,
+                loadMedicinesList: true,
+              ),
+            ),
+          child: MedicineDetailScreen(
+            medicationId: id,
+            initialMedicationLog: initialLog,
+            isPrimaryAdminOverride: isPrimaryAdmin,
+            patientIdOverride: patientId,
+            useRootFormRoute: true,
+          ),
+        );
+      },
+    ),
+    GoRoute(
+      path: '/caregiver/notifications/medication-form',
+      name: 'notification_medication_form',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) {
+        final id = state.uri.queryParameters['id'];
+        final patientId = state.uri.queryParameters['patientId'] ?? '';
+        final existingBloc = state.extra is MedicineBloc
+            ? state.extra as MedicineBloc
+            : null;
+
+        if (existingBloc != null) {
+          return BlocProvider.value(
+            value: existingBloc,
+            child: MedicineFormScreen(medicationId: id, patientId: patientId),
+          );
+        }
+
+        return BlocProvider(
+          create: (_) => getIt<MedicineBloc>(),
+          child: MedicineFormScreen(medicationId: id, patientId: patientId),
+        );
+      },
+    ),
+    GoRoute(
+      path: '/user/:id',
+      name: 'user_detail',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) {
+        final id = state.pathParameters['id']!;
+        final patientId = state.uri.queryParameters['patientId'];
+        return UserDetailScreen(userId: id, patientId: patientId);
+      },
+    ),
 
     // Patient StatefulShellRoute
     StatefulShellRoute.indexedStack(
@@ -118,9 +241,7 @@ final appRouter = GoRouter(
           BlocProvider(create: (_) => getIt<MedicineBloc>()),
           BlocProvider(create: (_) => getIt<MemoryBloc>()),
         ],
-        child: PatientLocationGuard(
-          child: PatientLayout(navigationShell: navigationShell),
-        ),
+        child: PatientLayout(navigationShell: navigationShell),
       ),
       branches: [
         StatefulShellBranch(
@@ -234,7 +355,17 @@ final appRouter = GoRouter(
             GoRoute(
               path: '/caregiver/medications',
               name: 'caregiver_medications',
-              builder: (context, state) => const MedicineListScreen(),
+              builder: (context, state) {
+                final dateStr = state.uri.queryParameters['date'];
+                final patientId = state.uri.queryParameters['patientId'];
+                final parsedDate = dateStr != null
+                    ? DateTime.tryParse(dateStr)
+                    : null;
+                return MedicineListScreen(
+                  initialDate: parsedDate,
+                  initialPatientId: patientId,
+                );
+              },
               routes: [
                 GoRoute(
                   path: 'detail/:id',
@@ -294,7 +425,13 @@ final appRouter = GoRouter(
                   parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
                     final patientId = state.uri.queryParameters['patientId'];
-                    return CreatePostScreen(patientId: patientId);
+                    final memoryToEdit = state.extra is MemoryContent
+                        ? state.extra as MemoryContent
+                        : null;
+                    return CreatePostScreen(
+                      patientId: patientId,
+                      memoryToEdit: memoryToEdit,
+                    );
                   },
                 ),
                 // Feed üzerinde açılan ses kayıt ekranı
@@ -318,17 +455,6 @@ final appRouter = GoRouter(
               path: '/caregiver/network',
               name: 'caregiver_network',
               builder: (context, state) => const CareNetworkScreen(),
-              routes: [
-                GoRoute(
-                  path: 'user/:id',
-                  name: 'user_detail',
-                  builder: (context, state) {
-                    final id = state.pathParameters['id']!;
-                    final patientId = state.uri.queryParameters['patientId'];
-                    return UserDetailScreen(userId: id, patientId: patientId);
-                  },
-                ),
-              ],
             ),
           ],
         ),

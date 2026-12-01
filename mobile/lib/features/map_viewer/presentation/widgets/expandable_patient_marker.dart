@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/app_cached_image.dart';
 import '../../domain/entities/patient_entity.dart';
 
 class ExpandablePatientMarker extends StatelessWidget {
@@ -48,10 +49,14 @@ class ExpandablePatientMarker extends StatelessWidget {
       width: size,
       height: size,
       child: ClipOval(
-        child: Image.network(
-          trimmedUrl,
+        child: AppCachedImage(
+          imageUrl: trimmedUrl,
+          width: size,
+          height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => fallback,
+          alignment: const Alignment(0, -0.15),
+          placeholderBuilder: (_) => fallback,
+          errorBuilder: (_) => fallback,
         ),
       ),
     );

@@ -40,6 +40,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!TickerMode.valuesOf(context).enabled) {
+      final route = ModalRoute.of(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && route != null && route.isActive) {
+          Navigator.of(context).removeRoute(route);
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _fullNameController.dispose();
     _emailController.dispose();
@@ -83,17 +96,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
 
     context.read<ProfileBloc>().add(
-          ProfileUpdateRequested(
-            user: ProfileUpdateEntity(
-              fullName: fullNameChanged ? newFullName : null,
-              email: emailChanged ? newEmail : null,
-              phone: phoneChanged ? newPhone : null,
-              currentPassword:
-                  (emailChanged || passwordChanged) ? currentPassword : null,
-              newPassword: passwordChanged ? newPassword : null,
-            ),
-          ),
-        );
+      ProfileUpdateRequested(
+        user: ProfileUpdateEntity(
+          fullName: fullNameChanged ? newFullName : null,
+          email: emailChanged ? newEmail : null,
+          phone: phoneChanged ? newPhone : null,
+          currentPassword: (emailChanged || passwordChanged)
+              ? currentPassword
+              : null,
+          newPassword: passwordChanged ? newPassword : null,
+        ),
+      ),
+    );
   }
 
   @override
@@ -123,23 +137,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               listener: (context, profileState) {
                 if (profileState.updatedAvatarUrl != null) {
                   context.read<AuthBloc>().add(
-                        AuthUserAvatarUpdated(profileState.updatedAvatarUrl),
-                      );
+                    AuthUserAvatarUpdated(profileState.updatedAvatarUrl),
+                  );
                 } else if (profileState.avatarRemoved) {
                   context.read<AuthBloc>().add(
-                        const AuthUserAvatarUpdated(null),
-                      );
+                    const AuthUserAvatarUpdated(null),
+                  );
                 }
 
                 if (profileState.updatedProfile != null) {
                   final updated = profileState.updatedProfile!;
                   context.read<AuthBloc>().add(
-                        AuthUserProfileUpdated(
-                          fullName: updated.fullName,
-                          email: updated.email,
-                          phone: updated.phone,
-                        ),
-                      );
+                    AuthUserProfileUpdated(
+                      fullName: updated.fullName,
+                      email: updated.email,
+                      phone: updated.phone,
+                    ),
+                  );
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Profil bilgileri güncellendi.'),
@@ -166,8 +180,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     profileState.permissionDeniedType!,
                   );
                   context.read<ProfileBloc>().add(
-                        const ProfilePermissionWarningCleared(),
-                      );
+                    const ProfilePermissionWarningCleared(),
+                  );
                 }
               },
               builder: (context, profileState) {
@@ -288,8 +302,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               ? const SizedBox(
                                   width: 24,
                                   height: 24,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : const Text('Değişiklikleri Kaydet'),
                         ),
