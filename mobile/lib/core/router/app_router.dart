@@ -51,6 +51,12 @@ final appRouter = GoRouter(
     final isAtAuthPage =
         currentLocation == '/login' || currentLocation == '/register';
 
+    // While logging out, keep the user on the current screen until
+    // AuthUnauthenticated is emitted instead of flashing /splash.
+    if (authState is AuthAuthenticated && authState.isLoggingOut) {
+      return null;
+    }
+
     // 1. While controling (AuthInitial, AuthLoading)
     // Token is being checked or state of token is getting from backend
     // User must be in the /splash screen

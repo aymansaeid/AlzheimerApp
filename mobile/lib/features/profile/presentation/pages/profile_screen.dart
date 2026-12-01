@@ -171,6 +171,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ProfileInfoCard(user: user),
                         const SizedBox(height: 32),
                         ProfileActionButtons(
+                          isLoggingOut: authState.isLoggingOut,
                           onEditProfile: () {
                             Navigator.of(context)
                                 .push<bool>(
@@ -184,11 +185,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               }
                             });
                           },
-                          onLogout: () {
-                            context
-                                .read<AuthBloc>()
-                                .add(AuthLogoutRequested());
-                          },
+                          onLogout: authState.isLoggingOut
+                              ? null
+                              : () {
+                                  context
+                                      .read<AuthBloc>()
+                                      .add(AuthLogoutRequested());
+                                },
                         ),
                         const SizedBox(height: 32),
                       ],

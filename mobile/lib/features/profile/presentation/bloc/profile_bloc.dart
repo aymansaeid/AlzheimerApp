@@ -44,8 +44,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     if (!hasPermission) {
       emit(
         state.copyWith(
-          permissionDeniedType:
-              event.source == ImageSource.camera ? 'camera' : 'gallery',
+          permissionDeniedType: event.source == ImageSource.camera
+              ? 'camera'
+              : 'gallery',
         ),
       );
       return;

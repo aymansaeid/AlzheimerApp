@@ -154,7 +154,22 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthLogoutRequested event,
     Emitter<AuthState> emit,
   ) async {
-    emit(AuthLoading());
+    final currentState = state;
+    if (currentState is AuthUnauthenticated) return;
+    if (currentState is AuthAuthenticated && currentState.isLoggingOut) return;
+
+    if (currentState is AuthAuthenticated) {
+      emit(
+        AuthAuthenticated(
+          currentState.user,
+          isSetupComplete: currentState.isSetupComplete,
+          isLoggingOut: true,
+        ),
+      );
+    } else {
+      emit(AuthLoading());
+    }
+
     await LocationBgService.stopTracking();
     final notificationRepo = getIt<NotificationRepository>();
     await notificationRepo.cancelAllMedicationReminders();
