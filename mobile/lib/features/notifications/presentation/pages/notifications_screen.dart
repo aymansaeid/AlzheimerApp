@@ -264,7 +264,7 @@ class _NotificationsView extends StatelessWidget {
         ? alert.patientId
         : patientId;
 
-    if (alert.isSafeZoneAlert) {
+    if (alert.isSafeZoneAlert || alert.isEmergencyAlert) {
       if (!alert.isRead) {
         unawaited(getIt<MarkAlertAsRead>()(alert.id));
       }

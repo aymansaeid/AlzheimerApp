@@ -496,7 +496,7 @@ class _PermissionContent {
           title: 'Bildirim İzni Zorunludur',
           description: isPatient
               ? 'İlaç saatlerinizi kaçırmamanız ve acil durum uyarılarını alabilmeniz için bildirim izni gereklidir.'
-              : 'Takip ettiğiniz kişinin güvenli bölge ihlallerini ve ilaç gecikmelerini anında öğrenebilmeniz için bildirim izni gereklidir.',
+              : 'Takip ettiğiniz kişinin güvenli bölge ihlallerini, acil durum (SOS) çağrılarını ve ilaç gecikmelerini anında öğrenebilmeniz için bildirim izni gereklidir.',
           primaryButtonLabel: isPermanentlyDenied
               ? 'Ayarları Aç'
               : 'Bildirim İzni Ver',
@@ -516,6 +516,12 @@ class _PermissionContent {
                   ),
                 ]
               : const [
+                  _BulletItem(
+                    icon: Icons.sos_rounded,
+                    title: 'Acil Durum (SOS) Çağrıları',
+                    subtitle:
+                        'Hasta Acil Durum butonuna bastığında konumuyla birlikte anında yüksek öncelikli uyarı alırsınız.',
+                  ),
                   _BulletItem(
                     icon: Icons.warning_amber_rounded,
                     title: 'Güvenli Bölge İhlalleri',

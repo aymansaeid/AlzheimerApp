@@ -178,6 +178,8 @@ import '../../features/notifications/domain/usecases/mark_alert_as_read.dart'
     as _i857;
 import '../../features/notifications/domain/usecases/mark_all_alerts_as_read.dart'
     as _i224;
+import '../../features/notifications/domain/usecases/trigger_emergency_alert.dart'
+    as _i690;
 import '../../features/notifications/presentation/bloc/alert_bloc.dart'
     as _i181;
 import '../../features/notifications/service/notification_service.dart'
@@ -493,6 +495,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i224.MarkAllAlertsAsRead>(
       () => _i224.MarkAllAlertsAsRead(gh<_i376.AlertRepository>()),
     );
+    gh.lazySingleton<_i690.TriggerEmergencyAlert>(
+      () => _i690.TriggerEmergencyAlert(gh<_i376.AlertRepository>()),
+    );
     gh.lazySingleton<_i188.LoginUseCase>(
       () => _i188.LoginUseCase(gh<_i787.AuthRepository>()),
     );
@@ -540,13 +545,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i960.LocationPermissionService>(),
         gh<_i1068.NotificationRepository>(),
         gh<_i105.NotificationService>(),
-      ),
-    );
-    gh.factory<_i181.AlertBloc>(
-      () => _i181.AlertBloc(
-        getPatientAlerts: gh<_i833.GetPatientAlerts>(),
-        markAlertAsRead: gh<_i857.MarkAlertAsRead>(),
-        markAllAlertsAsRead: gh<_i224.MarkAllAlertsAsRead>(),
       ),
     );
     gh.lazySingleton<_i702.AcceptInviteUseCase>(
@@ -622,6 +620,13 @@ extension GetItInjectableX on _i174.GetIt {
       () =>
           _i360.CompleteOnboardingUseCase(gh<_i180.AppOnboardingRepository>()),
     );
+    gh.factory<_i490.PatientDashboardBloc>(
+      () => _i490.PatientDashboardBloc(
+        gh<_i647.GetPatientDashboardUseCase>(),
+        gh<_i670.MarkMedicineAsTakenUseCase>(),
+        gh<_i690.TriggerEmergencyAlert>(),
+      ),
+    );
     gh.factory<_i784.RecordAudioCubit>(
       () => _i784.RecordAudioCubit(
         gh<_i492.AudioRecordService>(),
@@ -677,10 +682,12 @@ extension GetItInjectableX on _i174.GetIt {
         markMedicineAsTaken: gh<_i670.MarkMedicineAsTakenUseCase>(),
       ),
     );
-    gh.factory<_i490.PatientDashboardBloc>(
-      () => _i490.PatientDashboardBloc(
-        gh<_i647.GetPatientDashboardUseCase>(),
-        gh<_i670.MarkMedicineAsTakenUseCase>(),
+    gh.factory<_i181.AlertBloc>(
+      () => _i181.AlertBloc(
+        getPatientAlerts: gh<_i833.GetPatientAlerts>(),
+        markAlertAsRead: gh<_i857.MarkAlertAsRead>(),
+        markAllAlertsAsRead: gh<_i224.MarkAllAlertsAsRead>(),
+        notificationService: gh<_i105.NotificationService>(),
       ),
     );
     gh.factory<_i87.TrackerMapBloc>(

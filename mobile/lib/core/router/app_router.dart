@@ -34,6 +34,7 @@ import '../../features/care_network/presentation/bloc/care_network_bloc.dart';
 import '../../features/map_viewer/presentation/bloc/tracker_map_bloc.dart';
 import '../../features/map_viewer/presentation/pages/tracker_map_page.dart';
 import '../../features/notifications/presentation/pages/notifications_screen.dart';
+import '../../features/notifications/service/notification_service.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'root',
@@ -87,6 +88,13 @@ final appRouter = GoRouter(
           currentLocation == '/';
 
       if (shouldRedirectToHome) {
+        if (authState.isSetupComplete) {
+          final pendingRoute = getIt<NotificationService>()
+              .consumePendingRouteIfCompatible(authState);
+          if (pendingRoute != null) {
+            return pendingRoute;
+          }
+        }
         if (authState.user.role == 'patient') {
           return authState.isSetupComplete ? '/patient/home' : '/patient_setup';
         } else {
@@ -342,10 +350,14 @@ final appRouter = GoRouter(
               name: 'caregiver_medications',
               builder: (context, state) {
                 final dateStr = state.uri.queryParameters['date'];
+                final patientId = state.uri.queryParameters['patientId'];
                 final parsedDate = dateStr != null
                     ? DateTime.tryParse(dateStr)
                     : null;
-                return MedicineListScreen(initialDate: parsedDate);
+                return MedicineListScreen(
+                  initialDate: parsedDate,
+                  initialPatientId: patientId,
+                );
               },
               routes: [
                 GoRoute(

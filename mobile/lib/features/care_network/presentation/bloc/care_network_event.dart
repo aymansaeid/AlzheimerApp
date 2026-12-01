@@ -76,3 +76,12 @@ class TransferAdminClicked extends CareNetworkEvent {
   @override
   List<Object?> get props => [patientId, newAdminId];
 }
+
+class RefreshPatientTeam extends CareNetworkEvent {
+  final String patientId;
+
+  const RefreshPatientTeam(this.patientId);
+
+  @override
+  List<Object?> get props => [patientId];
+}

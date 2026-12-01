@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 import '../../domain/entities/alert_entity.dart';
+import '../../domain/entities/notification_payload.dart';
 import '../../domain/usecases/get_patient_alerts.dart';
 import '../../domain/usecases/mark_alert_as_read.dart';
 import '../../domain/usecases/mark_all_alerts_as_read.dart';
+import '../../service/notification_service.dart';
 import 'alert_event.dart';
 import 'alert_state.dart';
 
@@ -15,16 +19,36 @@ class AlertBloc extends Bloc<AlertEvent, AlertState> {
   final GetPatientAlerts getPatientAlerts;
   final MarkAlertAsRead markAlertAsRead;
   final MarkAllAlertsAsRead markAllAlertsAsRead;
+  final NotificationService notificationService;
+
+  String? _currentPatientId;
+  StreamSubscription<NotificationPayload>? _alertSubscription;
 
   AlertBloc({
     required this.getPatientAlerts,
     required this.markAlertAsRead,
     required this.markAllAlertsAsRead,
+    required this.notificationService,
   }) : super(AlertInitial()) {
     on<LoadPatientAlerts>(_onLoadPatientAlerts);
     on<RefreshPatientAlerts>(_onRefreshPatientAlerts);
     on<MarkAlertReadRequested>(_onMarkAlertReadRequested);
     on<MarkAllAlertsReadRequested>(_onMarkAllAlertsReadRequested);
+
+    _alertSubscription = notificationService.onAlertReceived.listen((payload) {
+      final activePatientId = _currentPatientId;
+      if (activePatientId != null &&
+          activePatientId.isNotEmpty &&
+          (payload.patientId == null || payload.patientId == activePatientId)) {
+        add(RefreshPatientAlerts(activePatientId));
+      }
+    });
+  }
+
+  @override
+  Future<void> close() {
+    _alertSubscription?.cancel();
+    return super.close();
   }
 
   List<AlertEntity> _sortAlerts(List<AlertEntity> alerts) {
@@ -42,6 +66,7 @@ class AlertBloc extends Bloc<AlertEvent, AlertState> {
     LoadPatientAlerts event,
     Emitter<AlertState> emit,
   ) async {
+    _currentPatientId = event.patientId;
     emit(AlertLoading());
     final result = await getPatientAlerts(event.patientId);
     result.fold(
@@ -54,6 +79,7 @@ class AlertBloc extends Bloc<AlertEvent, AlertState> {
     RefreshPatientAlerts event,
     Emitter<AlertState> emit,
   ) async {
+    _currentPatientId = event.patientId;
     try {
       final currentState = state;
       final result = await getPatientAlerts(event.patientId);

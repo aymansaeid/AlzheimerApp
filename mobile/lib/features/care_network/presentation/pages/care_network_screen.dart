@@ -36,13 +36,53 @@ class CareNetworkScreen extends StatelessWidget {
     }
 
     final careNetworkBloc = context.read<CareNetworkBloc>();
-    if (careNetworkBloc.state is CareNetworkInitial) {
+    if (careNetworkBloc.state is CareNetworkInitial && patients.isNotEmpty) {
       careNetworkBloc.add(
         FetchCareNetwork(currentUserId ?? '', patients: patients),
       );
     }
 
-    return const CareNetworkView();
+    return BlocListener<DashboardBloc, DashboardState>(
+      listener: (context, dashState) {
+        if (dashState is DashboardLoaded) {
+          final cnBloc = context.read<CareNetworkBloc>();
+          final cnState = cnBloc.state;
+          if (cnState is CareNetworkInitial) {
+            cnBloc.add(
+              FetchCareNetwork(
+                currentUserId ?? '',
+                patients: dashState.patients,
+              ),
+            );
+          } else if (cnState is CareNetworkLoaded) {
+            final currentIds = cnState.patients.map((p) => p.patientId).toSet();
+            final newIds = dashState.patients.map((p) => p.patientId).toSet();
+            final idsChanged =
+                currentIds.length != newIds.length ||
+                !currentIds.containsAll(newIds);
+            final adminChanged = dashState.patients.any((np) {
+              final existing = cnState.patients
+                  .cast<FollowedPatient?>()
+                  .firstWhere(
+                    (ep) => ep?.patientId == np.patientId,
+                    orElse: () => null,
+                  );
+              return existing == null ||
+                  existing.isPrimaryAdmin != np.isPrimaryAdmin;
+            });
+            if (idsChanged || adminChanged) {
+              cnBloc.add(
+                FetchCareNetwork(
+                  currentUserId ?? '',
+                  patients: dashState.patients,
+                ),
+              );
+            }
+          }
+        }
+      },
+      child: const CareNetworkView(),
+    );
   }
 }
 
