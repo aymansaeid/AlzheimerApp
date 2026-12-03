@@ -15,20 +15,14 @@ namespace AlzheimerApp.Infrastructure.Migrations
                 name: "ScheduleDosages",
                 table: "Medicines",
                 type: "text[]",
-                nullable: false);
+                nullable: false,
+                defaultValueSql: "'{}'");
 
             migrationBuilder.AddColumn<string>(
                 name: "Dosage",
                 table: "MedicineLogs",
                 type: "text",
                 nullable: true);
-
-            migrationBuilder.AddColumn<List<string>>(
-            name: "ScheduleDosages",
-            table: "Medicines",
-            type: "text[]",
-            nullable: false,
-            defaultValueSql: "'{}'");
         }
 
         /// <inheritdoc />
