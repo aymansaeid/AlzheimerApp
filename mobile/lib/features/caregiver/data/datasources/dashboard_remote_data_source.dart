@@ -22,9 +22,13 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
     String patientId,
   ) async {
     try {
-      final response = await dio.get('/api/Follower/patient/$patientId/dashboard');
+      final response = await dio.get(
+        '/api/Follower/patient/$patientId/dashboard',
+      );
       if (response.data is Map<String, dynamic>) {
-        return DashboardSummaryModel.fromJson(response.data as Map<String, dynamic>);
+        return DashboardSummaryModel.fromJson(
+          response.data as Map<String, dynamic>,
+        );
       }
       throw ServerException(message: 'Sunucudan geçersiz bir yanıt alındı.');
     } on DioException catch (e) {
@@ -47,10 +51,15 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
       final response = await dio.get('/api/Follower/my-patients');
       if (response.data is List) {
         final patients = (response.data as List)
-            .map((p) => FollowedPatientModel.fromJson(p as Map<String, dynamic>))
+            .map(
+              (p) => FollowedPatientModel.fromJson(p as Map<String, dynamic>),
+            )
             .toList();
         for (final p in patients) {
-          AppImageCacheManager.trackAvatarUrl(p.patientId, p.profilePhotoUrl);
+          AppImageCacheManager.trackProfilePhotoUrl(
+            p.patientId,
+            p.profilePhotoUrl,
+          );
         }
         return patients;
       }

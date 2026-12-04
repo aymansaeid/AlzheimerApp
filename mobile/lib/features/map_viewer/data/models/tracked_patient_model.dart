@@ -7,7 +7,7 @@ class TrackedPatientModel extends PatientEntity {
   const TrackedPatientModel({
     required super.id,
     required super.name,
-    super.avatarUrl,
+    super.profilePhotoUrl,
     super.phoneNumber,
     super.currentLocation,
     super.lastUpdatedAt,
@@ -20,13 +20,12 @@ class TrackedPatientModel extends PatientEntity {
   factory TrackedPatientModel.fromLatestJson(Map<String, dynamic> json) {
     final patientId = (json['patientId'] ?? json['id'] ?? '').toString();
     final fullName = (json['fullName'] ?? json['name'] ?? '').toString();
-    final rawPhoto =
-        (json['profilePhotoUrl'] ?? json['avatarUrl'])?.toString().trim();
-    final profilePhotoUrl =
-        (rawPhoto != null && rawPhoto.isNotEmpty) ? rawPhoto : null;
+    final rawPhoto = (json['profilePhotoUrl'])?.toString().trim();
+    final profilePhotoUrl = (rawPhoto != null && rawPhoto.isNotEmpty)
+        ? rawPhoto
+        : null;
 
-    final rawPhone =
-        (json['phone'] ?? json['phoneNumber'])?.toString().trim();
+    final rawPhone = (json['phone'] ?? json['phoneNumber'])?.toString().trim();
     final phone = (rawPhone != null && rawPhone.isNotEmpty) ? rawPhone : null;
 
     final latestRaw = json['latestLocation'];
@@ -62,16 +61,16 @@ class TrackedPatientModel extends PatientEntity {
     final safeZonesRaw = json['safeZones'];
     final safeZones = safeZonesRaw is List
         ? safeZonesRaw
-            .whereType<Map<String, dynamic>>()
-            .map(SafeZoneModel.fromJson)
-            .where((z) => z.isActive)
-            .toList()
+              .whereType<Map<String, dynamic>>()
+              .map(SafeZoneModel.fromJson)
+              .where((z) => z.isActive)
+              .toList()
         : const <SafeZoneModel>[];
 
     return TrackedPatientModel(
       id: patientId,
       name: fullName,
-      avatarUrl: profilePhotoUrl,
+      profilePhotoUrl: profilePhotoUrl,
       phoneNumber: phone,
       currentLocation: location,
       lastUpdatedAt: updatedAt,

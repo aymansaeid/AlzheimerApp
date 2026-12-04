@@ -11,7 +11,7 @@ abstract class AuthRepository {
     String fullName,
     String phone,
     int role, {
-    String? avatarUrl,
+    String? profilePhotoUrl,
   });
   Future<Either<Failure, void>> updateFcmToken(String fcmToken);
   Future<Either<Failure, User>> checkAuthStatus();

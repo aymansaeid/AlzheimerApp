@@ -28,8 +28,15 @@ class PlannedMedicationAlarm {
   });
 }
 
-int generateMedicationAlarmId(String medicineId, String key) =>
-    ('$medicineId-$key'.hashCode.abs()) % 2147483647;
+int generateMedicationAlarmId(String medicineId, String key) {
+  final input = '$medicineId-$key';
+  var hash = 0x811c9dc5;
+  for (final codeUnit in input.codeUnits) {
+    hash ^= codeUnit;
+    hash = (hash * 0x01000193) & 0x7fffffff;
+  }
+  return hash == 0 ? 1 : hash;
+}
 
 List<PlannedMedicationAlarm> calculateMedicationAlarms({
   required List<Medicine> medications,
@@ -59,16 +66,17 @@ List<PlannedMedicationAlarm> calculateMedicationAlarms({
 
     final instr = med.instructions?.trim() ?? '';
     final title = '💊 İlaç Vakti: ${med.name}';
-    final body = med.dosage.isNotEmpty
-        ? '${med.dosage} alma zamanı. $instr'.trim()
-        : 'İlacınızı alma zamanı. $instr'.trim();
 
     final validDays =
         med.daysOfWeek.where((d) => d >= 1 && d <= 7).toSet().toList()..sort();
     final isDaily = validDays.isEmpty || validDays.length == 7;
     final baseDay = startDay.isAfter(todayDate) ? startDay : todayDate;
 
-    for (final time in med.scheduleTimes) {
+    for (final time in med.effectiveScheduleTimes) {
+      final timeDosage = med.dosageForTime(time);
+      final body = timeDosage.isNotEmpty
+          ? '$timeDosage alma zamanı. $instr'.trim()
+          : 'İlacınızı alma zamanı. $instr'.trim();
       final parts = time.trim().split(':');
       if (parts.length < 2) continue;
 

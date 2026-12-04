@@ -135,13 +135,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
             return BlocConsumer<ProfileBloc, ProfileState>(
               listener: (context, profileState) {
-                if (profileState.updatedAvatarUrl != null) {
+                if (profileState.updatedProfilePhotoUrl != null) {
                   context.read<AuthBloc>().add(
-                    AuthUserAvatarUpdated(profileState.updatedAvatarUrl),
+                    AuthProfilePhotoUpdated(
+                      profileState.updatedProfilePhotoUrl,
+                    ),
                   );
                 } else if (profileState.avatarRemoved) {
                   context.read<AuthBloc>().add(
-                    const AuthUserAvatarUpdated(null),
+                    const AuthProfilePhotoUpdated(null),
                   );
                 }
 
@@ -186,7 +188,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               },
               builder: (context, profileState) {
                 final hasPhoto =
-                    user.avatarUrl != null && user.avatarUrl!.isNotEmpty;
+                    user.profilePhotoUrl != null &&
+                    user.profilePhotoUrl!.isNotEmpty;
 
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(24),
@@ -197,7 +200,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       children: [
                         Center(
                           child: ProfilePictureWidget(
-                            imageUrl: user.avatarUrl,
+                            imageUrl: user.profilePhotoUrl,
                             initials: _getInitials(user.fullName),
                             size: 110,
                             showAddBadge: !hasPhoto,
@@ -205,7 +208,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             onTap: () => handleProfileAvatarTap(
                               context,
                               userId: user.id,
-                              currentAvatarUrl: user.avatarUrl,
+                              currentProfilePhotoUrl: user.profilePhotoUrl,
                             ),
                           ),
                         ),

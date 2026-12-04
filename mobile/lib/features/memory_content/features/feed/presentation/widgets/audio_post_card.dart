@@ -259,7 +259,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
           children: [
             PostHeaderWidget(
               userName: displayName,
-              userAvatarUrl: widget.memory.uploaderProfilePhotoUrl,
+              userProfilePhotoUrl: widget.memory.uploaderProfilePhotoUrl,
               createdAt: createdAt,
               canDelete: widget.canDelete,
               onDelete: widget.onDelete,

@@ -17,7 +17,7 @@ abstract class AuthRemoteDataSource {
     required String password,
     required int role,
     String? phone,
-    String? avatarUrl,
+    String? profilePhotoUrl,
   });
 
   Future<void> updateFcmToken(String fcmToken);
@@ -62,7 +62,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String password,
     required int role,
     String? phone,
-    String? avatarUrl,
+    String? profilePhotoUrl,
   }) async {
     try {
       final registerDto = RegisterDto(
@@ -71,7 +71,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         fullName: fullName,
         phone: phone,
         role: role,
-        avatarUrl: avatarUrl,
+        profilePhotoUrl: profilePhotoUrl,
       );
       final response = await dio.post(
         '/api/Auth/register',

@@ -15,5 +15,7 @@ abstract class ProfileRepository {
     required String userId,
   });
 
-  Future<Either<Failure, void>> removeProfilePicture(String currentAvatarUrl);
+  Future<Either<Failure, void>> removeProfilePicture(
+    String currentProfilePhotoUrl,
+  );
 }

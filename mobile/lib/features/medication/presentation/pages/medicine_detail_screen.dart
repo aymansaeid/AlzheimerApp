@@ -270,9 +270,13 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                                 MedicineInfoChip(
                                   icon: Icons.science,
                                   label: 'Dozaj',
-                                  value:
-                                      matchedMedicine?.dosage ??
-                                      medication.dosage,
+                                  value: medication.dosage.trim().isNotEmpty
+                                      ? medication.dosage.trim()
+                                      : (matchedMedicine?.dosageForTime(
+                                              '$timeStr:00',
+                                            ) ??
+                                            matchedMedicine?.dosage ??
+                                            ''),
                                 ),
                                 MedicineInfoChip(
                                   icon: Icons.calendar_today,

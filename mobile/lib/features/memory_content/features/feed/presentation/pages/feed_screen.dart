@@ -345,7 +345,7 @@ class _FeedScreenState extends State<FeedScreen> {
                                       joinedAt:
                                           DateTime.tryParse(memory.createdAt) ??
                                           DateTime.now(),
-                                      avatarUrl: memory.uploaderProfilePhotoUrl,
+                                      profilePhotoUrl: memory.uploaderProfilePhotoUrl,
                                       relationshipType: memory.relationship,
                                     );
                                     final parentMemoryBloc = context

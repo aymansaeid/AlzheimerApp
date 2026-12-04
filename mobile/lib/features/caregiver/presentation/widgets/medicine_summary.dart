@@ -52,14 +52,16 @@ class MedicineSummary extends StatelessWidget {
       itemCount: medicines.length,
       itemBuilder: (context, index) {
         final med = medicines[index];
-        final formattedTimes = med.scheduleTimes
+        final hasVariedDosages = med.hasVariedDosages;
+        final formattedTimes = med.effectiveScheduleTimes
             .map((t) => t.length >= 5 ? t.substring(0, 5) : t)
             .join(', ');
         final hasInstructions =
             med.instructions != null && med.instructions!.trim().isNotEmpty;
+        final dosageText = med.dosageSummary;
         final subtitle = hasInstructions
-            ? '${med.dosage} • ${med.instructions!.trim()}'
-            : med.dosage;
+            ? '$dosageText • ${med.instructions!.trim()}'
+            : dosageText;
 
         return Card(
           elevation: 2,
@@ -115,7 +117,7 @@ class MedicineSummary extends StatelessWidget {
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
-                          maxLines: 2,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -126,14 +128,16 @@ class MedicineSummary extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        formattedTimes,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: theme.primaryColor,
+                      if (!hasVariedDosages) ...[
+                        Text(
+                          formattedTimes,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: theme.primaryColor,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
+                        const SizedBox(height: 6),
+                      ],
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [

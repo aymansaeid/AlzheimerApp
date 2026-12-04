@@ -4,7 +4,7 @@ class RegisterDto {
   final String fullName;
   final String? phone;
   final int role;
-  final String? avatarUrl;
+  final String? profilePhotoUrl;
 
   RegisterDto({
     required this.email,
@@ -12,7 +12,7 @@ class RegisterDto {
     required this.fullName,
     required this.phone,
     required this.role,
-    this.avatarUrl,
+    this.profilePhotoUrl,
   });
 
   Map<String, dynamic> toJson() {
@@ -22,7 +22,8 @@ class RegisterDto {
       'fullName': fullName,
       'phone': phone,
       'role': role,
-      if (avatarUrl != null && avatarUrl!.isNotEmpty) 'avatarUrl': avatarUrl,
+      if (profilePhotoUrl != null && profilePhotoUrl!.isNotEmpty)
+        'profilePhotoUrl': profilePhotoUrl,
     };
   }
 }

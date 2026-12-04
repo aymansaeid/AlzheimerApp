@@ -4,7 +4,7 @@ import '../../../../../../core/widgets/avatar_circle.dart';
 
 class PostHeaderWidget extends StatelessWidget {
   final String userName;
-  final String? userAvatarUrl;
+  final String? userProfilePhotoUrl;
   final DateTime createdAt;
   final bool canDelete;
   final bool canUpdate;
@@ -15,7 +15,7 @@ class PostHeaderWidget extends StatelessWidget {
   const PostHeaderWidget({
     super.key,
     required this.userName,
-    this.userAvatarUrl,
+    this.userProfilePhotoUrl,
     required this.createdAt,
     this.canDelete = false,
     this.canUpdate = false,
@@ -80,7 +80,7 @@ class PostHeaderWidget extends StatelessWidget {
                         ? userName[0].toUpperCase()
                         : '?',
                     size: 44,
-                    imageUrl: userAvatarUrl,
+                    imageUrl: userProfilePhotoUrl,
                     backgroundColor: Colors.grey.shade300,
                     textStyle: const TextStyle(
                       fontWeight: FontWeight.w600,

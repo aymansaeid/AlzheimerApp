@@ -40,7 +40,7 @@ class TeamMemberListItem extends StatelessWidget {
                     ? member.fullName[0].toUpperCase()
                     : 'Ü',
                 size: 60,
-                imageUrl: member.avatarUrl,
+                imageUrl: member.profilePhotoUrl,
                 backgroundColor: member.role == 'Admin'
                     ? theme.colorScheme.secondaryContainer
                     : theme.colorScheme.surfaceContainerHighest,

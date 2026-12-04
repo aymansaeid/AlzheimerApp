@@ -6,7 +6,7 @@ import 'safe_zone_entity.dart';
 class PatientEntity extends Equatable {
   final String id;
   final String name;
-  final String? avatarUrl;
+  final String? profilePhotoUrl;
   final String? phoneNumber;
   final LatLng? currentLocation;
   final DateTime? lastUpdatedAt;
@@ -18,7 +18,7 @@ class PatientEntity extends Equatable {
   const PatientEntity({
     required this.id,
     required this.name,
-    this.avatarUrl,
+    this.profilePhotoUrl,
     this.phoneNumber,
     this.currentLocation,
     this.lastUpdatedAt,
@@ -33,7 +33,7 @@ class PatientEntity extends Equatable {
   PatientEntity copyWith({
     String? id,
     String? name,
-    String? avatarUrl,
+    String? profilePhotoUrl,
     String? phoneNumber,
     LatLng? currentLocation,
     bool clearCurrentLocation = false,
@@ -46,7 +46,7 @@ class PatientEntity extends Equatable {
     return PatientEntity(
       id: id ?? this.id,
       name: name ?? this.name,
-      avatarUrl: avatarUrl ?? this.avatarUrl,
+      profilePhotoUrl: profilePhotoUrl ?? this.profilePhotoUrl,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       currentLocation: clearCurrentLocation
           ? null
@@ -61,15 +61,15 @@ class PatientEntity extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        name,
-        avatarUrl,
-        phoneNumber,
-        currentLocation,
-        lastUpdatedAt,
-        batteryLevel,
-        isCharging,
-        isOutOfSafeZone,
-        safeZones,
-      ];
+    id,
+    name,
+    profilePhotoUrl,
+    phoneNumber,
+    currentLocation,
+    lastUpdatedAt,
+    batteryLevel,
+    isCharging,
+    isOutOfSafeZone,
+    safeZones,
+  ];
 }

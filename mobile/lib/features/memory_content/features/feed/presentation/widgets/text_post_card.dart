@@ -68,7 +68,7 @@ class TextPostCard extends StatelessWidget {
         children: [
           PostHeaderWidget(
             userName: displayName,
-            userAvatarUrl: memory.uploaderProfilePhotoUrl,
+            userProfilePhotoUrl: memory.uploaderProfilePhotoUrl,
             createdAt: createdAt,
             canDelete: canDelete,
             canUpdate: canUpdate,

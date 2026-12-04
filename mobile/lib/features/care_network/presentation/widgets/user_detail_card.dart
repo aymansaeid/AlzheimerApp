@@ -34,7 +34,7 @@ class UserDetailCard extends StatelessWidget {
         AvatarCircle(
           initials: _getInitials(user.fullName),
           size: 136,
-          imageUrl: user.avatarUrl,
+          imageUrl: user.profilePhotoUrl,
           backgroundColor: theme.colorScheme.surfaceContainerHighest,
           textStyle: TextStyle(
             fontSize: 44,
@@ -93,9 +93,7 @@ class UserDetailCard extends StatelessWidget {
             ),
           ),
         ],
-        if (!isPatientView &&
-            user.email != null &&
-            user.email!.isNotEmpty) ...[
+        if (!isPatientView && user.email != null && user.email!.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(
             "E-posta: ${user.email}",

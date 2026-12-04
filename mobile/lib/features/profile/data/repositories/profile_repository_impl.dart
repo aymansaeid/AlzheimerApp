@@ -38,8 +38,9 @@ class ProfileRepositoryImpl implements ProfileRepository {
       if (user.email != null || user.fullName != null) {
         final currentToken = await _secureStorage.read(key: 'jwt_token');
         if (currentToken != null && currentToken.isNotEmpty) {
-          final refreshResult =
-              await _remoteDataSource.refreshMyToken(currentToken);
+          final refreshResult = await _remoteDataSource.refreshMyToken(
+            currentToken,
+          );
           if (refreshResult != null) {
             await syncRefreshedSession(
               response: refreshResult,
@@ -105,15 +106,15 @@ class ProfileRepositoryImpl implements ProfileRepository {
 
   @override
   Future<Either<Failure, void>> removeProfilePicture(
-    String currentAvatarUrl,
+    String currentProfilePhotoUrl,
   ) async {
     try {
-      await _fileStorageRepository.deleteFile(currentAvatarUrl);
+      await _fileStorageRepository.deleteFile(currentProfilePhotoUrl);
       await _remoteDataSource.updateProfile(
         const ProfileUpdateEntity(profilePhotoUrl: ''),
       );
       await _secureStorage.delete(key: 'user_avatar_url');
-      await AppImageCacheManager.evictUrl(currentAvatarUrl);
+      await AppImageCacheManager.evictUrl(currentProfilePhotoUrl);
       return const Right(null);
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));

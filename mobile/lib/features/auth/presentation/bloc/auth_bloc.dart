@@ -36,7 +36,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) : super(AuthInitial()) {
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthRegisterRequested>(_onRegisterRequested);
-    on<AuthUserAvatarUpdated>(_onUserAvatarUpdated);
+    on<AuthProfilePhotoUpdated>(_onUserAvatarUpdated);
     on<AuthUserProfileUpdated>(_onUserProfileUpdated);
     on<AuthUserRefreshed>(_onUserRefreshed);
     on<AuthLogoutRequested>(_onLogoutRequested);
@@ -87,7 +87,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       event.fullName,
       event.phone,
       event.role,
-      avatarUrl: event.avatarUrl,
+      profilePhotoUrl: event.profilePhotoUrl,
     );
 
     result.fold(
@@ -97,14 +97,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   }
 
   void _onUserAvatarUpdated(
-    AuthUserAvatarUpdated event,
+    AuthProfilePhotoUpdated event,
     Emitter<AuthState> emit,
   ) {
     final currentState = state;
     if (currentState is AuthAuthenticated) {
       final updatedUser = currentState.user.copyWith(
-        avatarUrl: event.avatarUrl,
-        clearAvatarUrl: event.avatarUrl == null,
+        profilePhotoUrl: event.profilePhotoUrl,
+        clearProfilePhotoUrl: event.profilePhotoUrl == null,
       );
       emit(
         AuthAuthenticated(

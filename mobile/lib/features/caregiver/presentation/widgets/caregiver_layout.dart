@@ -113,8 +113,9 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
           final dashState = context.read<DashboardBloc>().state;
           if (dashState is DashboardLoaded) {
             final authState = context.read<AuthBloc>().state;
-            final currentUserId =
-                authState is AuthAuthenticated ? authState.user.id : '';
+            final currentUserId = authState is AuthAuthenticated
+                ? authState.user.id
+                : '';
             cnBloc.add(
               FetchCareNetwork(currentUserId, patients: dashState.patients),
             );
@@ -154,8 +155,9 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
       final uri = appRouter.routerDelegate.currentConfiguration.uri;
       final queryPatientId = uri.queryParameters['patientId'];
       final dashState = context.read<DashboardBloc>().state;
-      final activePatientId =
-          dashState is DashboardLoaded ? dashState.summary.patientId : null;
+      final activePatientId = dashState is DashboardLoaded
+          ? dashState.summary.patientId
+          : null;
       final path = uri.path;
       final isViewingPatientScopedScreen =
           path.startsWith('/caregiver/map') ||
@@ -232,8 +234,9 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
     if (patientId.isEmpty) return;
 
     final authState = context.read<AuthBloc>().state;
-    final currentUserId =
-        authState is AuthAuthenticated ? authState.user.id : '';
+    final currentUserId = authState is AuthAuthenticated
+        ? authState.user.id
+        : '';
 
     context.read<MemoryBloc>().add(
       RefreshMemoriesIfStale(
@@ -253,6 +256,9 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
         }
       },
       child: Scaffold(
+        appBar: AppBar(
+          toolbarHeight: 0, // AppBar'ı gizlemek için yüksekliği 0 yapıyoruz
+        ),
         body: widget.navigationShell,
         bottomNavigationBar: AppBottomNavBar(
           currentIndex: widget.navigationShell.currentIndex,
@@ -265,14 +271,17 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
             AppNavItem(icon: Icons.person, label: 'Profil'),
           ],
           onTap: (index) {
-            final wasAlreadyOnTab = index == widget.navigationShell.currentIndex;
+            final wasAlreadyOnTab =
+                index == widget.navigationShell.currentIndex;
             widget.navigationShell.goBranch(
               index,
               initialLocation: wasAlreadyOnTab,
             );
 
             if (index == 0) {
-              context.read<DashboardBloc>().add(const RefreshDashboardIfStale());
+              context.read<DashboardBloc>().add(
+                const RefreshDashboardIfStale(),
+              );
             } else if (index == 1 && !wasAlreadyOnTab) {
               String? patientId;
               final dashboardState = context.read<DashboardBloc>().state;
@@ -293,8 +302,9 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
               _refreshMemoriesIfStale();
             } else if (index == 4) {
               final authState = context.read<AuthBloc>().state;
-              final currentUserId =
-                  authState is AuthAuthenticated ? authState.user.id : '';
+              final currentUserId = authState is AuthAuthenticated
+                  ? authState.user.id
+                  : '';
               final dashboardState = context.read<DashboardBloc>().state;
               List<FollowedPatient> patients = [];
               if (dashboardState is DashboardLoaded) {

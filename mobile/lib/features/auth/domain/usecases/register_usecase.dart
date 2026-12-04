@@ -16,7 +16,7 @@ class RegisterUseCase {
     String fullName,
     String phone,
     int role, {
-    String? avatarUrl,
+    String? profilePhotoUrl,
   }) {
     return repository.register(
       email,
@@ -24,7 +24,7 @@ class RegisterUseCase {
       fullName,
       phone,
       role,
-      avatarUrl: avatarUrl,
+      profilePhotoUrl: profilePhotoUrl,
     );
   }
 }

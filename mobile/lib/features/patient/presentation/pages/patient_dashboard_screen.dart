@@ -260,7 +260,7 @@ class PatientDashboardView extends StatelessWidget {
                                       DateTime.tryParse(lovedOne.joinedAt) ??
                                       DateTime.now(),
                                   phoneNumber: lovedOne.phone,
-                                  avatarUrl: lovedOne.profilePhotoUrl,
+                                  profilePhotoUrl: lovedOne.profilePhotoUrl,
                                   relationshipType: lovedOne.relationshipType,
                                 );
                                 context.pushNamed(

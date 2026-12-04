@@ -10,7 +10,7 @@ class RemoveProfilePictureUseCase {
 
   RemoveProfilePictureUseCase(this._repository);
 
-  Future<Either<Failure, void>> call(String currentAvatarUrl) {
-    return _repository.removeProfilePicture(currentAvatarUrl);
+  Future<Either<Failure, void>> call(String currentProfilePhotoUrl) {
+    return _repository.removeProfilePicture(currentProfilePhotoUrl);
   }
 }

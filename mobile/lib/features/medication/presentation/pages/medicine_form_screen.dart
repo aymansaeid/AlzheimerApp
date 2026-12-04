@@ -34,18 +34,33 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
 
   String _selectedDosageUnit = DosageSelector.defaultUnit;
   bool _isCustomDosageUnit = false;
-  List<TimeOfDay> _selectedTimes = [const TimeOfDay(hour: 8, minute: 0)];
+  List<TimeDosageEntry> _timeEntries = [
+    const TimeDosageEntry(time: TimeOfDay(hour: 8, minute: 0)),
+  ];
   List<int> _selectedDays = [1, 2, 3, 4, 5, 6, 7];
   DateTime _startDate = DateTime.now();
   DateTime? _endDate;
   Medicine? _existingMedication;
 
+  String get _currentDefaultDosage => DosageSelector.format(
+    amount: _dosageAmountController.text,
+    unit: _isCustomDosageUnit
+        ? _customUnitController.text
+        : _selectedDosageUnit,
+  );
+
+  void _onDosageTextChanged() {
+    setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController();
-    _dosageAmountController = TextEditingController();
-    _customUnitController = TextEditingController();
+    _dosageAmountController = TextEditingController()
+      ..addListener(_onDosageTextChanged);
+    _customUnitController = TextEditingController()
+      ..addListener(_onDosageTextChanged);
     _instructionsController = TextEditingController();
 
     if (widget.medicationId != null && widget.medicationId!.isNotEmpty) {
@@ -73,32 +88,56 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
     _startDate = medicine.startDate;
     _endDate = medicine.endDate;
 
-    final parsedTimes = <TimeOfDay>[];
-    for (final rawTime in medicine.scheduleTimes) {
+    final parsedEntries = <TimeDosageEntry>[];
+    final defaultDose = medicine.dosage.trim();
+
+    void addTimeEntry(String rawTime, String? slotDosage) {
       final parts = rawTime.trim().split(':');
-      if (parts.length >= 2) {
-        final hour = int.tryParse(parts[0]);
-        final minute = int.tryParse(parts[1]);
-        if (hour != null &&
-            minute != null &&
-            hour >= 0 &&
-            hour <= 23 &&
-            minute >= 0 &&
-            minute <= 59) {
-          parsedTimes.add(TimeOfDay(hour: hour, minute: minute));
-        }
+      if (parts.length < 2) return;
+      final hour = int.tryParse(parts[0]);
+      final minute = int.tryParse(parts[1]);
+      if (hour == null ||
+          minute == null ||
+          hour < 0 ||
+          hour > 23 ||
+          minute < 0 ||
+          minute > 59) {
+        return;
+      }
+      final trimmedSlot = slotDosage?.trim() ?? '';
+      final isDifferent = trimmedSlot.isNotEmpty && trimmedSlot != defaultDose;
+      parsedEntries.add(
+        TimeDosageEntry(
+          time: TimeOfDay(hour: hour, minute: minute),
+          customDosage: isDifferent ? trimmedSlot : null,
+        ),
+      );
+    }
+
+    if (medicine.schedules.isNotEmpty) {
+      for (final schedule in medicine.schedules) {
+        addTimeEntry(schedule.time, schedule.dosage);
+      }
+    } else {
+      for (final rawTime in medicine.scheduleTimes) {
+        addTimeEntry(rawTime, null);
       }
     }
-    _selectedTimes = parsedTimes.isNotEmpty
-        ? parsedTimes
-        : [const TimeOfDay(hour: 8, minute: 0)];
+
+    _timeEntries = parsedEntries.isNotEmpty
+        ? parsedEntries
+        : [const TimeDosageEntry(time: TimeOfDay(hour: 8, minute: 0))];
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _dosageAmountController.dispose();
-    _customUnitController.dispose();
+    _dosageAmountController
+      ..removeListener(_onDosageTextChanged)
+      ..dispose();
+    _customUnitController
+      ..removeListener(_onDosageTextChanged)
+      ..dispose();
     _instructionsController.dispose();
     super.dispose();
   }
@@ -115,14 +154,14 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
         return;
       }
 
-      if (_selectedTimes.isEmpty) {
+      if (_timeEntries.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Lütfen en az bir saat ekleyin')),
         );
         return;
       }
 
-      if (_selectedTimes.length > 12) {
+      if (_timeEntries.length > 12) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Günde en fazla 12 saat eklenebilir')),
         );
@@ -150,15 +189,31 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
         }
       }
 
-      final formattedTimes = _selectedTimes.map(_toApiTime).toSet().toList()
-        ..sort();
       final trimmedName = _nameController.text.trim();
-      final trimmedDosage = DosageSelector.format(
-        amount: _dosageAmountController.text,
-        unit: _isCustomDosageUnit
-            ? _customUnitController.text
-            : _selectedDosageUnit,
-      );
+      final trimmedDosage = _currentDefaultDosage;
+      final Map<String, TimeDosageEntry> uniqueByTime = {};
+      for (final entry in _timeEntries) {
+        final apiTime = _toApiTime(entry.time);
+        if (uniqueByTime.containsKey(apiTime)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Aynı saat birden fazla kez eklenemez. Lütfen saatleri kontrol edin.',
+              ),
+            ),
+          );
+          return;
+        }
+        uniqueByTime[apiTime] = entry;
+      }
+      final formattedTimes = uniqueByTime.keys.toList()..sort();
+      final schedules = formattedTimes.map((timeKey) {
+        final custom = uniqueByTime[timeKey]?.customDosage?.trim();
+        final effective = (custom != null && custom.isNotEmpty)
+            ? custom
+            : trimmedDosage;
+        return MedicineSchedule(time: timeKey, dosage: effective);
+      }).toList();
       final rawInstructions = _instructionsController.text.trim();
       final String? trimmedInstructions = rawInstructions.isEmpty
           ? null
@@ -171,6 +226,7 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
           instructions: trimmedInstructions,
           clearInstructions: trimmedInstructions == null,
           scheduleTimes: formattedTimes,
+          schedules: schedules,
           daysOfWeek: _selectedDays,
           startDate: _startDate,
           endDate: _endDate,
@@ -185,6 +241,7 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
           dosage: trimmedDosage,
           instructions: trimmedInstructions,
           scheduleTimes: formattedTimes,
+          schedules: schedules,
           daysOfWeek: _selectedDays,
           startDate: _startDate,
           endDate: _endDate,
@@ -248,7 +305,7 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                           ),
                           const SizedBox(height: 12),
                           const Text(
-                            'Dozaj',
+                            'Varsayılan Dozaj',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -328,10 +385,11 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                           ),
                           const SizedBox(height: 8),
                           TimesSelector(
-                            selectedTimes: _selectedTimes,
-                            onChanged: (times) {
+                            entries: _timeEntries,
+                            defaultDosage: _currentDefaultDosage,
+                            onChanged: (entries) {
                               setState(() {
-                                _selectedTimes = times;
+                                _timeEntries = entries;
                               });
                             },
                           ),

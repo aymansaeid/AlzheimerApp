@@ -64,8 +64,11 @@ Future<void> syncRefreshedSession({
       await secureStorage.delete(key: 'user_phone');
     }
 
-    if (user.avatarUrl != null && user.avatarUrl!.isNotEmpty) {
-      await secureStorage.write(key: 'user_avatar_url', value: user.avatarUrl);
+    if (user.profilePhotoUrl != null && user.profilePhotoUrl!.isNotEmpty) {
+      await secureStorage.write(
+        key: 'user_avatar_url',
+        value: user.profilePhotoUrl,
+      );
     } else {
       await secureStorage.delete(key: 'user_avatar_url');
     }

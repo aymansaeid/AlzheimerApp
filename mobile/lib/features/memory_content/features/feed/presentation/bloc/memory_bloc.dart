@@ -363,7 +363,7 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
 
   void _trackMemoryUploaderAvatars(List<MemoryContent> memories) {
     for (final m in memories) {
-      AppImageCacheManager.trackAvatarUrl(
+      AppImageCacheManager.trackProfilePhotoUrl(
         m.uploaderId,
         m.uploaderProfilePhotoUrl,
       );

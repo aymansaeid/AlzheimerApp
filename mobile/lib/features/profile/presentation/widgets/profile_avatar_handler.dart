@@ -13,9 +13,10 @@ import '../bloc/profile_event.dart';
 Future<void> handleProfileAvatarTap(
   BuildContext context, {
   required String userId,
-  required String? currentAvatarUrl,
+  required String? currentProfilePhotoUrl,
 }) async {
-  final hasPhoto = currentAvatarUrl != null && currentAvatarUrl.isNotEmpty;
+  final hasPhoto =
+      currentProfilePhotoUrl != null && currentProfilePhotoUrl.isNotEmpty;
   final action = await showProfilePictureOptionsSheet(
     context,
     hasPhoto: hasPhoto,
@@ -30,7 +31,7 @@ Future<void> handleProfileAvatarTap(
         ProfilePicturePickRequested(
           source: ImageSource.camera,
           userId: userId,
-          currentAvatarUrl: currentAvatarUrl,
+          currentProfilePhotoUrl: currentProfilePhotoUrl,
         ),
       );
       break;
@@ -39,14 +40,16 @@ Future<void> handleProfileAvatarTap(
         ProfilePicturePickRequested(
           source: ImageSource.gallery,
           userId: userId,
-          currentAvatarUrl: currentAvatarUrl,
+          currentProfilePhotoUrl: currentProfilePhotoUrl,
         ),
       );
       break;
     case ProfilePictureAction.remove:
       if (hasPhoto) {
         profileBloc.add(
-          ProfilePictureRemoveRequested(currentAvatarUrl: currentAvatarUrl),
+          ProfilePictureRemoveRequested(
+            currentProfilePhotoUrl: currentProfilePhotoUrl,
+          ),
         );
       }
       break;

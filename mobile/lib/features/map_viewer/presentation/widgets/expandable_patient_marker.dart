@@ -27,7 +27,7 @@ class ExpandablePatientMarker extends StatelessWidget {
   }
 
   Widget _buildAvatar(double radius) {
-    final trimmedUrl = patient.avatarUrl?.trim();
+    final trimmedUrl = patient.profilePhotoUrl?.trim();
     final hasImage = trimmedUrl != null && trimmedUrl.isNotEmpty;
     final size = radius * 2;
     final fallback = CircleAvatar(

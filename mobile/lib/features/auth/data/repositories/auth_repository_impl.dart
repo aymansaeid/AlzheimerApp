@@ -48,10 +48,11 @@ class AuthRepositoryImpl implements AuthRepository {
           } else {
             await secureStorage.delete(key: 'user_phone');
           }
-          if (user.avatarUrl != null && user.avatarUrl!.isNotEmpty) {
+          if (user.profilePhotoUrl != null &&
+              user.profilePhotoUrl!.isNotEmpty) {
             await secureStorage.write(
               key: 'user_avatar_url',
-              value: user.avatarUrl,
+              value: user.profilePhotoUrl,
             );
           } else {
             await secureStorage.delete(key: 'user_avatar_url');
@@ -78,7 +79,7 @@ class AuthRepositoryImpl implements AuthRepository {
     String fullName,
     String phone,
     int role, {
-    String? avatarUrl,
+    String? profilePhotoUrl,
   }) async {
     try {
       final data = await remoteDataSource.register(
@@ -87,7 +88,7 @@ class AuthRepositoryImpl implements AuthRepository {
         password: password,
         role: role,
         phone: phone,
-        avatarUrl: avatarUrl,
+        profilePhotoUrl: profilePhotoUrl,
       );
 
       // Automatically log in the user using the credentials they just signed up with
@@ -101,8 +102,8 @@ class AuthRepositoryImpl implements AuthRepository {
         userJson['fullName'] = fullName;
         userJson['email'] = email;
         userJson['id'] = data['userId'] ?? data['id'] ?? '';
-        if (avatarUrl != null && avatarUrl.isNotEmpty) {
-          userJson['avatarUrl'] = avatarUrl;
+        if (profilePhotoUrl != null && profilePhotoUrl.isNotEmpty) {
+          userJson['profilePhotoUrl'] = profilePhotoUrl;
         }
 
         final user = UserModel.fromJson(userJson);
@@ -156,8 +157,9 @@ class AuthRepositoryImpl implements AuthRepository {
 
       final payload = JwtDecoder.decode(token);
 
-      final rawRole =
-          (payload[roleClaimKey] ?? 'Patient').toString().toLowerCase();
+      final rawRole = (payload[roleClaimKey] ?? 'Patient')
+          .toString()
+          .toLowerCase();
       String mappedRole = 'patient';
       if (rawRole == 'follower' || rawRole == 'caregiver' || rawRole == '1') {
         mappedRole = 'caregiver';
@@ -168,20 +170,19 @@ class AuthRepositoryImpl implements AuthRepository {
       }
 
       final storedPhone = await secureStorage.read(key: 'user_phone');
-      final storedAvatarUrl = await secureStorage.read(key: 'user_avatar_url');
+      final storedProfilePhotoUrl = await secureStorage.read(key: 'user_avatar_url');
       final payloadPhone =
           payload['phone'] ?? payload['phoneNumber'] ?? payload['phone_number'];
-      final resolvedPhone =
-          (storedPhone != null && storedPhone.isNotEmpty)
-              ? storedPhone
-              : payloadPhone?.toString();
+      final resolvedPhone = (storedPhone != null && storedPhone.isNotEmpty)
+          ? storedPhone
+          : payloadPhone?.toString();
 
       final user = UserModel(
         id: payload['sub'] ?? '',
         email: payload['email'] ?? '',
         fullName: payload['FullName'] ?? '',
         phone: resolvedPhone,
-        avatarUrl: storedAvatarUrl,
+        profilePhotoUrl: storedProfilePhotoUrl,
         role: mappedRole,
         isActive: true,
         createdAt: DateTime.now(),

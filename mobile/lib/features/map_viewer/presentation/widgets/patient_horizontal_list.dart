@@ -25,7 +25,7 @@ class PatientHorizontalList extends StatelessWidget {
   }
 
   Widget _buildAvatar(PatientEntity patient) {
-    final trimmedUrl = patient.avatarUrl?.trim();
+    final trimmedUrl = patient.profilePhotoUrl?.trim();
     final hasImage = trimmedUrl != null && trimmedUrl.isNotEmpty;
     final fallback = CircleAvatar(
       radius: 22,

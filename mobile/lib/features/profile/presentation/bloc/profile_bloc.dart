@@ -64,7 +64,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       final result = await _addProfilePictureUseCase(
         imageFile: imageFile,
         userId: event.userId,
-        currentAvatarUrl: event.currentAvatarUrl,
+        currentProfilePhotoUrl: event.currentProfilePhotoUrl,
       );
 
       result.fold(
@@ -77,7 +77,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         (newUrl) => emit(
           state.copyWith(
             isAvatarLoading: false,
-            updatedAvatarUrl: newUrl,
+            updatedProfilePhotoUrl: newUrl,
             avatarRemoved: false,
           ),
         ),
@@ -98,7 +98,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   ) async {
     emit(state.copyWith(isAvatarLoading: true, clearError: true));
 
-    final result = await _removeProfilePictureUseCase(event.currentAvatarUrl);
+    final result = await _removeProfilePictureUseCase(
+      event.currentProfilePhotoUrl,
+    );
 
     result.fold(
       (failure) => emit(
@@ -110,7 +112,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       (_) => emit(
         state.copyWith(
           isAvatarLoading: false,
-          clearUpdatedAvatarUrl: true,
+          clearUpdatedProfilePhotoUrl: true,
           avatarRemoved: true,
         ),
       ),

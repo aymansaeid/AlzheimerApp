@@ -38,21 +38,24 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
         return ProfileUpdateEntity(
           fullName: data['fullName']?.toString() ?? user.fullName,
           email: data['email']?.toString() ?? user.email,
-          phone: (data['phone'] ?? data['phoneNumber'])?.toString() ??
-              user.phone,
+          phone:
+              (data['phone'] ?? data['phoneNumber'])?.toString() ?? user.phone,
           profilePhotoUrl:
-              (data['profilePhotoUrl'] ?? data['avatarUrl'])?.toString() ??
-                  user.profilePhotoUrl,
+              (data['profilePhotoUrl'])?.toString() ?? user.profilePhotoUrl,
         );
       }
 
       return user;
     } on DioException catch (e) {
       final parsedMsg = _parseProblemDetails(e);
-      debugPrint('ProfileRemoteDataSource [updateProfile] DioException: $parsedMsg');
+      debugPrint(
+        'ProfileRemoteDataSource [updateProfile] DioException: $parsedMsg',
+      );
       throw ServerException(message: parsedMsg);
     } catch (e, stack) {
-      debugPrint('ProfileRemoteDataSource [updateProfile] Exception: $e\n$stack');
+      debugPrint(
+        'ProfileRemoteDataSource [updateProfile] Exception: $e\n$stack',
+      );
       throw ServerException(message: e.toString());
     }
   }

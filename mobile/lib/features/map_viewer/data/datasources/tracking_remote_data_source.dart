@@ -41,7 +41,7 @@ class TrackingRemoteDataSourceImpl implements TrackingRemoteDataSource {
             .map(TrackedPatientModel.fromLatestJson)
             .toList();
         for (final p in patients) {
-          AppImageCacheManager.trackAvatarUrl(p.id, p.avatarUrl);
+          AppImageCacheManager.trackProfilePhotoUrl(p.id, p.profilePhotoUrl);
         }
         return patients;
       }

@@ -72,19 +72,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               final user = authState.user;
               final initials = _getInitials(user.fullName);
               final hasPhoto =
-                  user.avatarUrl != null && user.avatarUrl!.isNotEmpty;
+                  user.profilePhotoUrl != null &&
+                  user.profilePhotoUrl!.isNotEmpty;
 
               return BlocConsumer<ProfileBloc, ProfileState>(
                 listener: (context, profileState) {
-                  if (profileState.updatedAvatarUrl != null) {
+                  if (profileState.updatedProfilePhotoUrl != null) {
                     context.read<AuthBloc>().add(
-                      AuthUserAvatarUpdated(
-                        profileState.updatedAvatarUrl,
+                      AuthProfilePhotoUpdated(
+                        profileState.updatedProfilePhotoUrl,
                       ),
                     );
                   } else if (profileState.avatarRemoved) {
                     context.read<AuthBloc>().add(
-                      const AuthUserAvatarUpdated(null),
+                      const AuthProfilePhotoUpdated(null),
                     );
                   }
 
@@ -119,7 +120,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(height: 24),
                         Center(
                           child: ProfilePictureWidget(
-                            imageUrl: user.avatarUrl,
+                            imageUrl: user.profilePhotoUrl,
                             initials: initials,
                             size: 110,
                             showAddBadge: !hasPhoto,
@@ -127,7 +128,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             onTap: () => handleProfileAvatarTap(
                               context,
                               userId: user.id,
-                              currentAvatarUrl: user.avatarUrl,
+                              currentProfilePhotoUrl: user.profilePhotoUrl,
                             ),
                           ),
                         ),

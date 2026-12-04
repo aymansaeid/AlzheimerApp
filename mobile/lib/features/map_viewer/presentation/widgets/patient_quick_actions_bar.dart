@@ -38,7 +38,7 @@ class PatientQuickActionsBar extends StatelessWidget {
   }
 
   Widget _buildAvatar() {
-    final trimmedUrl = selectedPatient.avatarUrl?.trim();
+    final trimmedUrl = selectedPatient.profilePhotoUrl?.trim();
     final hasImage = trimmedUrl != null && trimmedUrl.isNotEmpty;
     const double radius = 22;
     final fallback = CircleAvatar(
