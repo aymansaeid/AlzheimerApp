@@ -10,14 +10,11 @@ class SplashScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFFAFAFA),
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          Center(
-            child: Image.asset(
-              'assets/splash/splash_logo.png',
-              width: 240,
-              height: 240,
-              fit: BoxFit.contain,
-            ),
+          Image.asset(
+            'assets/splash/splash_screen_full.png',
+            fit: BoxFit.cover,
           ),
           Positioned(
             bottom: 64,
