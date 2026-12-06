@@ -143,12 +143,7 @@ class _FeedScreenState extends State<FeedScreen> {
 
         Widget buildScaffold(DashboardState? dashboardState) => Scaffold(
           appBar: AppBar(
-            title: Text(
-              isCaregiver ? 'Anılar' : 'Anılarım',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            elevation: 0,
-            centerTitle: false,
+            title: Text(isCaregiver ? 'Anılar' : 'Anılarım'),
           ),
           floatingActionButton: !isCaregiver
               ? null
@@ -245,16 +240,17 @@ class _FeedScreenState extends State<FeedScreen> {
                                     Icon(
                                       Icons.photo_library_outlined,
                                       size: 64,
-                                      color: Colors.grey.shade400,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant
+                                          .withValues(alpha: 0.6),
                                     ),
                                     const SizedBox(height: 16),
                                     Text(
                                       'Henüz bir anı paylaşılmamış.',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        color: Colors.grey.shade600,
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyMedium,
                                     ),
                                   ],
                                 ),

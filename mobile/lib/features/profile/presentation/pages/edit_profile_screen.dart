@@ -119,8 +119,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         appBar: AppBar(
           title: const Text('Profili Düzenle'),
           centerTitle: true,
-          backgroundColor: theme.colorScheme.surface,
-          surfaceTintColor: Colors.transparent,
         ),
         body: BlocBuilder<AuthBloc, AuthState>(
           builder: (context, authState) {

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../domain/entities/alert_entity.dart';
 
 class AlertListTile extends StatelessWidget {
@@ -224,9 +225,9 @@ class AlertListTile extends StatelessWidget {
           label: 'Güvenli Bölge İhlali',
         );
       case 2:
-        return const _AlertVisual(
+        return _AlertVisual(
           icon: Icons.medication_rounded,
-          color: Color(0xFFD97706),
+          color: theme.appColors.warning,
           label: 'İlaç Kaçırıldı',
         );
       case 3:

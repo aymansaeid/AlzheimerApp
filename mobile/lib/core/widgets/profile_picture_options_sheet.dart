@@ -52,23 +52,11 @@ Future<ProfilePictureAction?> showProfilePictureOptionsSheet(
   final theme = Theme.of(context);
   return showModalBottomSheet<ProfilePictureAction>(
     context: context,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
+    showDragHandle: true,
     builder: (ctx) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(height: 12),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.outlineVariant,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 16),
           Text(
             title,
             style: theme.textTheme.titleMedium?.copyWith(
@@ -100,7 +88,9 @@ Future<ProfilePictureAction?> showProfilePictureOptionsSheet(
               ),
               title: Text(
                 'Fotoğrafı Kaldır',
-                style: TextStyle(color: theme.colorScheme.error),
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
               ),
               onTap: () => Navigator.of(ctx).pop(ProfilePictureAction.remove),
             ),

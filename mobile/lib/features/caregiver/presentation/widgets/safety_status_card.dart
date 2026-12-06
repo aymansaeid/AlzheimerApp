@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/theme/app_theme.dart';
 
 class SafetyStatusCard extends StatelessWidget {
   final bool? isPatientSafe;
@@ -21,6 +22,7 @@ class SafetyStatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appColors = theme.appColors;
     final bool isSafe = isPatientSafe ?? true;
 
     final Color bgColor;
@@ -30,21 +32,21 @@ class SafetyStatusCard extends StatelessWidget {
     final String statusText;
 
     if (!hasLocationData) {
-      bgColor = Colors.orange.shade50;
-      accentColor = Colors.orange.shade800;
-      borderColor = Colors.orange.shade200;
+      bgColor = appColors.warningContainer;
+      accentColor = appColors.warning;
+      borderColor = appColors.warningBorder;
       statusIcon = Icons.location_searching_rounded;
       statusText = '$patientName için henüz konum verisi alınmadı.';
     } else if (isSafe) {
-      bgColor = Colors.green.shade50;
-      accentColor = Colors.green.shade800;
-      borderColor = Colors.green.shade200;
+      bgColor = appColors.successContainer;
+      accentColor = appColors.success;
+      borderColor = appColors.successBorder;
       statusIcon = Icons.verified_user_rounded;
       statusText = '$patientName güvenli bölgede.';
     } else {
-      bgColor = theme.colorScheme.errorContainer;
-      accentColor = theme.colorScheme.error;
-      borderColor = theme.colorScheme.error.withValues(alpha: 0.45);
+      bgColor = appColors.dangerContainer;
+      accentColor = appColors.danger;
+      borderColor = appColors.dangerBorder;
       statusIcon = Icons.warning_amber_rounded;
       statusText = '$patientName güvenli bölge dışında!';
     }

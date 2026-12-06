@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 
 class DatePickerGroup extends StatelessWidget {
   final DateTime startDate;
@@ -58,6 +59,7 @@ class _DatePickerItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -66,16 +68,16 @@ class _DatePickerItem extends StatelessWidget {
           children: [
             Text(
               label,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
-              ),
+              style: theme.textTheme.labelLarge?.copyWith(fontSize: 14),
             ),
             if (isOptional && date != null)
               GestureDetector(
                 onTap: () => onChanged(null),
-                child: const Icon(Icons.close, size: 16, color: Colors.red),
+                child: Icon(
+                  Icons.close,
+                  size: 16,
+                  color: theme.colorScheme.error,
+                ),
               ),
           ],
         ),
@@ -87,16 +89,6 @@ class _DatePickerItem extends StatelessWidget {
               initialDate: date ?? DateTime.now(),
               firstDate: DateTime(2020),
               lastDate: DateTime(2030),
-              builder: (context, child) {
-                return Theme(
-                  data: Theme.of(context).copyWith(
-                    colorScheme: ColorScheme.light(
-                      primary: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                  child: child!,
-                );
-              },
             );
             if (picked != null) {
               onChanged(picked);
@@ -105,9 +97,9 @@ class _DatePickerItem extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey.shade300),
-              borderRadius: BorderRadius.circular(16),
-              color: Colors.white,
+              border: Border.all(color: theme.colorScheme.outlineVariant),
+              borderRadius: AppRadius.lg,
+              color: theme.colorScheme.surface,
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -116,14 +108,15 @@ class _DatePickerItem extends StatelessWidget {
                   date != null
                       ? '${date!.day.toString().padLeft(2, '0')}/${date!.month.toString().padLeft(2, '0')}'
                       : 'Seçiniz',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: date != null ? Colors.black87 : Colors.grey.shade600,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: date != null
+                        ? theme.colorScheme.onSurface
+                        : theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 Icon(
                   Icons.calendar_today,
-                  color: Theme.of(context).colorScheme.primary,
+                  color: theme.colorScheme.primary,
                   size: 20,
                 ),
               ],

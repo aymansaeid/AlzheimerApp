@@ -52,8 +52,7 @@ class PatientSectionCard extends StatelessWidget {
                   size: 64,
                   imageUrl: patient.profilePhotoUrl,
                   backgroundColor: theme.colorScheme.primaryContainer,
-                  textStyle: TextStyle(
-                    fontSize: 24,
+                  textStyle: theme.textTheme.headlineLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: theme.colorScheme.onPrimaryContainer,
                   ),

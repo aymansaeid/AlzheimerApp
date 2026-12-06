@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -87,8 +88,13 @@ class _CaregiverSetupScreenState extends State<CaregiverSetupScreen> {
                           color: theme.colorScheme.primaryContainer,
                           shape: BoxShape.circle,
                         ),
-                        child: const Center(
-                          child: Text('👩‍⚕️', style: TextStyle(fontSize: 40)),
+                        child: Center(
+                          child: Text(
+                            '👩‍⚕️',
+                            style: theme.textTheme.displayLarge?.copyWith(
+                              fontSize: 40,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -129,22 +135,10 @@ class _CaregiverSetupScreenState extends State<CaregiverSetupScreen> {
                               newVal.copyWith(text: newVal.text.toUpperCase()),
                         ),
                       ],
-                      decoration: InputDecoration(
+                      decoration: const InputDecoration(
                         labelText: 'Davet Kodu (6 Hane)',
-                        labelStyle: theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
                         counterText: '',
-                        prefixIcon: Icon(
-                          Icons.vpn_key,
-                          color: theme.colorScheme.primary,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 18,
-                        ),
+                        prefixIcon: Icon(Icons.vpn_key),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().length != 6) {
@@ -169,18 +163,9 @@ class _CaregiverSetupScreenState extends State<CaregiverSetupScreen> {
                           });
                         }
                       },
-                      decoration: InputDecoration(
+                      decoration: const InputDecoration(
                         labelText: 'Yakınlık Derecesi',
-                        prefixIcon: Icon(
-                          Icons.people,
-                          color: theme.colorScheme.primary,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 18,
-                        ),
+                        prefixIcon: Icon(Icons.people),
                       ),
                     ),
                     const SizedBox(height: 32),
@@ -195,36 +180,16 @@ class _CaregiverSetupScreenState extends State<CaregiverSetupScreen> {
                           );
                         }
                       },
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: const Text(
-                        'Hastaya Bağlan',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      child: const Text('Hastaya Bağlan'),
                     ),
-                    SizedBox(height: 16),
+                    const SizedBox(height: 16),
                     ElevatedButton.icon(
                       onPressed: () {
                         context.read<AuthBloc>().add(
                           AuthLogoutRequested(),
                         );
                       },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.colorScheme.error,
-                        foregroundColor: theme.colorScheme.onError,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        elevation: 0,
-                      ),
+                      style: AppButtonStyles.destructiveElevated(context),
                       icon: const Icon(Icons.logout_rounded),
                       label: const Text('Çıkış Yap'),
                     ),

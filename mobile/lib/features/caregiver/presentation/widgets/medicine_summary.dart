@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../medication/domain/entities/medicine.dart';
 
 class MedicineSummary extends StatelessWidget {
@@ -90,12 +91,12 @@ class MedicineSummary extends StatelessWidget {
                     width: 46,
                     height: 46,
                     decoration: BoxDecoration(
-                      color: theme.primaryColor.withValues(alpha: 0.1),
+                      color: theme.colorScheme.primary.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       Icons.medication,
-                      color: theme.primaryColor,
+                      color: theme.colorScheme.primary,
                       size: 24,
                     ),
                   ),
@@ -133,7 +134,7 @@ class MedicineSummary extends StatelessWidget {
                           formattedTimes,
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: theme.primaryColor,
+                            color: theme.colorScheme.primary,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -145,14 +146,18 @@ class MedicineSummary extends StatelessWidget {
                             med.isActive
                                 ? Icons.check_circle_rounded
                                 : Icons.pause_circle_rounded,
-                            color: med.isActive ? Colors.green : Colors.grey,
+                            color: med.isActive
+                                ? theme.appColors.success
+                                : theme.colorScheme.onSurfaceVariant,
                             size: 14,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             med.isActive ? 'Aktif' : 'Durduruldu',
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: med.isActive ? Colors.green : Colors.grey,
+                              color: med.isActive
+                                  ? theme.appColors.success
+                                  : theme.colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.bold,
                               fontSize: 11,
                             ),

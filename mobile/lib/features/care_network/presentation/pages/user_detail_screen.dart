@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -183,7 +184,11 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.error_outline, size: 64, color: Colors.grey),
+          Icon(
+            Icons.error_outline,
+            size: 64,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 16),
           Text(
             'Kullanıcı bulunamadı veya ağdan çıkarıldı.',
@@ -248,15 +253,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                       const SizedBox(height: 24),
                       SizedBox(
                         width: double.infinity,
-                        height: 56,
                         child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: theme.colorScheme.primary,
-                            foregroundColor: theme.colorScheme.onPrimary,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
                           onPressed: () => _showTransferAdminConfirmDialog(
                             context,
                             _careNetworkBloc!,
@@ -264,40 +261,21 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                             user.fullName,
                           ),
                           icon: const Icon(Icons.admin_panel_settings),
-                          label: const Text(
-                            'Yönetici Yap',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                          label: const Text('Yönetici Yap'),
                         ),
                       ),
                       const SizedBox(height: 12),
                       SizedBox(
                         width: double.infinity,
-                        height: 56,
                         child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: theme.colorScheme.error,
-                            side: BorderSide(color: theme.colorScheme.error),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
+                          style: AppButtonStyles.destructiveOutlined(context),
                           onPressed: () => _showRemoveDialog(
                             context,
                             _careNetworkBloc!,
                             resolvedPatientId,
                             user.fullName,
                           ),
-                          child: const Text(
-                            'Bağlantıyı Kes',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                          child: const Text('Bağlantıyı Kes'),
                         ),
                       ),
                     ],
@@ -442,14 +420,16 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
             Icon(
               Icons.photo_library_outlined,
               size: 56,
-              color: Colors.grey.shade400,
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
             ),
             const SizedBox(height: 12),
             Text(
               'Henüz paylaşılmış bir anı yok.',
-              style: TextStyle(
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontSize: 15,
-                color: Colors.grey.shade600,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -476,12 +456,10 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text(
-                'Hayır',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
+              child: const Text('Hayır'),
             ),
             TextButton(
+              style: AppButtonStyles.destructiveText(context),
               onPressed: () {
                 Navigator.pop(dialogContext);
                 careNetworkBloc.add(
@@ -492,13 +470,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                 );
                 context.pop();
               },
-              child: Text(
-                'Evet, Çıkar',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              child: const Text('Evet, Çıkar'),
             ),
           ],
         );

@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 
+import '../../../../core/theme/app_theme.dart';
+
 class FollowerLocationMarker extends StatefulWidget {
   const FollowerLocationMarker({super.key});
 
@@ -76,6 +78,10 @@ class _FollowerLocationMarkerState extends State<FollowerLocationMarker>
 
   @override
   Widget build(BuildContext context) {
+    final appColors = Theme.of(context).appColors;
+    final infoColor = appColors.info;
+    final borderRingColor = appColors.onOverlay;
+
     return RepaintBoundary(
       child: SizedBox(
         width: 64,
@@ -88,7 +94,7 @@ class _FollowerLocationMarkerState extends State<FollowerLocationMarker>
               height: 44,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.blueAccent.withValues(alpha: 0.25),
+                color: infoColor.withValues(alpha: 0.25),
               ),
             ),
             if (_heading != null)
@@ -96,7 +102,10 @@ class _FollowerLocationMarkerState extends State<FollowerLocationMarker>
                 angle: _heading! * (math.pi / 180.0),
                 child: CustomPaint(
                   size: const Size(64, 64),
-                  painter: _HeadingArrowPainter(),
+                  painter: _HeadingArrowPainter(
+                    fillColor: infoColor,
+                    borderColor: borderRingColor,
+                  ),
                 ),
               ),
             Container(
@@ -104,13 +113,13 @@ class _FollowerLocationMarkerState extends State<FollowerLocationMarker>
               height: 18,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.blueAccent,
-                border: Border.all(color: Colors.white, width: 3),
-                boxShadow: const [
+                color: infoColor,
+                border: Border.all(color: borderRingColor, width: 3),
+                boxShadow: [
                   BoxShadow(
-                    color: Colors.black26,
+                    color: appColors.softShadow,
                     blurRadius: 4,
-                    offset: Offset(0, 2),
+                    offset: const Offset(0, 2),
                   ),
                 ],
               ),
@@ -123,6 +132,14 @@ class _FollowerLocationMarkerState extends State<FollowerLocationMarker>
 }
 
 class _HeadingArrowPainter extends CustomPainter {
+  final Color fillColor;
+  final Color borderColor;
+
+  const _HeadingArrowPainter({
+    required this.fillColor,
+    required this.borderColor,
+  });
+
   @override
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
@@ -138,13 +155,13 @@ class _HeadingArrowPainter extends CustomPainter {
       ..close();
 
     final borderPaint = Paint()
-      ..color = Colors.white
+      ..color = borderColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
       ..strokeJoin = StrokeJoin.round;
 
     final fillPaint = Paint()
-      ..color = Colors.blueAccent
+      ..color = fillColor
       ..style = PaintingStyle.fill;
 
     canvas.drawPath(path, borderPaint);
@@ -152,5 +169,7 @@ class _HeadingArrowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _HeadingArrowPainter oldDelegate) =>
+      oldDelegate.fillColor != fillColor ||
+      oldDelegate.borderColor != borderColor;
 }

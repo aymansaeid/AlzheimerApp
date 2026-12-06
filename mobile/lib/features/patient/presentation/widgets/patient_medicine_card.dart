@@ -30,8 +30,8 @@ class PatientMedicineCard extends StatelessWidget {
               color: theme.colorScheme.primary,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Center(
-              child: Text('💊', style: TextStyle(fontSize: 20)),
+            child: Center(
+              child: Text('💊', style: theme.textTheme.titleLarge),
             ),
           ),
           const SizedBox(width: 12),

@@ -216,12 +216,9 @@ class _RecordAudioViewState extends State<_RecordAudioView>
                                   ? () =>
                                         _submitAudio(context, state.audioPath!)
                                   : null,
-                              child: const Text(
+                              child: Text(
                                 'Gönder',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: Theme.of(context).textTheme.labelLarge,
                               ),
                             ),
                     ),

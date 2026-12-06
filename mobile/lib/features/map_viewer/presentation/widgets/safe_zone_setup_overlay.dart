@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/safe_zone_calculator.dart';
 
 class SafeZoneSetupOverlay extends StatefulWidget {
@@ -61,21 +62,21 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
   }
 
   Future<void> _openNameSheet(BuildContext context) async {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      showDragHandle: true,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (sheetContext, setSheetState) {
             return Padding(
               padding: EdgeInsets.fromLTRB(
                 20,
-                12,
+                0,
                 20,
                 20 + MediaQuery.of(sheetContext).viewInsets.bottom,
               ),
@@ -83,33 +84,18 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 14),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
                   Text(
                     widget.hasExistingSafeZone
                         ? 'Bölgeyi Güncelle'
                         : 'Güvenli Bölgeyi Adlandır',
-                    style: const TextStyle(
-                      fontSize: 17,
+                    style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '${widget.patientName} • Yarıçap: ${SafeZoneCalculator.formatRadius(widget.currentRadiusInMeters)}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Colors.grey.shade600,
-                    ),
+                    style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 14),
                   TextField(
@@ -117,20 +103,16 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
                     autofocus: !widget.hasExistingSafeZone,
                     textCapitalization: TextCapitalization.words,
                     onChanged: (_) => setSheetState(() {}),
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       hintText: 'Bölge adı (örn. Ev, Park)',
                       isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
+                      contentPadding: EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 12,
                       ),
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         Icons.label_outline,
                         size: 18,
-                        color: Colors.deepPurple,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                   ),
@@ -155,7 +137,7 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
                             );
                             setSheetState(() {});
                           },
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: AppRadius.lg,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
@@ -163,18 +145,17 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
                             ),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? Colors.deepPurple
-                                  : Colors.deepPurple.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(16),
+                                  ? colorScheme.primary
+                                  : colorScheme.primary.withValues(alpha: 0.1),
+                              borderRadius: AppRadius.lg,
                             ),
                             child: Text(
                               suggestion,
-                              style: TextStyle(
-                                fontSize: 12,
+                              style: theme.textTheme.labelSmall?.copyWith(
                                 fontWeight: FontWeight.w600,
                                 color: isSelected
-                                    ? Colors.white
-                                    : Colors.deepPurple,
+                                    ? colorScheme.onPrimary
+                                    : colorScheme.primary,
                               ),
                             ),
                           ),
@@ -194,10 +175,6 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.deepPurple,
-                            foregroundColor: Colors.white,
-                          ),
                           onPressed: () {
                             final trimmed = _nameController.text.trim();
                             Navigator.of(sheetContext).pop();
@@ -223,6 +200,10 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = theme.appColors;
+
     return Stack(
       children: [
         // 1. Üstte ince canlı yarıçap ve yönlendirme hapı
@@ -238,33 +219,32 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.96),
+                  color: colorScheme.surface.withValues(alpha: 0.96),
                   borderRadius: BorderRadius.circular(24),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
-                      color: Colors.black26,
+                      color: appColors.softShadow,
                       blurRadius: 8,
-                      offset: Offset(0, 2),
+                      offset: const Offset(0, 2),
                     ),
                   ],
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.radar,
                       size: 16,
-                      color: Colors.deepPurple,
+                      color: colorScheme.primary,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       SafeZoneCalculator.formatRadius(
                         widget.currentRadiusInMeters,
                       ),
-                      style: const TextStyle(
+                      style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                        color: Colors.deepPurple,
+                        color: colorScheme.primary,
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -273,10 +253,7 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
                         '• Haritayı kaydırıp yakınlaştırın',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade700,
-                        ),
+                        style: theme.textTheme.labelSmall,
                       ),
                     ),
                   ],
@@ -294,13 +271,13 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
               height: SafeZoneSetupOverlay.circleDiameter,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.deepPurple.withValues(alpha: 0.18),
-                border: Border.all(color: Colors.deepPurple, width: 2.5),
+                color: colorScheme.primary.withValues(alpha: 0.18),
+                border: Border.all(color: colorScheme.primary, width: 2.5),
               ),
-              child: const Center(
+              child: Center(
                 child: Icon(
                   Icons.add,
-                  color: Colors.deepPurple,
+                  color: colorScheme.primary,
                   size: 28,
                 ),
               ),
@@ -315,24 +292,17 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
           bottom: 16,
           child: Card(
             elevation: 8,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
+            shape: const RoundedRectangleBorder(borderRadius: AppRadius.lg),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
                   if (widget.hasExistingSafeZone) ...[
                     OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red,
-                        side: BorderSide(
-                          color: Colors.red.withValues(alpha: 0.5),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
+                      style: AppButtonStyles.compactOutlined(
+                        context,
+                        foregroundColor: appColors.danger,
+                        borderColor: appColors.danger.withValues(alpha: 0.5),
                       ),
                       onPressed: widget.onRemove,
                       icon: const Icon(Icons.delete_outline, size: 18),
@@ -355,10 +325,6 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.deepPurple,
-                        foregroundColor: Colors.white,
-                      ),
                       onPressed: () => _openNameSheet(context),
                       child: const FittedBox(
                         fit: BoxFit.scaleDown,

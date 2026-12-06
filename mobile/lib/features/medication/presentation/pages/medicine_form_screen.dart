@@ -292,13 +292,10 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                                 : null,
                           ),
                           const SizedBox(height: 12),
-                          const Text(
+                          Text(
                             'Varsayılan Dozaj',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
-                            ),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 12),
                           DosageSelector(
@@ -326,13 +323,10 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                           ),
                           const SizedBox(height: 12),
                           // Days Picker
-                          const Text(
+                          Text(
                             'Hangi Günler?',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
-                            ),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 8),
                           DaysSelector(
@@ -363,13 +357,10 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                           const SizedBox(height: 12),
 
                           // Time Picker
-                          const Text(
+                          Text(
                             'İlaç Saati',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
-                            ),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 8),
                           TimesSelector(
@@ -389,32 +380,18 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                             height: 60,
                             child: ElevatedButton(
                               onPressed: isSaving ? null : _saveForm,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Theme.of(
-                                  context,
-                                ).colorScheme.primary,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                elevation: 2,
-                              ),
                               child: isSaving
-                                  ? const SizedBox(
+                                  ? SizedBox(
                                       height: 24,
                                       width: 24,
                                       child: CircularProgressIndicator(
-                                        color: Colors.white,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onPrimary,
                                         strokeWidth: 2,
                                       ),
                                     )
-                                  : Text(
-                                      isEditing ? 'Güncelle' : 'Kaydet',
-                                      style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                      ),
-                                    ),
+                                  : Text(isEditing ? 'Güncelle' : 'Kaydet'),
                             ),
                           ),
                         ],
@@ -440,24 +417,7 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
       maxLines: maxLines,
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon, color: Theme.of(context).colorScheme.primary),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: Theme.of(context).colorScheme.primary,
-            width: 2,
-          ),
-        ),
-        filled: true,
-        fillColor: Colors.white,
+        prefixIcon: Icon(icon),
       ),
     );
   }

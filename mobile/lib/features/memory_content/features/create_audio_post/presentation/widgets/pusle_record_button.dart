@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 
 class PulseRecordButton extends StatefulWidget {
   final bool isRecording;
@@ -69,10 +70,10 @@ class _PulseRecordButtonState extends State<PulseRecordButton>
           height: 84,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: Colors.redAccent.shade700,
+            color: Theme.of(context).appColors.recording,
             boxShadow: [
               BoxShadow(
-                color: Colors.redAccent.withValues(
+                color: Theme.of(context).appColors.recording.withValues(
                   alpha: widget.isRecording ? 0.45 : 0.25,
                 ),
                 blurRadius: widget.isRecording ? 24 : 10,
@@ -82,7 +83,7 @@ class _PulseRecordButtonState extends State<PulseRecordButton>
           ),
           child: Icon(
             widget.isRecording ? Icons.mic : Icons.mic_none,
-            color: Colors.white,
+            color: Theme.of(context).appColors.onRecording,
             size: 38,
           ),
         ),

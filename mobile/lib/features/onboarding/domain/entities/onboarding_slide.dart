@@ -1,12 +1,14 @@
 import 'package:equatable/equatable.dart';
 import 'package:material_ui/material_ui.dart';
 
+enum OnboardingAccent { primary, error }
+
 class OnboardingSlide extends Equatable {
   final String title;
   final String subtitle;
   final String description;
   final IconData icon;
-  final Color accentColor;
+  final OnboardingAccent accent;
   final List<String> highlights;
 
   const OnboardingSlide({
@@ -14,7 +16,7 @@ class OnboardingSlide extends Equatable {
     required this.subtitle,
     required this.description,
     required this.icon,
-    required this.accentColor,
+    required this.accent,
     required this.highlights,
   });
 
@@ -24,7 +26,7 @@ class OnboardingSlide extends Equatable {
     subtitle,
     description,
     icon,
-    accentColor,
+    accent,
     highlights,
   ];
 }

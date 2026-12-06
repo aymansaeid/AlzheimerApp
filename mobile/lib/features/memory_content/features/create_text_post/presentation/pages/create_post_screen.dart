@@ -234,14 +234,11 @@ class _CreatePostViewState extends State<_CreatePostView> {
         listener: (context, state) {
           // İzin reddedildiyse dialog aç
           if (state.permissionDenied) {
-            final isCamera =
-                state.deniedPermissionSource == ImageSource.camera;
+            final isCamera = state.deniedPermissionSource == ImageSource.camera;
             showDialog(
               context: context,
               builder: (_) => PermissionDeniedDialog(
-                title: isCamera
-                    ? 'Kamera İzni Gerekli'
-                    : 'Galeri İzni Gerekli',
+                title: isCamera ? 'Kamera İzni Gerekli' : 'Galeri İzni Gerekli',
                 message: isCamera
                     ? 'Fotoğraf çekebilmek için uygulamanın kamera erişim iznine ihtiyacı var. Ayarlardan izni açabilirsiniz.'
                     : 'Gönderinize fotoğraf ekleyebilmek için uygulamanın galeriye erişim iznine ihtiyacı var. Ayarlardan izni açabilirsiniz.',
@@ -281,13 +278,15 @@ class _CreatePostViewState extends State<_CreatePostView> {
                               : null,
                           child: Text(
                             _isEditMode ? 'Kaydet' : 'Paylaş',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: canSubmit
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Colors.grey,
-                            ),
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(
+                                  color: canSubmit
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant
+                                            .withValues(alpha: 0.5),
+                                ),
                           ),
                         ),
                 ),
@@ -303,20 +302,30 @@ class _CreatePostViewState extends State<_CreatePostView> {
                     enabled: !isSubmitting,
                     onChanged: (val) =>
                         context.read<CreatePostCubit>().onTitleChanged(val),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'Başlık (Opsiyonel)',
+                      filled: false,
                       border: InputBorder.none,
-                      hintStyle: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                      hintStyle: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color:
+                                Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.6,
+                                ),
+                          ),
                     ),
-                    style: const TextStyle(
-                      fontSize: 18,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const Divider(),
+                  const SizedBox(height: 16),
                   TextField(
                     controller: _contentController,
                     enabled: !isSubmitting,
@@ -327,6 +336,10 @@ class _CreatePostViewState extends State<_CreatePostView> {
                     decoration: const InputDecoration(
                       hintText: 'Neler düşünüyorsun?',
                       border: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 8,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),

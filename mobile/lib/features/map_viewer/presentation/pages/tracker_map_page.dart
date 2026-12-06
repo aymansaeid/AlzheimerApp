@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/safe_zone_calculator.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../caregiver/presentation/bloc/dashboard_bloc.dart';
@@ -681,7 +682,9 @@ class _TrackerMapViewState extends State<_TrackerMapView>
               FlutterMap(
                 mapController: _mapController,
                 options: MapOptions(
-                  backgroundColor: const Color(0xFFECEFF1),
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerLow,
                   initialCenter: initialTarget.center,
                   initialZoom: initialTarget.zoom,
                   initialCameraFit: initialTarget.bounds != null
@@ -814,9 +817,13 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                               radius: zone.radiusInMeters,
                               useRadiusInMeter: true,
                               color: isOut
-                                  ? Colors.red.withValues(alpha: fillAlpha)
-                                  : Colors.green.withValues(alpha: fillAlpha),
-                              borderColor: isOut ? Colors.red : Colors.green,
+                                  ? Theme.of(context).appColors.danger
+                                        .withValues(alpha: fillAlpha)
+                                  : Theme.of(context).appColors.success
+                                        .withValues(alpha: fillAlpha),
+                              borderColor: isOut
+                                  ? Theme.of(context).appColors.danger
+                                  : Theme.of(context).appColors.success,
                               borderStrokeWidth: strokeWidth,
                             );
                           });
@@ -850,8 +857,12 @@ class _TrackerMapViewState extends State<_TrackerMapView>
 
                             return Marker(
                               point: patient.currentLocation!,
-                              width: 84,
-                              height: 100,
+                              width: ExpandablePatientMarker.markerWidth(
+                                patient,
+                              ),
+                              height: ExpandablePatientMarker.markerHeight(
+                                patient,
+                              ),
                               alignment: Alignment.topCenter,
                               rotate: true,
                               child: ValueListenableBuilder<double>(
@@ -985,17 +996,20 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.orange.shade50.withValues(alpha: 0.95),
-                          borderRadius: BorderRadius.circular(12),
+                          color: Theme.of(context)
+                              .appColors
+                              .warningContainer
+                              .withValues(alpha: 0.95),
+                          borderRadius: AppRadius.md,
                           border: Border.all(
-                            color: Colors.orange.shade300,
+                            color: Theme.of(context).appColors.warningBorder,
                             width: 1.5,
                           ),
-                          boxShadow: const [
+                          boxShadow: [
                             BoxShadow(
-                              color: Colors.black12,
+                              color: Theme.of(context).appColors.softShadow,
                               blurRadius: 4,
-                              offset: Offset(0, 2),
+                              offset: const Offset(0, 2),
                             ),
                           ],
                         ),
@@ -1003,18 +1017,20 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                           children: [
                             Icon(
                               Icons.warning_amber_rounded,
-                              color: Colors.orange.shade700,
+                              color: Theme.of(context).appColors.warning,
                               size: 20,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 text,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.orange.shade900,
-                                ),
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: Theme.of(
+                                        context,
+                                      ).appColors.onWarningContainer,
+                                    ),
                               ),
                             ),
                           ],
@@ -1129,8 +1145,12 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                               padding: const EdgeInsets.only(bottom: 12.0),
                               child: FloatingActionButton.small(
                                 heroTag: 'reset_north_fab',
-                                backgroundColor: Colors.white,
-                                foregroundColor: Colors.redAccent,
+                                backgroundColor: Theme.of(
+                                  context,
+                                ).colorScheme.surface,
+                                foregroundColor: Theme.of(
+                                  context,
+                                ).appColors.danger,
                                 tooltip: 'Kuzeye Döndür',
                                 onPressed: _resetNorth,
                                 child: Transform.rotate(
@@ -1147,8 +1167,8 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                       // ALTTAKİ KONUMUMA ODAKLAN (FAB) BUTONU
                       FloatingActionButton(
                         heroTag: 'center_my_location_fab',
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.blueAccent,
+                        backgroundColor: Theme.of(context).colorScheme.surface,
+                        foregroundColor: Theme.of(context).appColors.info,
                         tooltip: 'Konumuma Odaklan',
                         onPressed: () {
                           if (state.followerLocation != null) {
@@ -1173,7 +1193,9 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                   right: 88,
                   bottom: 24,
                   child: Material(
-                    color: Colors.white.withValues(alpha: 0.95),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surface.withValues(alpha: 0.95),
                     elevation: 3,
                     borderRadius: BorderRadius.circular(14),
                     child: InkWell(
@@ -1189,16 +1211,14 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                             Icon(
                               Icons.location_off_outlined,
                               size: 20,
-                              color: Colors.orange.shade700,
+                              color: Theme.of(context).appColors.warning,
                             ),
                             const SizedBox(width: 8),
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'Henüz konum bilgisi yok. Kendi konumunuzu görmek için dokunun.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(fontWeight: FontWeight.w600),
                               ),
                             ),
                           ],

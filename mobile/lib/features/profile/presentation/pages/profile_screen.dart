@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/core/theme/theme_cubit.dart';
 import 'package:mobile/core/widgets/app_snack_bar.dart';
 import 'package:mobile/core/widgets/profile_picture_widget.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_bloc.dart';
@@ -13,6 +14,7 @@ import '../bloc/profile_state.dart';
 import '../widgets/profile_action_buttons.dart';
 import '../widgets/profile_avatar_handler.dart';
 import '../widgets/profile_info_card.dart';
+import '../widgets/theme_mode_selector_sheet.dart';
 import 'edit_profile_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -56,8 +58,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
         appBar: AppBar(
           title: const Text('Profil'),
           centerTitle: true,
-          backgroundColor: theme.colorScheme.surface,
-          surfaceTintColor: Colors.transparent,
+          actions: [
+            BlocBuilder<ThemeCubit, ThemeMode>(
+              builder: (context, themeMode) {
+                final icon = switch (themeMode) {
+                  ThemeMode.light => Icons.light_mode_rounded,
+                  ThemeMode.dark => Icons.dark_mode_rounded,
+                  ThemeMode.system => Icons.brightness_auto_rounded,
+                };
+                return IconButton(
+                  tooltip: 'Tema Ayarı',
+                  icon: Icon(icon),
+                  onPressed: () => showThemeModeSelectorSheet(context),
+                );
+              },
+            ),
+            const SizedBox(width: 4),
+          ],
         ),
         body: BlocBuilder<AuthBloc, AuthState>(
           buildWhen: (previous, current) =>

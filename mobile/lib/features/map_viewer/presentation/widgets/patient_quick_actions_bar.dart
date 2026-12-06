@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/safe_zone_calculator.dart';
 import '../../../../core/widgets/app_cached_image.dart';
 import '../../domain/entities/patient_entity.dart';
@@ -37,19 +38,21 @@ class PatientQuickActionsBar extends StatelessWidget {
     return parts[0][0].toUpperCase();
   }
 
-  Widget _buildAvatar() {
+  Widget _buildAvatar(BuildContext context) {
+    final theme = Theme.of(context);
+    final infoColor = theme.appColors.info;
     final trimmedUrl = selectedPatient.profilePhotoUrl?.trim();
     final hasImage = trimmedUrl != null && trimmedUrl.isNotEmpty;
     const double radius = 22;
     final fallback = CircleAvatar(
       radius: radius,
-      backgroundColor: Colors.blueAccent.withValues(alpha: 0.15),
+      backgroundColor: infoColor.withValues(alpha: 0.15),
       child: Text(
         _getInitials(selectedPatient.name),
-        style: const TextStyle(
+        style: theme.textTheme.titleSmall?.copyWith(
           fontWeight: FontWeight.bold,
           fontSize: 15,
-          color: Colors.blueAccent,
+          color: infoColor,
         ),
       ),
     );
@@ -137,6 +140,9 @@ class PatientQuickActionsBar extends StatelessWidget {
             (z) => z?.id == focusedSafeZoneId,
             orElse: () => null,
           );
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = theme.appColors;
     final isOut = selectedPatient.isOutOfSafeZone;
 
     final Color themeColor;
@@ -144,33 +150,33 @@ class PatientQuickActionsBar extends StatelessWidget {
     final String statusText;
 
     if (zones.isEmpty) {
-      themeColor = Colors.orange;
-      statusColor = Colors.orange.shade800;
+      themeColor = appColors.warning;
+      statusColor = appColors.warning;
       statusText = 'Güvenli Bölge Tanımsız';
     } else if (isOut) {
-      themeColor = Colors.red;
-      statusColor = Colors.red;
+      themeColor = appColors.danger;
+      statusColor = appColors.danger;
       statusText = '⚠️ Bölge Dışında! • ${zones.length} bölge';
     } else {
-      themeColor = Colors.blueAccent;
-      statusColor = Colors.green.shade700;
+      themeColor = appColors.info;
+      statusColor = appColors.success;
       statusText = 'Güvenli Bölgede • ${zones.length} bölge';
     }
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: colorScheme.surface,
+        borderRadius: AppRadius.xl,
         border: Border.all(
           color: themeColor.withValues(alpha: 0.45),
           width: 1.5,
         ),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Colors.black26,
+            color: appColors.softShadow,
             blurRadius: 12,
-            offset: Offset(0, 4),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -179,7 +185,7 @@ class PatientQuickActionsBar extends StatelessWidget {
         children: [
           Row(
             children: [
-              _buildAvatar(),
+              _buildAvatar(context),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -189,9 +195,8 @@ class PatientQuickActionsBar extends StatelessWidget {
                       selectedPatient.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
-                        fontSize: 16,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -199,8 +204,7 @@ class PatientQuickActionsBar extends StatelessWidget {
                       statusText,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: statusColor,
                       ),
@@ -212,7 +216,11 @@ class PatientQuickActionsBar extends StatelessWidget {
                 onPressed: onClose,
                 tooltip: 'Kapat',
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close, size: 22, color: Colors.grey),
+                icon: Icon(
+                  Icons.close,
+                  size: 22,
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -235,27 +243,26 @@ class PatientQuickActionsBar extends StatelessWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.deepPurple.withValues(alpha: 0.08),
+                          color: colorScheme.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: Colors.deepPurple.withValues(alpha: 0.35),
+                            color: colorScheme.primary.withValues(alpha: 0.35),
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               Icons.add,
                               size: 16,
-                              color: Colors.deepPurple,
+                              color: colorScheme.primary,
                             ),
-                            SizedBox(width: 4),
+                            const SizedBox(width: 4),
                             Text(
                               'Ekle',
-                              style: TextStyle(
-                                fontSize: 12,
+                              style: theme.textTheme.labelSmall?.copyWith(
                                 fontWeight: FontWeight.w600,
-                                color: Colors.deepPurple,
+                                color: colorScheme.primary,
                               ),
                             ),
                           ],
@@ -267,9 +274,14 @@ class PatientQuickActionsBar extends StatelessWidget {
                   final zone = zones[index];
                   final isFocused = zone.id == focusedSafeZoneId;
                   final zoneBorderColor = isOut
-                      ? Colors.red.withValues(alpha: 0.35)
-                      : Colors.deepPurple.withValues(alpha: 0.28);
-                  final zoneIconColor = isOut ? Colors.red : Colors.deepPurple;
+                      ? appColors.danger.withValues(alpha: 0.35)
+                      : colorScheme.primary.withValues(alpha: 0.28);
+                  final zoneIconColor = isOut
+                      ? appColors.danger
+                      : colorScheme.primary;
+                  final zoneOnFocusedColor = isOut
+                      ? appColors.onDanger
+                      : colorScheme.onPrimary;
 
                   return InkWell(
                     onTap: () => onFocusSafeZone(zone),
@@ -294,15 +306,18 @@ class PatientQuickActionsBar extends StatelessWidget {
                           Icon(
                             Icons.radar,
                             size: 14,
-                            color: isFocused ? Colors.white : zoneIconColor,
+                            color: isFocused
+                                ? zoneOnFocusedColor
+                                : zoneIconColor,
                           ),
                           const SizedBox(width: 5),
                           Text(
                             '${zone.name} • ${SafeZoneCalculator.formatRadius(zone.radiusInMeters)}',
-                            style: TextStyle(
-                              fontSize: 12,
+                            style: theme.textTheme.labelSmall?.copyWith(
                               fontWeight: FontWeight.w600,
-                              color: isFocused ? Colors.white : zoneIconColor,
+                              color: isFocused
+                                  ? zoneOnFocusedColor
+                                  : zoneIconColor,
                             ),
                           ),
                         ],
@@ -318,11 +333,10 @@ class PatientQuickActionsBar extends StatelessWidget {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.green.shade700,
-                    side: BorderSide(
-                      color: Colors.green.withValues(alpha: 0.4),
-                    ),
+                  style: AppButtonStyles.compactOutlined(
+                    context,
+                    foregroundColor: appColors.success,
+                    borderColor: appColors.success.withValues(alpha: 0.4),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 10,
@@ -332,18 +346,17 @@ class PatientQuickActionsBar extends StatelessWidget {
                   icon: const Icon(Icons.phone, size: 18),
                   label: const FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text('Ara', style: TextStyle(fontSize: 12)),
+                    child: Text('Ara'),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.blueAccent,
-                    side: BorderSide(
-                      color: Colors.blueAccent.withValues(alpha: 0.4),
-                    ),
+                  style: AppButtonStyles.compactOutlined(
+                    context,
+                    foregroundColor: appColors.info,
+                    borderColor: appColors.info.withValues(alpha: 0.4),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 10,
@@ -353,7 +366,7 @@ class PatientQuickActionsBar extends StatelessWidget {
                   icon: const Icon(Icons.directions, size: 18),
                   label: const FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text('Yol Tarifi', style: TextStyle(fontSize: 12)),
+                    child: Text('Yol Tarifi'),
                   ),
                 ),
               ),
@@ -361,9 +374,8 @@ class PatientQuickActionsBar extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.deepPurple,
-                      foregroundColor: Colors.white,
+                    style: AppButtonStyles.compactElevated(
+                      context,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 10,
@@ -384,7 +396,6 @@ class PatientQuickActionsBar extends StatelessWidget {
                         focusedZone != null
                             ? 'Düzenle'
                             : (zones.isEmpty ? 'Safe-Zone Ekle' : 'Yeni Bölge'),
-                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
                   ),

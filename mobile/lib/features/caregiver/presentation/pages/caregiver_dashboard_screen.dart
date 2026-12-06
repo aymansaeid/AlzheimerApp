@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/widgets/section_title.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -282,7 +283,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                       ),
                       child: Text(
                         '$alertCount',
-                        style: TextStyle(
+                        style: theme.textTheme.labelSmall?.copyWith(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                           color: theme.colorScheme.onError,
@@ -438,7 +439,9 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                   minHeight: 12,
                   backgroundColor: theme.colorScheme.primaryContainer,
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    progress == 1.0 ? Colors.green : theme.colorScheme.primary,
+                    progress == 1.0
+                        ? theme.appColors.success
+                        : theme.colorScheme.primary,
                   ),
                 ),
               ),
@@ -446,16 +449,16 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
               if (progress == 1.0)
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.check_circle_outline_rounded,
-                      color: Colors.green,
+                      color: theme.appColors.success,
                       size: 16,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       'Harika! Bugünkü tüm ilaçlar alındı.',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.green,
+                        color: theme.appColors.success,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

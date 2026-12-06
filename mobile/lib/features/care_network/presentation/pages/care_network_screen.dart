@@ -468,9 +468,6 @@ class CareNetworkView extends StatelessWidget {
           builder: (context, setState) {
             final theme = Theme.of(context);
             return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
               title: const Text('Yeni Hastaya Bağlan'),
               content: Form(
                 key: formKey,
@@ -502,13 +499,10 @@ class CareNetworkView extends StatelessWidget {
                             ),
                           ),
                         ],
-                        decoration: InputDecoration(
+                        decoration: const InputDecoration(
                           labelText: 'Davet Kodu',
                           counterText: '',
-                          prefixIcon: const Icon(Icons.vpn_key),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
+                          prefixIcon: Icon(Icons.vpn_key),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().length != 6) {
@@ -533,12 +527,9 @@ class CareNetworkView extends StatelessWidget {
                             });
                           }
                         },
-                        decoration: InputDecoration(
+                        decoration: const InputDecoration(
                           labelText: 'Yakınlık Derecesi',
-                          prefixIcon: const Icon(Icons.people),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
+                          prefixIcon: Icon(Icons.people),
                         ),
                       ),
                     ],

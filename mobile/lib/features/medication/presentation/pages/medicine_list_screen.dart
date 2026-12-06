@@ -345,10 +345,11 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                           icon: const Icon(Icons.today, size: 18),
                           label: const Text('Bugüne Git'),
                           style: TextButton.styleFrom(
-                            foregroundColor: Theme.of(context).primaryColor,
+                            foregroundColor:
+                                Theme.of(context).colorScheme.primary,
                             backgroundColor: Theme.of(
                               context,
-                            ).primaryColor.withValues(alpha: 0.1),
+                            ).colorScheme.primary.withValues(alpha: 0.1),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 6,
@@ -465,8 +466,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                     if (!isAdmin) return const SizedBox.shrink();
 
                     return FloatingActionButton(
-                      backgroundColor: Theme.of(context).primaryColor,
-                      child: const Icon(Icons.add, color: Colors.white),
+                      child: const Icon(Icons.add),
                       onPressed: () async {
                         final currentPatientId = state.summary.patientId;
                         final result = await context.pushNamed<bool>(

@@ -36,7 +36,7 @@ class UserDetailCard extends StatelessWidget {
           size: 136,
           imageUrl: user.profilePhotoUrl,
           backgroundColor: theme.colorScheme.surfaceContainerHighest,
-          textStyle: TextStyle(
+          textStyle: theme.textTheme.displayLarge?.copyWith(
             fontSize: 44,
             fontWeight: FontWeight.bold,
             color: theme.colorScheme.primary,

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 
 /// A slide-to-confirm emergency SOS button to prevent accidental single-tap triggers.
 class SlideToSosButton extends StatefulWidget {
@@ -212,7 +213,7 @@ class _SlideToSosButtonState extends State<SlideToSosButton>
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.15),
+                            color: theme.appColors.softShadow,
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -241,7 +242,7 @@ class _SlideToSosButtonState extends State<SlideToSosButton>
                                 child: Center(
                                   child: Text(
                                     '!',
-                                    style: TextStyle(
+                                    style: theme.textTheme.labelMedium?.copyWith(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w900,
                                       color: errorColor,

@@ -20,6 +20,7 @@ import 'package:get_it/get_it.dart' as _i174;
 import 'package:image_cropper/image_cropper.dart' as _i184;
 import 'package:image_picker/image_picker.dart' as _i183;
 import 'package:injectable/injectable.dart' as _i526;
+import 'package:shared_preferences/shared_preferences.dart' as _i460;
 
 import '../../features/auth/data/datasources/auth_remote_data_source.dart'
     as _i107;
@@ -249,17 +250,23 @@ import '../services/audio_record_service.dart' as _i492;
 import '../services/feed_audio_coordinator.dart' as _i750;
 import '../services/media_service.dart' as _i586;
 import '../services/permission_service.dart' as _i165;
+import '../theme/theme_cubit.dart' as _i611;
+import '../theme/theme_local_data_source.dart' as _i736;
 import 'register_module.dart' as _i291;
 
 extension GetItInjectableX on _i174.GetIt {
   // initializes the registration of main-scope dependencies inside of GetIt
-  _i174.GetIt init({
+  Future<_i174.GetIt> init({
     String? environment,
     _i526.EnvironmentFilter? environmentFilter,
-  }) {
+  }) async {
     final gh = _i526.GetItHelper(this, environment, environmentFilter);
     final registerModule = _$RegisterModule();
     gh.factory<_i344.LoggingInterceptor>(() => _i344.LoggingInterceptor());
+    await gh.lazySingletonAsync<_i460.SharedPreferences>(
+      () => registerModule.sharedPreferences,
+      preResolve: true,
+    );
     gh.lazySingleton<_i361.Dio>(() => registerModule.dio);
     gh.lazySingleton<_i558.FlutterSecureStorage>(
       () => registerModule.secureStorage,
@@ -315,6 +322,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i492.AudioRecordService>(
       () => _i492.AudioRecordServiceImpl(),
+    );
+    gh.lazySingleton<_i736.ThemeLocalDataSource>(
+      () => _i736.ThemeLocalDataSourceImpl(gh<_i460.SharedPreferences>()),
     );
     gh.lazySingleton<_i485.CareNetworkRemoteDataSource>(
       () => _i485.CareNetworkRemoteDataSourceImpl(gh<_i361.Dio>()),
@@ -378,6 +388,9 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i165.PermissionService>(),
       ),
     );
+    gh.lazySingleton<_i611.ThemeCubit>(
+      () => _i611.ThemeCubit(gh<_i736.ThemeLocalDataSource>()),
+    );
     gh.lazySingleton<_i787.AuthRepository>(
       () => _i153.AuthRepositoryImpl(
         gh<_i107.AuthRemoteDataSource>(),
@@ -401,14 +414,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i558.FlutterSecureStorage>(),
       ),
     );
-    gh.lazySingleton<_i667.DioClient>(
-      () => _i667.DioClient(
-        gh<_i361.Dio>(),
-        gh<_i745.AuthInterceptor>(),
-        gh<_i693.ConnectivityInterceptor>(),
-        gh<_i344.LoggingInterceptor>(),
-      ),
-    );
     gh.lazySingleton<_i83.CareNetworkRepository>(
       () => _i517.CareNetworkRepositoryImpl(
         gh<_i485.CareNetworkRemoteDataSource>(),
@@ -423,12 +428,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i1048.MedicineLogRepository>(
       () => _i370.MedicineLogRepositoryImpl(
         gh<_i640.MedicineLogRemoteDataSource>(),
-      ),
-    );
-    gh.lazySingleton<_i586.MediaService>(
-      () => _i586.MediaServiceImpl(
-        gh<_i183.ImagePicker>(),
-        gh<_i184.ImageCropper>(),
       ),
     );
     gh.lazySingleton<_i506.CreateMemoryUseCase>(
@@ -454,6 +453,14 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i558.FlutterSecureStorage>(),
       ),
     );
+    gh.lazySingleton<_i667.DioClient>(
+      () => _i667.DioClient(
+        gh<_i361.Dio>(),
+        gh<_i745.AuthInterceptor>(),
+        gh<_i693.ConnectivityInterceptor>(),
+        gh<_i344.LoggingInterceptor>(),
+      ),
+    );
     gh.lazySingleton<_i417.GenerateInviteUseCase>(
       () => _i417.GenerateInviteUseCase(gh<_i83.CareNetworkRepository>()),
     );
@@ -475,10 +482,11 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i558.FlutterSecureStorage>(),
       ),
     );
-    gh.factory<_i410.CreatePostCubit>(
-      () => _i410.CreatePostCubit(
-        gh<_i165.PermissionService>(),
-        gh<_i586.MediaService>(),
+    gh.lazySingleton<_i586.MediaService>(
+      () => _i586.MediaServiceImpl(
+        gh<_i183.ImagePicker>(),
+        gh<_i184.ImageCropper>(),
+        gh<_i611.ThemeCubit>(),
       ),
     );
     gh.lazySingleton<_i418.UpdateMemoryUseCase>(
@@ -689,6 +697,12 @@ extension GetItInjectableX on _i174.GetIt {
         deleteAlert: gh<_i868.DeleteAlert>(),
         deleteAllAlerts: gh<_i397.DeleteAllAlerts>(),
         notificationService: gh<_i105.NotificationService>(),
+      ),
+    );
+    gh.factory<_i410.CreatePostCubit>(
+      () => _i410.CreatePostCubit(
+        gh<_i165.PermissionService>(),
+        gh<_i586.MediaService>(),
       ),
     );
     gh.lazySingleton<_i797.AuthBloc>(

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 
 class GeofenceAlertScreen extends StatefulWidget {
@@ -153,8 +154,11 @@ class _GeofenceAlertScreenState extends State<GeofenceAlertScreen>
               shape: BoxShape.circle,
               border: Border.all(color: theme.colorScheme.error, width: 3),
             ),
-            child: const Center(
-              child: Text('📍', style: TextStyle(fontSize: 36)),
+            child: Center(
+              child: Text(
+                '📍',
+                style: theme.textTheme.displayLarge?.copyWith(fontSize: 36),
+              ),
             ),
           ),
         ),
@@ -274,10 +278,7 @@ class _GeofenceAlertScreenState extends State<GeofenceAlertScreen>
           width: double.infinity,
           child: ElevatedButton.icon(
             onPressed: widget.onCallPatient,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: theme.colorScheme.onError,
-            ),
+            style: AppButtonStyles.destructiveElevated(context),
             icon: const Icon(Icons.phone_rounded),
             label: const Text('Hemen Ara'),
           ),
@@ -287,10 +288,7 @@ class _GeofenceAlertScreenState extends State<GeofenceAlertScreen>
           width: double.infinity,
           child: OutlinedButton.icon(
             onPressed: widget.onOpenLiveMap,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: theme.colorScheme.error,
-              side: BorderSide(color: theme.colorScheme.error, width: 2),
-            ),
+            style: AppButtonStyles.destructiveOutlined(context),
             icon: const Icon(Icons.map_rounded),
             label: const Text('Canlı Haritada Takip Et'),
           ),
@@ -300,7 +298,9 @@ class _GeofenceAlertScreenState extends State<GeofenceAlertScreen>
           onPressed: widget.onDismissAlert,
           child: Text(
             'Uyarıyı Kapat',
-            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ],

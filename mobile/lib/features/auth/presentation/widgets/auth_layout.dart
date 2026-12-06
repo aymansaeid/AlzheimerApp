@@ -31,7 +31,9 @@ class AuthLayout extends StatelessWidget {
               title: titleInAppBar
                   ? Text(
                       title,
-                      style: TextStyle(color: theme.colorScheme.primary),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
                     )
                   : null,
               centerTitle: true,
@@ -60,15 +62,14 @@ class AuthLayout extends StatelessWidget {
                 const SizedBox(height: 4),
                 Center(
                   child: Container(
-                    width: 240,
+                    width: 400,
                     height: 240,
                     clipBehavior: Clip.antiAlias,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
                     ),
                     child: Image.asset(
-                      'assets/icon/app_icon.png',
+                      'assets/icon/app_icon_foreground.png',
                       fit: BoxFit.cover,
                     ),
                   ),

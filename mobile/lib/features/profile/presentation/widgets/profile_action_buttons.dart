@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 
 class ProfileActionButtons extends StatelessWidget {
   final VoidCallback onEditProfile;
@@ -14,8 +15,6 @@ class ProfileActionButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0),
       child: Column(
@@ -24,14 +23,6 @@ class ProfileActionButtons extends StatelessWidget {
             width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: onEditProfile,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: theme.colorScheme.primary,
-                side: BorderSide(color: theme.colorScheme.primary, width: 1.5),
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
               icon: const Icon(Icons.edit_outlined),
               label: const Text('Profili Düzenle'),
             ),
@@ -41,20 +32,15 @@ class ProfileActionButtons extends StatelessWidget {
             width: double.infinity,
             child: ElevatedButton(
               onPressed: isLoggingOut ? null : onLogout,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.colorScheme.error,
-                foregroundColor: theme.colorScheme.onError,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                elevation: 0,
-              ),
+              style: AppButtonStyles.destructiveElevated(context),
               child: isLoggingOut
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 24,
                       height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Theme.of(context).colorScheme.onError,
+                      ),
                     )
                   : const Row(
                       mainAxisAlignment: MainAxisAlignment.center,

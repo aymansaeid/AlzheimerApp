@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 
 class RecordTimerDisplay extends StatelessWidget {
   final Duration duration;
@@ -18,6 +19,9 @@ class RecordTimerDisplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final recordingColor = theme.appColors.recording;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -28,8 +32,8 @@ class RecordTimerDisplay extends StatelessWidget {
               Container(
                 width: 10,
                 height: 10,
-                decoration: const BoxDecoration(
-                  color: Colors.redAccent,
+                decoration: BoxDecoration(
+                  color: recordingColor,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -37,10 +41,10 @@ class RecordTimerDisplay extends StatelessWidget {
             ],
             Text(
               _format(duration),
-              style: const TextStyle(
+              style: theme.textTheme.displayLarge?.copyWith(
                 fontSize: 44,
                 fontWeight: FontWeight.w300,
-                fontFeatures: [FontFeature.tabularFigures()],
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
@@ -48,9 +52,10 @@ class RecordTimerDisplay extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           isRecording ? 'Kayıt Yapılıyor...' : 'Kayda Hazır',
-          style: TextStyle(
-            fontSize: 13,
-            color: isRecording ? Colors.redAccent : Colors.grey.shade600,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: isRecording
+                ? recordingColor
+                : theme.colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w500,
           ),
         ),

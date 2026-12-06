@@ -117,9 +117,9 @@ class _AudioPreviewCardState extends State<AudioPreviewCard> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline,
-                    color: Colors.redAccent,
+                    color: Theme.of(context).colorScheme.error,
                   ),
                   onPressed: widget.onDiscard,
                   tooltip: 'Kaydı Sil',
@@ -137,11 +137,11 @@ class _AudioPreviewCardState extends State<AudioPreviewCard> {
                           ? Duration(milliseconds: _dragValue.toInt())
                           : widget.position,
                     ),
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    style: Theme.of(context).textTheme.labelSmall,
                   ),
                   Text(
                     _format(widget.total),
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    style: Theme.of(context).textTheme.labelSmall,
                   ),
                 ],
               ),

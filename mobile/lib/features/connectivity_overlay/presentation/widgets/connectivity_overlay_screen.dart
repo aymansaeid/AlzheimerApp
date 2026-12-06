@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_snack_bar.dart';
 
 class ConnectivityOverlayScreen extends StatelessWidget {
@@ -16,7 +17,7 @@ class ConnectivityOverlayScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const accentColor = Color(0xFFD97706);
+    final accentColor = theme.appColors.warning;
 
     return PopScope(
       canPop: false,
@@ -38,10 +39,9 @@ class ConnectivityOverlayScreen extends StatelessWidget {
                         color: accentColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: const Text(
+                      child: Text(
                         'Bağlantı Kontrolü',
-                        style: TextStyle(
-                          fontSize: 13,
+                        style: theme.textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: accentColor,
                         ),
@@ -69,7 +69,7 @@ class ConnectivityOverlayScreen extends StatelessWidget {
                               width: 2,
                             ),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.wifi_off_rounded,
                             size: 42,
                             color: accentColor,
@@ -95,7 +95,7 @@ class ConnectivityOverlayScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      const _ConnectivityBulletCard(
+                      _ConnectivityBulletCard(
                         icon: Icons.router_rounded,
                         title: 'Gerçek Erişim Kontrolü',
                         subtitle:
@@ -103,7 +103,7 @@ class ConnectivityOverlayScreen extends StatelessWidget {
                         accentColor: accentColor,
                       ),
                       const SizedBox(height: 12),
-                      const _ConnectivityBulletCard(
+                      _ConnectivityBulletCard(
                         icon: Icons.layers_rounded,
                         title: 'Kaldığınız Yerden Devam',
                         subtitle:
@@ -144,7 +144,7 @@ class ConnectivityOverlayScreen extends StatelessWidget {
                                 }
                               },
                         child: isChecking
-                            ? const Row(
+                            ? Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   SizedBox(
@@ -152,11 +152,11 @@ class ConnectivityOverlayScreen extends StatelessWidget {
                                     height: 18,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: Colors.white,
+                                      color: theme.colorScheme.onPrimary,
                                     ),
                                   ),
-                                  SizedBox(width: 10),
-                                  Text('Bağlantı Kontrol Ediliyor...'),
+                                  const SizedBox(width: 10),
+                                  const Text('Bağlantı Kontrol Ediliyor...'),
                                 ],
                               )
                             : const Text('Tekrar Dene'),
@@ -165,14 +165,12 @@ class ConnectivityOverlayScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     OutlinedButton(
                       onPressed: isChecking ? null : onOpenSettings,
-                      style: OutlinedButton.styleFrom(
+                      style: AppButtonStyles.compactOutlined(
+                        context,
+                        foregroundColor: theme.colorScheme.onSurface,
+                        borderColor: theme.colorScheme.outlineVariant,
                         minimumSize: const Size(64, 52),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        side: BorderSide(
-                          color: theme.colorScheme.outlineVariant,
-                        ),
+                        borderRadius: AppRadius.lg,
                       ),
                       child: const Text('Ağ Ayarlarını Aç'),
                     ),

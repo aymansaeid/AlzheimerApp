@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../domain/entities/followed_patient.dart';
 
@@ -36,14 +37,14 @@ class PatientSelector extends StatelessWidget {
           final patient = patients[index];
           final isSelected = patient.patientId == selectedPatientId;
 
-          // HASTA SEÇİLDİĞİNDE YEŞİL YAPMA KURALI
+          final appColors = theme.appColors;
           final cardColor = isSelected
-              ? Colors.green.shade600
+              ? appColors.success
               : theme.colorScheme.surfaceContainerHighest.withValues(
                   alpha: 0.5,
                 );
           final textColor = isSelected
-              ? Colors.white
+              ? appColors.onSuccess
               : theme.colorScheme.onSurface;
           final borderSide = isSelected
               ? BorderSide.none
@@ -74,15 +75,15 @@ class PatientSelector extends StatelessWidget {
                         size: 64,
                         imageUrl: patient.profilePhotoUrl,
                         backgroundColor: isSelected
-                            ? Colors.white.withValues(alpha: 0.2)
+                            ? appColors.onSuccess.withValues(alpha: 0.2)
                             : theme.colorScheme.primary.withValues(
                                 alpha: 0.1,
                               ),
-                        textStyle: TextStyle(
+                        textStyle: theme.textTheme.titleLarge?.copyWith(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
                           color: isSelected
-                              ? Colors.white
+                              ? appColors.onSuccess
                               : theme.colorScheme.primary,
                         ),
                       ),

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 
 class _MapAppOption {
@@ -193,32 +194,18 @@ class MapAppPicker {
     return showModalBottomSheet<_MapAppOption>(
       context: context,
       useSafeArea: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      showDragHandle: true,
       builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
         return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const Text(
+              Text(
                 'Yol Tarifi Uygulaması Seçin',
-                style: TextStyle(
-                  fontSize: 17,
+                style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -228,10 +215,7 @@ class MapAppPicker {
                   destinationName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.grey.shade600,
-                  ),
+                  style: theme.textTheme.bodySmall,
                 ),
               ],
               const SizedBox(height: 12),
@@ -241,28 +225,26 @@ class MapAppPicker {
                     horizontal: 6,
                     vertical: 2,
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                  shape: const RoundedRectangleBorder(borderRadius: AppRadius.md),
                   leading: Container(
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: option.color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
+                      color: option.color.withValues(alpha: 0.14),
+                      borderRadius: AppRadius.md,
                     ),
                     child: Icon(option.icon, color: option.color, size: 22),
                   ),
                   title: Text(
                     option.name,
-                    style: const TextStyle(
-                      fontSize: 15,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurface,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   trailing: Icon(
                     Icons.chevron_right,
-                    color: Colors.grey.shade500,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                   onTap: () => Navigator.of(sheetContext).pop(option),
                 ),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 
 import '../../domain/entities/permission_guard_snapshot.dart';
 
@@ -30,6 +31,7 @@ class PermissionOverlayScreen extends StatelessWidget {
       type: blocking,
       role: snapshot.role,
       isPermanentlyDenied: snapshot.isCurrentPermanentlyDenied,
+      colorScheme: theme.colorScheme,
     );
 
     final roleLabel = snapshot.role == UserPermissionRole.patient
@@ -79,11 +81,12 @@ class PermissionOverlayScreen extends StatelessWidget {
                           vertical: 8,
                         ),
                       ),
-                      child: const Text(
+                      child: Text(
                         'Çıkış Yap',
-                        style: TextStyle(
+                        style: theme.textTheme.labelLarge?.copyWith(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -218,12 +221,12 @@ class PermissionOverlayScreen extends StatelessWidget {
                     ElevatedButton(
                       onPressed: isRequesting ? null : onPrimaryAction,
                       child: isRequesting
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 24,
                               height: 24,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.5,
-                                color: Colors.white,
+                                color: theme.colorScheme.onPrimary,
                               ),
                             )
                           : Text(content.primaryButtonLabel),
@@ -233,14 +236,12 @@ class PermissionOverlayScreen extends StatelessWidget {
                       onPressed: (isChecking || isRequesting)
                           ? null
                           : onRecheck,
-                      style: OutlinedButton.styleFrom(
+                      style: AppButtonStyles.compactOutlined(
+                        context,
+                        foregroundColor: theme.colorScheme.onSurface,
+                        borderColor: theme.colorScheme.outlineVariant,
                         minimumSize: const Size(64, 52),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        side: BorderSide(
-                          color: theme.colorScheme.outlineVariant,
-                        ),
+                        borderRadius: AppRadius.lg,
                       ),
                       child: isChecking
                           ? Row(
@@ -300,8 +301,7 @@ class _HeaderPill extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(
-          fontSize: 13,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
           fontWeight: FontWeight.w700,
           color: foregroundColor,
         ),
@@ -413,12 +413,13 @@ class _PermissionContent {
     required RequiredPermissionType type,
     required UserPermissionRole role,
     required bool isPermanentlyDenied,
+    required ColorScheme colorScheme,
   }) {
     switch (type) {
       case RequiredPermissionType.locationService:
-        return const _PermissionContent(
+        return _PermissionContent(
           icon: Icons.location_off_rounded,
-          accentColor: Color(0xFFD85A30),
+          accentColor: colorScheme.error,
           title: 'Konum Servisi Kapalı',
           description:
               'Güvenliğiniz için telefonunuzun konum servisinin (GPS) açık olması gerekmektedir.',
@@ -442,7 +443,7 @@ class _PermissionContent {
       case RequiredPermissionType.locationForeground:
         return _PermissionContent(
           icon: Icons.my_location_rounded,
-          accentColor: const Color(0xFF1D9E75),
+          accentColor: colorScheme.primary,
           title: 'Konum İzni Gerekli',
           description:
               'Güvenli alan kontrollerinin yapılabilmesi ve konumunuzun korunabilmesi için konum izni vermeniz gerekir.',
@@ -468,7 +469,7 @@ class _PermissionContent {
       case RequiredPermissionType.locationAlways:
         return _PermissionContent(
           icon: Icons.share_location_rounded,
-          accentColor: const Color(0xFF1D9E75),
+          accentColor: colorScheme.primary,
           title: 'Arka Plan Konum İzni Gerekli',
           description:
               'Uygulama kapalıyken veya ekran kilitliyken de güvenliğinizin korunması için konum iznini "Her Zaman" olarak seçmeniz gerekir.',
@@ -496,7 +497,7 @@ class _PermissionContent {
         final isPatient = role == UserPermissionRole.patient;
         return _PermissionContent(
           icon: Icons.notifications_active_rounded,
-          accentColor: const Color(0xFFD85A30),
+          accentColor: colorScheme.error,
           title: 'Bildirim İzni Zorunludur',
           description: isPatient
               ? 'İlaç saatlerinizi kaçırmamanız ve acil durum uyarılarını alabilmeniz için bildirim izni gereklidir.'

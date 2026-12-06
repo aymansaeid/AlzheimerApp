@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_cached_image.dart';
 
 class PostImagePickerSection extends StatelessWidget {
@@ -47,11 +48,15 @@ class PostImagePickerSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: CircleAvatar(
-              backgroundColor: Colors.black54,
+              backgroundColor: Theme.of(context).appColors.overlaySurface,
               radius: 16,
               child: IconButton(
                 padding: EdgeInsets.zero,
-                icon: const Icon(Icons.close, color: Colors.white, size: 18),
+                icon: Icon(
+                  Icons.close,
+                  color: Theme.of(context).appColors.onOverlay,
+                  size: 18,
+                ),
                 onPressed: onRemoveImage,
               ),
             ),
@@ -92,10 +97,8 @@ class PostImagePickerSection extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(
                     'Görsel seçiliyor...',
-                    style: TextStyle(
-                      fontSize: 13,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w500,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -111,10 +114,8 @@ class PostImagePickerSection extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     'Fotoğraf Ekle (Opsiyonel)',
-                    style: TextStyle(
-                      fontSize: 13,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w500,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],

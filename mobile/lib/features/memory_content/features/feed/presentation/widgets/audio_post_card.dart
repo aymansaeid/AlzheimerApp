@@ -420,10 +420,10 @@ class _AudioPostCardState extends State<AudioPostCard> {
                                         : _lastDisplayedPosition;
                                     return Text(
                                       '${_formatDuration(displayedDuration)} / ${_formatDuration(total)}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.grey.shade600,
-                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(fontSize: 11),
                                     );
                                   },
                                 ),
@@ -536,10 +536,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
             alignment: Alignment.centerRight,
             child: Text(
               '${_formatDuration(displayedDuration)} / ${_formatDuration(total)}',
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.grey.shade600,
-              ),
+              style: theme.textTheme.labelSmall?.copyWith(fontSize: 11),
             ),
           ),
         ),

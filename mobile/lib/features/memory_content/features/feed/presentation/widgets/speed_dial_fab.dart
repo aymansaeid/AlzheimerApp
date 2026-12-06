@@ -78,9 +78,7 @@ class _SpeedDialFabState extends State<SpeedDialFab>
                   ),
                   child: Text(
                     label,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),

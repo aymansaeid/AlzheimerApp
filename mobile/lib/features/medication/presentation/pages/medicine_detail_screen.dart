@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_snack_bar.dart';
 import 'package:mobile/features/medication/presentation/bloc/medicine_state.dart';
 import 'package:mobile/features/medication/domain/entities/medicine.dart';
@@ -77,10 +78,8 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
         }
 
         return Scaffold(
-          backgroundColor: Colors.grey[50], // Soft background
           appBar: AppBar(
             title: const Text('İlaç Detayı'),
-            elevation: 0,
           ),
           body: BlocConsumer<MedicineBloc, MedicineState>(
             listener: (context, state) {
@@ -212,22 +211,26 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                               height: 120,
                               decoration: BoxDecoration(
                                 color: medication.status == 2
-                                    ? Colors.red.shade50
-                                    : Colors.white,
+                                    ? Theme.of(context).appColors.dangerContainer
+                                    : Theme.of(context).colorScheme.surface,
                                 shape: BoxShape.circle,
                                 border: medication.status == 2
                                     ? Border.all(
-                                        color: Colors.red.shade300,
+                                        color: Theme.of(
+                                          context,
+                                        ).appColors.dangerBorder,
                                         width: 2,
                                       )
-                                    : null,
+                                    : Border.all(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.outlineVariant,
+                                      ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withValues(
-                                      alpha: 0.05,
-                                    ),
+                                    color: Theme.of(context).appColors.softShadow,
                                     blurRadius: 15,
-                                    spreadRadius: 5,
+                                    spreadRadius: 2,
                                   ),
                                 ],
                               ),
@@ -237,8 +240,8 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                                     : Icons.medication,
                                 size: 64,
                                 color: medication.status == 2
-                                    ? Colors.red.shade700
-                                    : Theme.of(context).primaryColor,
+                                    ? Theme.of(context).appColors.danger
+                                    : Theme.of(context).colorScheme.primary,
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -246,11 +249,8 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                             // Name
                             Text(
                               matchedMedicine?.name ?? medication.medicineName,
-                              style: const TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black87,
-                              ),
+                              style: Theme.of(context).textTheme.displaySmall
+                                  ?.copyWith(fontSize: 28),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 24),
@@ -301,17 +301,13 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                                 width: double.infinity,
                                 padding: const EdgeInsets.all(20),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(20),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.05,
-                                      ),
-                                      blurRadius: 15,
-                                      spreadRadius: 2,
-                                    ),
-                                  ],
+                                  color: Theme.of(context).colorScheme.surface,
+                                  borderRadius: AppRadius.xl,
+                                  border: Border.all(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.outlineVariant,
+                                  ),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,27 +316,29 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                                       children: [
                                         Icon(
                                           Icons.info_outline,
-                                          color: Theme.of(context).primaryColor,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.primary,
                                         ),
                                         const SizedBox(width: 8),
-                                        const Text(
+                                        Text(
                                           'Kullanım Talimatı',
-                                          style: TextStyle(
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.black87,
-                                          ),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
                                         ),
                                       ],
                                     ),
                                     const SizedBox(height: 12),
                                     Text(
                                       instructions,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        color: Colors.black54,
-                                        height: 1.4,
-                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(height: 1.4),
                                     ),
                                   ],
                                 ),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import 'dosage_selector.dart';
 
 class TimeDosageEntry {
@@ -42,10 +43,7 @@ class TimesSelector extends StatelessWidget {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      showDragHandle: true,
       builder: (sheetContext) {
         return _DosageOverrideSheet(
           entry: entry,
@@ -120,9 +118,11 @@ class TimesSelector extends StatelessWidget {
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade300),
-                      borderRadius: BorderRadius.circular(16),
-                      color: Colors.white,
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                      borderRadius: AppRadius.lg,
+                      color: Theme.of(context).colorScheme.surface,
                     ),
                     child: Row(
                       children: [
@@ -157,10 +157,8 @@ class TimesSelector extends StatelessWidget {
                                 const SizedBox(width: 8),
                                 Text(
                                   entry.time.format(context),
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w500),
                                 ),
                               ],
                             ),
@@ -178,12 +176,16 @@ class TimesSelector extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: isCustomized
                                   ? primaryColor.withValues(alpha: 0.12)
-                                  : Colors.grey.shade100,
+                                  : Theme.of(
+                                      context,
+                                    ).colorScheme.surfaceContainerLow,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
                                 color: isCustomized
                                     ? primaryColor
-                                    : Colors.grey.shade300,
+                                    : Theme.of(
+                                        context,
+                                      ).colorScheme.outlineVariant,
                               ),
                             ),
                             child: Row(
@@ -191,15 +193,17 @@ class TimesSelector extends StatelessWidget {
                               children: [
                                 Text(
                                   effectiveDosage,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: isCustomized
-                                        ? FontWeight.bold
-                                        : FontWeight.w500,
-                                    color: isCustomized
-                                        ? primaryColor
-                                        : Colors.black87,
-                                  ),
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        fontWeight: isCustomized
+                                            ? FontWeight.bold
+                                            : FontWeight.w500,
+                                        color: isCustomized
+                                            ? primaryColor
+                                            : Theme.of(
+                                                context,
+                                              ).colorScheme.onSurface,
+                                      ),
                                 ),
                                 const SizedBox(width: 4),
                                 Icon(
@@ -207,7 +211,9 @@ class TimesSelector extends StatelessWidget {
                                   size: 14,
                                   color: isCustomized
                                       ? primaryColor
-                                      : Colors.black54,
+                                      : Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
                                 ),
                               ],
                             ),
@@ -220,9 +226,9 @@ class TimesSelector extends StatelessWidget {
                 if (entries.length > 1) ...[
                   const SizedBox(width: 8),
                   IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.remove_circle_outline,
-                      color: Colors.red,
+                      color: Theme.of(context).colorScheme.error,
                     ),
                     onPressed: () {
                       final newList = List<TimeDosageEntry>.from(entries);
@@ -242,11 +248,8 @@ class TimesSelector extends StatelessWidget {
               newList.add(TimeDosageEntry(time: _nextDefaultTime()));
               onChanged(newList);
             },
-            icon: Icon(Icons.add, color: primaryColor),
-            label: Text(
-              'Saat Ekle',
-              style: TextStyle(color: primaryColor),
-            ),
+            icon: const Icon(Icons.add),
+            label: const Text('Saat Ekle'),
           ),
       ],
     );
@@ -299,12 +302,12 @@ class _DosageOverrideSheetState extends State<_DosageOverrideSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final primaryColor = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
-        12,
+        0,
         20,
         MediaQuery.of(context).viewInsets.bottom + 24,
       ),
@@ -314,32 +317,16 @@ class _DosageOverrideSheetState extends State<_DosageOverrideSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
             Text(
               '${widget.entry.time.format(context)} Dozajı',
-              style: const TextStyle(
-                fontSize: 18,
+              style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
-                color: Colors.black87,
               ),
             ),
             const SizedBox(height: 4),
             Text(
               'Bu saate özel farklı bir dozaj belirleyebilirsiniz.',
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.grey.shade600,
-              ),
+              style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 16),
             DosageSelector(
@@ -364,12 +351,6 @@ class _DosageOverrideSheetState extends State<_DosageOverrideSheet> {
                         widget.onApply(null);
                         Navigator.of(context).pop();
                       },
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
                       child: const Text('Varsayılana Dön'),
                     ),
                   ),
@@ -392,20 +373,7 @@ class _DosageOverrideSheetState extends State<_DosageOverrideSheet> {
                       widget.onApply(matchesDefault ? null : formatted);
                       Navigator.of(context).pop();
                     },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      'Uygula',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    child: const Text('Uygula'),
                   ),
                 ),
               ],

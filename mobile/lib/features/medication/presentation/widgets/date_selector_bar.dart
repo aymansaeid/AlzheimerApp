@@ -49,7 +49,9 @@ class DateSelectorBar extends StatelessWidget {
         itemCount: dates.length,
         itemBuilder: (context, index) {
           final date = dates[index];
-          final primaryColor = Theme.of(context).primaryColor;
+          final theme = Theme.of(context);
+          final colorScheme = theme.colorScheme;
+          final primaryColor = colorScheme.primary;
           final isSelected =
               date.year == selectedDate.year &&
               date.month == selectedDate.month &&
@@ -66,20 +68,20 @@ class DateSelectorBar extends StatelessWidget {
             backgroundColor = primaryColor;
             borderColor = primaryColor;
             borderWidth = 1.0;
-            dayNameColor = Colors.white;
-            dayNumberColor = Colors.white;
+            dayNameColor = colorScheme.onPrimary;
+            dayNumberColor = colorScheme.onPrimary;
           } else if (isToday) {
-            backgroundColor = primaryColor.withValues(alpha: 0.12);
-            borderColor = primaryColor.withValues(alpha: 0.45);
+            backgroundColor = primaryColor.withValues(alpha: 0.14);
+            borderColor = primaryColor.withValues(alpha: 0.55);
             borderWidth = 1.5;
-            dayNameColor = primaryColor.withValues(alpha: 0.85);
+            dayNameColor = primaryColor.withValues(alpha: 0.9);
             dayNumberColor = primaryColor;
           } else {
-            backgroundColor = Colors.white;
-            borderColor = Colors.grey.shade300;
+            backgroundColor = colorScheme.surface;
+            borderColor = colorScheme.outlineVariant;
             borderWidth = 1.0;
-            dayNameColor = Colors.grey.shade600;
-            dayNumberColor = Colors.black87;
+            dayNameColor = colorScheme.onSurfaceVariant;
+            dayNumberColor = colorScheme.onSurface;
           }
 
           return GestureDetector(
@@ -112,8 +114,7 @@ class DateSelectorBar extends StatelessWidget {
                 children: [
                   Text(
                     _getTurkishDayName(date.weekday),
-                    style: TextStyle(
-                      fontSize: 14,
+                    style: theme.textTheme.bodySmall?.copyWith(
                       color: dayNameColor,
                       fontWeight: FontWeight.w600,
                     ),
@@ -121,8 +122,7 @@ class DateSelectorBar extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     '${date.day}',
-                    style: TextStyle(
-                      fontSize: 18,
+                    style: theme.textTheme.titleMedium?.copyWith(
                       color: dayNumberColor,
                       fontWeight: FontWeight.bold,
                     ),

@@ -419,7 +419,7 @@ class _RoleCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Text(icon, style: const TextStyle(fontSize: 36)),
+            Text(icon, style: theme.textTheme.displayLarge?.copyWith(fontSize: 36)),
             const SizedBox(height: 6),
             Text(
               title,

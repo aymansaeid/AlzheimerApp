@@ -44,8 +44,7 @@ class TeamMemberListItem extends StatelessWidget {
                 backgroundColor: member.role == 'Admin'
                     ? theme.colorScheme.secondaryContainer
                     : theme.colorScheme.surfaceContainerHighest,
-                textStyle: TextStyle(
-                  fontSize: 22,
+                textStyle: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: member.role == 'Admin'
                       ? theme.colorScheme.onSecondaryContainer

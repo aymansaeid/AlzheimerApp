@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import '../../domain/entities/medicine_log.dart';
 
 class MedicineStatusInfoCard extends StatelessWidget {
@@ -55,22 +56,25 @@ class MedicineStatusInfoCard extends StatelessWidget {
       }
     }
 
+    final theme = Theme.of(context);
+    final appColors = theme.appColors;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: isMissed
-            ? Colors.red.shade50
+            ? appColors.dangerContainer
             : isTakenLate
-                ? Colors.orange.shade50
-                : Colors.white,
-        borderRadius: BorderRadius.circular(20),
+                ? appColors.warningContainer
+                : theme.colorScheme.surface,
+        borderRadius: AppRadius.xl,
         border: Border.all(
           color: isMissed
-              ? Colors.red.shade300
+              ? appColors.dangerBorder
               : isTakenLate
-                  ? Colors.orange.shade400
-                  : Colors.grey.shade200,
+                  ? appColors.warningBorder
+                  : theme.colorScheme.outlineVariant,
           width: (isMissed || isTakenLate) ? 1.5 : 1,
         ),
       ),
@@ -86,22 +90,20 @@ class MedicineStatusInfoCard extends StatelessWidget {
                         ? Icons.schedule
                         : Icons.info_outline,
                 color: isMissed
-                    ? Colors.red.shade700
+                    ? appColors.danger
                     : isTakenLate
-                        ? Colors.orange.shade800
-                        : Theme.of(context).primaryColor,
+                        ? appColors.warning
+                        : theme.colorScheme.primary,
               ),
               const SizedBox(width: 8),
               Text(
                 isMissed ? 'Kaçırılan İlaç' : 'Durum Bilgisi',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
+                style: theme.textTheme.titleMedium?.copyWith(
                   color: isMissed
-                      ? Colors.red.shade900
+                      ? appColors.onDangerContainer
                       : isTakenLate
-                          ? Colors.orange.shade900
-                          : null,
+                          ? appColors.onWarningContainer
+                          : theme.colorScheme.onSurface,
                 ),
               ),
             ],
@@ -121,9 +123,10 @@ class MedicineStatusInfoCard extends StatelessWidget {
                 : (isPatient
                     ? 'Bu ilacı kaçırdınız. Eğer ilacınızı aldıysanız aşağıdaki butonu kullanarak alındı olarak işaretleyebilirsiniz.'
                     : 'İlaç saati geçirildi (Kaçırıldı).'),
-            style: TextStyle(
-              fontSize: 16,
-              color: isMissed ? Colors.red.shade800 : Colors.grey[700],
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: isMissed
+                  ? appColors.onDangerContainer
+                  : theme.colorScheme.onSurfaceVariant,
               height: 1.5,
             ),
           ),
@@ -133,25 +136,24 @@ class MedicineStatusInfoCard extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: Colors.orange.shade100,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.orange.shade400),
+                color: appColors.warning.withValues(alpha: 0.14),
+                borderRadius: AppRadius.md,
+                border: Border.all(color: appColors.warningBorder),
               ),
               child: Row(
                 children: [
                   Icon(
                     Icons.warning_amber_rounded,
-                    color: Colors.orange.shade900,
+                    color: appColors.onWarningContainer,
                     size: 22,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'İlaç planlanan saatten $lateText geç alındı.',
-                      style: TextStyle(
-                        color: Colors.orange.shade900,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: appColors.onWarningContainer,
                         fontWeight: FontWeight.bold,
-                        fontSize: 14,
                       ),
                     ),
                   ),

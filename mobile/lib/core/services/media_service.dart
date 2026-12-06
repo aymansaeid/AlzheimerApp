@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:injectable/injectable.dart';
+import 'package:mobile/core/theme/app_theme.dart';
+import 'package:mobile/core/theme/theme_cubit.dart';
 
 /// Upload-oriented image processing presets for picking and cropping.
 enum MediaImagePreset {
@@ -55,8 +57,21 @@ abstract class MediaService {
 class MediaServiceImpl implements MediaService {
   final ImagePicker _picker;
   final ImageCropper _cropper;
+  final ThemeCubit _themeCubit;
 
-  MediaServiceImpl(this._picker, this._cropper);
+  MediaServiceImpl(this._picker, this._cropper, this._themeCubit);
+
+  ThemeData _resolveActiveTheme() {
+    final mode = _themeCubit.state;
+    final isDark = switch (mode) {
+      ThemeMode.dark => true,
+      ThemeMode.light => false,
+      ThemeMode.system =>
+        WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+            Brightness.dark,
+    };
+    return isDark ? AppTheme.darkTheme : AppTheme.lightTheme;
+  }
 
   @override
   Future<File?> pickAndCropImage({
@@ -85,6 +100,10 @@ class MediaServiceImpl implements MediaService {
               CropAspectRatioPreset.ratio16x9,
             ];
 
+      final activeTheme = _resolveActiveTheme();
+      final isDark = activeTheme.brightness == Brightness.dark;
+      final colorScheme = activeTheme.colorScheme;
+
       croppedFile = await _cropper.cropImage(
         sourcePath: pickedFile.path,
         maxWidth: preset.maxDimension,
@@ -97,8 +116,12 @@ class MediaServiceImpl implements MediaService {
         uiSettings: [
           AndroidUiSettings(
             toolbarTitle: preset.toolbarTitle,
-            toolbarColor: Colors.deepPurple,
-            toolbarWidgetColor: Colors.white,
+            toolbarColor: isDark ? colorScheme.surface : colorScheme.primary,
+            toolbarWidgetColor: isDark
+                ? colorScheme.onSurface
+                : colorScheme.onPrimary,
+            backgroundColor: activeTheme.scaffoldBackgroundColor,
+            activeControlsWidgetColor: colorScheme.primary,
             cropStyle: preset.circularCropOverlay
                 ? CropStyle.circle
                 : CropStyle.rectangle,
