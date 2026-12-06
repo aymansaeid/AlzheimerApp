@@ -72,4 +72,59 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'ExpandablePatientMarker keeps pointer tip anchored to marker bottom-center across scales and selection',
+    (tester) async {
+      const markerBoxKey = ValueKey('marker-box');
+
+      for (final patient in [patientWithoutPhoto, patientWithPhoto]) {
+        for (final scale in [0.6, 1.0]) {
+          for (final isSelected in [false, true]) {
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: AppTheme.lightTheme,
+                home: Scaffold(
+                  body: Center(
+                    child: SizedBox(
+                      key: markerBoxKey,
+                      width: ExpandablePatientMarker.markerWidth(patient),
+                      height: ExpandablePatientMarker.markerHeight(patient),
+                      child: ExpandablePatientMarker(
+                        patient: patient,
+                        isSelected: isSelected,
+                        scale: scale,
+                        onTap: () {},
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+
+            final boxBottomCenter = tester
+                .getRect(find.byKey(markerBoxKey))
+                .bottomCenter;
+            final pointerBottomCenter = tester
+                .getRect(
+                  find.descendant(
+                    of: find.byKey(markerBoxKey),
+                    matching: find.byType(CustomPaint),
+                  ),
+                )
+                .bottomCenter;
+
+            expect(
+              pointerBottomCenter.dx,
+              closeTo(boxBottomCenter.dx, 0.01),
+            );
+            expect(
+              pointerBottomCenter.dy,
+              closeTo(boxBottomCenter.dy, 0.01),
+            );
+          }
+        }
+      }
+    },
+  );
 }

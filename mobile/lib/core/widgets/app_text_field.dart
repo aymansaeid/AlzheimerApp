@@ -26,7 +26,6 @@ class AppTextField extends StatelessWidget {
     final theme = Theme.of(context);
 
     return TextFormField(
-      onTapOutside: (_) => FocusScope.of(context).unfocus(),
       controller: controller,
       obscureText: obscureText,
       keyboardType: keyboardType,

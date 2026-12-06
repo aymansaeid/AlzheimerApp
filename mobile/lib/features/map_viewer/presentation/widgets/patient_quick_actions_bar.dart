@@ -243,7 +243,9 @@ class PatientQuickActionsBar extends StatelessWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: colorScheme.primary.withValues(alpha: 0.08),
+                          color: colorScheme.onInverseSurface.withValues(
+                            alpha: 0.08,
+                          ),
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
                             color: colorScheme.primary.withValues(alpha: 0.35),

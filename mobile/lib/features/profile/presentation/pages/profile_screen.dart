@@ -186,7 +186,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ProfileActionButtons(
                           isLoggingOut: authState.isLoggingOut,
                           onEditProfile: () {
-                            Navigator.of(context)
+                            Navigator.of(context, rootNavigator: true)
                                 .push<bool>(
                                   MaterialPageRoute<bool>(
                                     builder: (_) => const EditProfileScreen(),

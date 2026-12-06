@@ -117,7 +117,7 @@ class _CreatePostViewState extends State<_CreatePostView> {
   }
 
   void _submitPost(BuildContext context, CreatePostState postState) {
-    if (!postState.isValid) return;
+    if (!postState.isValid || postState.isPickingImage) return;
 
     // 1. Patient ID Çözümleme
     String targetPatientId = widget.patientId ?? '';
@@ -254,11 +254,22 @@ class _CreatePostViewState extends State<_CreatePostView> {
               memoryState is MemoryLoading ||
               (memoryState is MemoryLoaded && memoryState.isActionInProgress);
 
-          final canSubmit = state.isValid && !isSubmitting;
+          final isPickingImage = state.isPickingImage;
+          final canSubmit =
+              state.isValid && !isSubmitting && !isPickingImage;
 
-          return Scaffold(
-            appBar: AppBar(
-              title: Text(
+          return PopScope(
+            canPop: !isPickingImage,
+            child: Scaffold(
+              appBar: AppBar(
+                leading: IconButton(
+                  icon: const BackButtonIcon(),
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: isPickingImage
+                      ? null
+                      : () => Navigator.of(context).maybePop(),
+                ),
+                title: Text(
                 _isEditMode ? 'Gönderiyi Düzenle' : 'Yeni Gönderi',
               ),
               actions: [
@@ -355,6 +366,7 @@ class _CreatePostViewState extends State<_CreatePostView> {
                         : () => context.read<CreatePostCubit>().removeImage(),
                   ),
                 ],
+              ),
               ),
             ),
           );

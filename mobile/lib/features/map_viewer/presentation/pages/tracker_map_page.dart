@@ -537,11 +537,12 @@ class _TrackerMapViewState extends State<_TrackerMapView>
           _ => null,
         };
         if (patients == null || patients.isEmpty) return '';
-        final ids = patients
-            .where((p) => p.isPrimaryAdmin)
-            .map((p) => p.patientId)
-            .toList()
-          ..sort();
+        final ids =
+            patients
+                .where((p) => p.isPrimaryAdmin)
+                .map((p) => p.patientId)
+                .toList()
+              ..sort();
         return ids.join(',');
       });
     } catch (_) {
@@ -996,10 +997,9 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .appColors
-                              .warningContainer
-                              .withValues(alpha: 0.95),
+                          color: Theme.of(
+                            context,
+                          ).appColors.warningContainer.withValues(alpha: 0.95),
                           borderRadius: AppRadius.md,
                           border: Border.all(
                             color: Theme.of(context).appColors.warningBorder,

@@ -23,10 +23,10 @@ class ExpandablePatientMarker extends StatelessWidget {
   }
 
   static double markerWidth(PatientEntity patient) =>
-      hasProfilePhoto(patient) ? 98.0 : 62.0;
+      hasProfilePhoto(patient) ? 96.0 : 60.0;
 
   static double markerHeight(PatientEntity patient) =>
-      hasProfilePhoto(patient) ? 124.0 : 82.0;
+      hasProfilePhoto(patient) ? 100.0 : 64.0;
 
   String _getInitials(String fullName) {
     if (fullName.trim().isEmpty) return '?';
@@ -84,44 +84,95 @@ class ExpandablePatientMarker extends StatelessWidget {
     final avatarRadius = hasPhoto ? 32.0 : 18.0;
     final borderPadding = hasPhoto ? 3.5 : 2.5;
     final selectedHaloPadding = hasPhoto ? 4.5 : 3.5;
-    final arrowSize = hasPhoto ? 26.0 : 20.0;
+    final pointerWidth = hasPhoto ? 18.0 : 14.0;
+    final pointerHeight = hasPhoto ? 10.0 : 8.0;
+    const pointerOverlap = 2.0;
+    final ringDiameter = (avatarRadius + borderPadding) * 2;
+    final ringBottom = pointerHeight - pointerOverlap;
+    final pinWidth = ringDiameter + (selectedHaloPadding * 2);
+    final pinHeight = ringBottom + ringDiameter + selectedHaloPadding;
 
-    return GestureDetector(
-      onTap: onTap,
+    return Align(
+      alignment: Alignment.bottomCenter,
       child: Transform.scale(
         scale: effectiveScale,
         alignment: Alignment.bottomCenter,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: EdgeInsets.all(isSelected ? selectedHaloPadding : 0),
-              decoration: isSelected
-                  ? BoxDecoration(
-                      color: themeColor.withValues(alpha: 0.28),
-                      shape: BoxShape.circle,
-                    )
-                  : null,
-              child: Container(
-                padding: EdgeInsets.all(borderPadding),
-                decoration: BoxDecoration(
-                  color: themeColor,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: appColors.softShadow,
-                      blurRadius: isSelected ? 10 : 6,
-                      offset: const Offset(0, 3),
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: onTap,
+          child: SizedBox(
+            width: pinWidth,
+            height: pinHeight,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.bottomCenter,
+              children: [
+                if (isSelected)
+                  Positioned(
+                    bottom: ringBottom - selectedHaloPadding,
+                    child: Container(
+                      width: ringDiameter + (selectedHaloPadding * 2),
+                      height: ringDiameter + (selectedHaloPadding * 2),
+                      decoration: BoxDecoration(
+                        color: themeColor.withValues(alpha: 0.28),
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ],
+                  ),
+                Positioned(
+                  bottom: 0,
+                  child: CustomPaint(
+                    size: Size(pointerWidth, pointerHeight),
+                    painter: _MarkerPointerPainter(color: themeColor),
+                  ),
                 ),
-                child: _buildAvatar(context, avatarRadius, themeColor),
-              ),
+                Positioned(
+                  bottom: ringBottom,
+                  child: Container(
+                    padding: EdgeInsets.all(borderPadding),
+                    decoration: BoxDecoration(
+                      color: themeColor,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: appColors.softShadow,
+                          blurRadius: isSelected ? 10 : 6,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: _buildAvatar(context, avatarRadius, themeColor),
+                  ),
+                ),
+              ],
             ),
-            Icon(Icons.arrow_drop_down, color: themeColor, size: arrowSize),
-          ],
+          ),
         ),
       ),
     );
+  }
+}
+
+class _MarkerPointerPainter extends CustomPainter {
+  final Color color;
+
+  const _MarkerPointerPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MarkerPointerPainter oldDelegate) {
+    return oldDelegate.color != color;
   }
 }

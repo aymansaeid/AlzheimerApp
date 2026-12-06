@@ -11,6 +11,7 @@ import 'core/theme/system_theme_builder.dart';
 import 'core/theme/theme_cubit.dart';
 import 'core/di/injection.dart';
 import 'core/router/app_router.dart';
+import 'core/widgets/keyboard_dismiss_scope.dart';
 import 'features/location_tracking/data/services/location_bg_service.dart';
 import 'features/notifications/data/datasources/notification_local_data_source.dart';
 import 'features/notifications/service/notification_service.dart';
@@ -83,9 +84,11 @@ class AlzheimerApp extends StatelessWidget {
               final brightness = Theme.of(context).brightness;
               return AnnotatedRegion<SystemUiOverlayStyle>(
                 value: AppTheme.systemOverlayStyleFor(brightness),
-                child: ConnectivityOverlayHost(
-                  child: PermissionOverlayHost(
-                    child: child ?? const SizedBox.shrink(),
+                child: KeyboardDismissScope(
+                  child: ConnectivityOverlayHost(
+                    child: PermissionOverlayHost(
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               );
