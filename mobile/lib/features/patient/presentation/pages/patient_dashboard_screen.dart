@@ -91,6 +91,9 @@ class PatientDashboardView extends StatelessWidget {
             final now = DateTime.now();
 
             return RefreshIndicator(
+              notificationPredicate: state.isSendingSos
+                  ? (_) => false
+                  : defaultScrollNotificationPredicate,
               onRefresh: () async {
                 context.read<PatientDashboardBloc>().add(
                   const LoadPatientDashboardEvent(),
@@ -105,7 +108,9 @@ class PatientDashboardView extends StatelessWidget {
                 body: LayoutBuilder(
                   builder: (context, constraints) {
                     return SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
+                      physics: state.isSendingSos
+                          ? const NeverScrollableScrollPhysics()
+                          : const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.all(16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -156,44 +161,58 @@ class PatientDashboardView extends StatelessWidget {
                                   isTaken: m.status == 1,
                                   isMissed: m.status == 2,
                                   isFuture: isFuture,
-                                  onTap: () async {
-                                    final medicineBloc = context
-                                        .read<MedicineBloc>();
-                                    if (medicineBloc.state is MedicineInitial) {
-                                      final authState = context
-                                          .read<AuthBloc>()
-                                          .state;
-                                      if (authState is AuthAuthenticated) {
-                                        medicineBloc.add(
-                                          LoadDailyMedicinesEvent(
-                                            authState.user.id,
-                                            DateTime.now(),
-                                            loadMedicinesList: true,
-                                          ),
-                                        );
-                                      }
-                                    }
-                                    final result = await context
-                                        .pushNamed<bool>(
-                                          'patient_medication_detail',
-                                          pathParameters: {'id': m.id},
-                                          queryParameters: {
-                                            'date': DateTime.now()
-                                                .toIso8601String(),
-                                          },
-                                          extra: m,
-                                        );
-                                    if (result == true && context.mounted) {
-                                      context.read<PatientDashboardBloc>().add(
-                                        const LoadPatientDashboardEvent(),
-                                      );
-                                    }
-                                  },
-                                  onMarkAsTaken: () {
-                                    context.read<PatientDashboardBloc>().add(
-                                      DashboardMedicineTakenEvent(m.id, 1),
-                                    );
-                                  },
+                                  onTap: state.isSendingSos
+                                      ? null
+                                      : () async {
+                                          final medicineBloc = context
+                                              .read<MedicineBloc>();
+                                          if (medicineBloc.state
+                                              is MedicineInitial) {
+                                            final authState = context
+                                                .read<AuthBloc>()
+                                                .state;
+                                            if (authState
+                                                is AuthAuthenticated) {
+                                              medicineBloc.add(
+                                                LoadDailyMedicinesEvent(
+                                                  authState.user.id,
+                                                  DateTime.now(),
+                                                  loadMedicinesList: true,
+                                                ),
+                                              );
+                                            }
+                                          }
+                                          final result = await context
+                                              .pushNamed<bool>(
+                                                'patient_medication_detail',
+                                                pathParameters: {'id': m.id},
+                                                queryParameters: {
+                                                  'date': DateTime.now()
+                                                      .toIso8601String(),
+                                                },
+                                                extra: m,
+                                              );
+                                          if (result == true &&
+                                              context.mounted) {
+                                            context
+                                                .read<PatientDashboardBloc>()
+                                                .add(
+                                                  const LoadPatientDashboardEvent(),
+                                                );
+                                          }
+                                        },
+                                  onMarkAsTaken: state.isSendingSos
+                                      ? null
+                                      : () {
+                                          context
+                                              .read<PatientDashboardBloc>()
+                                              .add(
+                                                DashboardMedicineTakenEvent(
+                                                  m.id,
+                                                  1,
+                                                ),
+                                              );
+                                        },
                                 ),
                               );
                             }),
@@ -214,41 +233,48 @@ class PatientDashboardView extends StatelessWidget {
                               ),
                             )
                           else
-                            LovedOnesGrid(
-                              lovedOnes: dashboard.lovedOnes,
-                              constraints: constraints,
-                              onMemoryPersonTapped: (lovedOne) {
-                                final authState = context
-                                    .read<AuthBloc>()
-                                    .state;
-                                final patientId = authState is AuthAuthenticated
-                                    ? authState.user.id
-                                    : '';
-                                final member = CareTeamMember(
-                                  id: lovedOne.followerId,
-                                  fullName: lovedOne.fullName,
-                                  role: lovedOne.isPrimary ? 'Admin' : 'Viewer',
-                                  joinedAt:
-                                      DateTime.tryParse(lovedOne.joinedAt) ??
-                                      DateTime.now(),
-                                  phoneNumber: lovedOne.phone,
-                                  profilePhotoUrl: lovedOne.profilePhotoUrl,
-                                  relationshipType: lovedOne.relationshipType,
-                                );
-                                context.pushNamed(
-                                  'user_detail',
-                                  pathParameters: {'id': lovedOne.followerId},
-                                  queryParameters: {
-                                    if (patientId.isNotEmpty)
-                                      'patientId': patientId,
-                                  },
-                                  extra: {
-                                    'user': member,
-                                    'isPatientView': true,
-                                    'memoryBloc': context.read<MemoryBloc>(),
-                                  },
-                                );
-                              },
+                            IgnorePointer(
+                              ignoring: state.isSendingSos,
+                              child: LovedOnesGrid(
+                                lovedOnes: dashboard.lovedOnes,
+                                constraints: constraints,
+                                onMemoryPersonTapped: (lovedOne) {
+                                  if (state.isSendingSos) return;
+                                  final authState = context
+                                      .read<AuthBloc>()
+                                      .state;
+                                  final patientId =
+                                      authState is AuthAuthenticated
+                                      ? authState.user.id
+                                      : '';
+                                  final member = CareTeamMember(
+                                    id: lovedOne.followerId,
+                                    fullName: lovedOne.fullName,
+                                    role: lovedOne.isPrimary
+                                        ? 'Admin'
+                                        : 'Viewer',
+                                    joinedAt:
+                                        DateTime.tryParse(lovedOne.joinedAt) ??
+                                        DateTime.now(),
+                                    phoneNumber: lovedOne.phone,
+                                    profilePhotoUrl: lovedOne.profilePhotoUrl,
+                                    relationshipType: lovedOne.relationshipType,
+                                  );
+                                  context.pushNamed(
+                                    'user_detail',
+                                    pathParameters: {'id': lovedOne.followerId},
+                                    queryParameters: {
+                                      if (patientId.isNotEmpty)
+                                        'patientId': patientId,
+                                    },
+                                    extra: {
+                                      'user': member,
+                                      'isPatientView': true,
+                                      'memoryBloc': context.read<MemoryBloc>(),
+                                    },
+                                  );
+                                },
+                              ),
                             ),
                         ],
                       ),

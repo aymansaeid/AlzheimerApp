@@ -36,31 +36,42 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     ProfilePicturePickRequested event,
     Emitter<ProfileState> emit,
   ) async {
-    emit(state.copyWith(clearError: true, clearPermissionDenied: true));
+    if (state.isAvatarLoading) return;
 
-    final hasPermission = event.source == ImageSource.camera
-        ? await _permissionService.requestCameraPermission()
-        : await _permissionService.requestGalleryPermission();
-
-    if (!hasPermission) {
-      emit(
-        state.copyWith(
-          permissionDeniedType: event.source == ImageSource.camera
-              ? 'camera'
-              : 'gallery',
-        ),
-      );
-      return;
-    }
+    emit(
+      state.copyWith(
+        isAvatarLoading: true,
+        clearError: true,
+        clearPermissionDenied: true,
+        clearUpdatedProfilePhotoUrl: true,
+      ),
+    );
 
     try {
+      final hasPermission = event.source == ImageSource.camera
+          ? await _permissionService.requestCameraPermission()
+          : await _permissionService.requestGalleryPermission();
+
+      if (!hasPermission) {
+        emit(
+          state.copyWith(
+            isAvatarLoading: false,
+            permissionDeniedType: event.source == ImageSource.camera
+                ? 'camera'
+                : 'gallery',
+          ),
+        );
+        return;
+      }
+
       final imageFile = await _mediaService.pickAndCropImage(
         source: event.source,
         preset: MediaImagePreset.avatar,
       );
-      if (imageFile == null) return;
-
-      emit(state.copyWith(isAvatarLoading: true));
+      if (imageFile == null) {
+        emit(state.copyWith(isAvatarLoading: false));
+        return;
+      }
 
       final result = await _addProfilePictureUseCase(
         imageFile: imageFile,
