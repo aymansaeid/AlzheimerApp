@@ -49,10 +49,38 @@ class DateSelectorBar extends StatelessWidget {
         itemCount: dates.length,
         itemBuilder: (context, index) {
           final date = dates[index];
+          final primaryColor = Theme.of(context).primaryColor;
           final isSelected =
               date.year == selectedDate.year &&
               date.month == selectedDate.month &&
               date.day == selectedDate.day;
+          final isToday = index == todayIndex;
+
+          final Color backgroundColor;
+          final Color borderColor;
+          final double borderWidth;
+          final Color dayNameColor;
+          final Color dayNumberColor;
+
+          if (isSelected) {
+            backgroundColor = primaryColor;
+            borderColor = primaryColor;
+            borderWidth = 1.0;
+            dayNameColor = Colors.white;
+            dayNumberColor = Colors.white;
+          } else if (isToday) {
+            backgroundColor = primaryColor.withValues(alpha: 0.12);
+            borderColor = primaryColor.withValues(alpha: 0.45);
+            borderWidth = 1.5;
+            dayNameColor = primaryColor.withValues(alpha: 0.85);
+            dayNumberColor = primaryColor;
+          } else {
+            backgroundColor = Colors.white;
+            borderColor = Colors.grey.shade300;
+            borderWidth = 1.0;
+            dayNameColor = Colors.grey.shade600;
+            dayNumberColor = Colors.black87;
+          }
 
           return GestureDetector(
             onTap: () => onDateSelected(date),
@@ -63,21 +91,16 @@ class DateSelectorBar extends StatelessWidget {
                 horizontal: itemHorizontalMargin,
               ),
               decoration: BoxDecoration(
-                color: isSelected
-                    ? Theme.of(context).primaryColor
-                    : Colors.white,
+                color: backgroundColor,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isSelected
-                      ? Theme.of(context).primaryColor
-                      : Colors.grey.shade300,
+                  color: borderColor,
+                  width: borderWidth,
                 ),
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                          color: Theme.of(
-                            context,
-                          ).primaryColor.withValues(alpha: 0.3),
+                          color: primaryColor.withValues(alpha: 0.3),
                           blurRadius: 8,
                           offset: const Offset(0, 4),
                         ),
@@ -91,7 +114,7 @@ class DateSelectorBar extends StatelessWidget {
                     _getTurkishDayName(date.weekday),
                     style: TextStyle(
                       fontSize: 14,
-                      color: isSelected ? Colors.white : Colors.grey.shade600,
+                      color: dayNameColor,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -100,10 +123,21 @@ class DateSelectorBar extends StatelessWidget {
                     '${date.day}',
                     style: TextStyle(
                       fontSize: 18,
-                      color: isSelected ? Colors.white : Colors.black87,
+                      color: dayNumberColor,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
+                  if (isToday && !isSelected) ...[
+                    const SizedBox(height: 3),
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: primaryColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
