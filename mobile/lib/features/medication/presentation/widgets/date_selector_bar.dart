@@ -1,6 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
 class DateSelectorBar extends StatelessWidget {
+  static const int daysBeforeToday = 15;
+  static const int totalDays = 31;
+  static const int todayIndex = daysBeforeToday;
+  static const double itemWidth = 60.0;
+  static const double itemHorizontalMargin = 4.0;
+  static const double itemExtent = itemWidth + itemHorizontalMargin * 2;
+
+  static int? indexForDate(DateTime date) {
+    final now = DateTime.now();
+    final todayUtc = DateTime.utc(now.year, now.month, now.day);
+    final targetUtc = DateTime.utc(date.year, date.month, date.day);
+    final index = todayIndex + targetUtc.difference(todayUtc).inDays;
+    if (index < 0 || index >= totalDays) return null;
+    return index;
+  }
+
   final DateTime selectedDate;
   final ValueChanged<DateTime> onDateSelected;
   final ScrollController? scrollController;
@@ -21,8 +37,8 @@ class DateSelectorBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = DateTime.now();
     final dates = List.generate(
-      31,
-      (index) => today.subtract(Duration(days: 15 - index)),
+      totalDays,
+      (index) => today.subtract(Duration(days: daysBeforeToday - index)),
     );
 
     return SizedBox(
@@ -42,8 +58,10 @@ class DateSelectorBar extends StatelessWidget {
             onTap: () => onDateSelected(date),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 300),
-              width: 60,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
+              width: itemWidth,
+              margin: const EdgeInsets.symmetric(
+                horizontal: itemHorizontalMargin,
+              ),
               decoration: BoxDecoration(
                 color: isSelected
                     ? Theme.of(context).primaryColor
@@ -57,7 +75,9 @@ class DateSelectorBar extends StatelessWidget {
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                          color: Theme.of(context).primaryColor.withValues(alpha: 0.3),
+                          color: Theme.of(
+                            context,
+                          ).primaryColor.withValues(alpha: 0.3),
                           blurRadius: 8,
                           offset: const Offset(0, 4),
                         ),

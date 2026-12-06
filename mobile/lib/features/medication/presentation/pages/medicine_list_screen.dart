@@ -34,6 +34,8 @@ class MedicineListScreen extends StatefulWidget {
 class _MedicineListScreenState extends State<MedicineListScreen> {
   late DateTime _selectedDate;
   final ScrollController _scrollController = ScrollController();
+  bool _isCenteringToday = false;
+  bool _isTodayOffScreen = false;
 
   @override
   void initState() {
@@ -86,16 +88,12 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
       }
     }
 
-    // Jump to center roughly
+    _scrollController.addListener(_onDateBarScroll);
+
+    // Center today in the date selector bar
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      final position = _scrollController.position;
-      if (!position.hasContentDimensions) return;
-      final targetOffset = (15 * 60.0).clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
-      );
-      _scrollController.jumpTo(targetOffset);
+      _scrollToToday(animate: false);
+      _onDateBarScroll();
     });
   }
 
@@ -133,6 +131,11 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
       setState(() {
         _selectedDate = incoming;
       });
+      if (_isToday(incoming)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _scrollToToday(animate: true);
+        });
+      }
     }
 
     if (patientChanged) {
@@ -193,15 +196,126 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onDateBarScroll);
     _scrollController.dispose();
     super.dispose();
   }
 
-  void _onDateSelected(DateTime date) {
+  void _onDateBarScroll() {
+    if (!mounted || !_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (!position.hasContentDimensions || !position.hasViewportDimension) return;
+
+    const todayStart =
+        DateSelectorBar.todayIndex * DateSelectorBar.itemExtent +
+        DateSelectorBar.itemHorizontalMargin;
+    const todayEnd = todayStart + DateSelectorBar.itemWidth;
+
+    final visibleStart = position.pixels;
+    final visibleEnd = position.pixels + position.viewportDimension;
+    final isOffScreen = todayEnd <= visibleStart || todayStart >= visibleEnd;
+
+    if (isOffScreen != _isTodayOffScreen) {
+      setState(() {
+        _isTodayOffScreen = isOffScreen;
+      });
+    }
+  }
+
+  bool _isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
+  }
+
+  bool _isToday(DateTime date) {
+    return _isSameDay(date, DateTime.now());
+  }
+
+  double? _computeTargetOffsetForDate(DateTime date) {
+    if (!mounted || !_scrollController.hasClients) return null;
+    final position = _scrollController.position;
+    if (!position.hasContentDimensions || !position.hasViewportDimension) {
+      return null;
+    }
+
+    final index = DateSelectorBar.indexForDate(date);
+    if (index == null) return null;
+
+    final itemCenter =
+        index * DateSelectorBar.itemExtent + DateSelectorBar.itemExtent / 2;
+    return (itemCenter - position.viewportDimension / 2).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+  }
+
+  double? _computeTodayTargetOffset() {
+    return _computeTargetOffsetForDate(DateTime.now());
+  }
+
+  bool _needsScrollToToday() {
+    final targetOffset = _computeTodayTargetOffset();
+    if (targetOffset == null) return false;
+    return (_scrollController.position.pixels - targetOffset).abs() >= 1.0;
+  }
+
+  Future<void> _scrollToDate(DateTime date, {bool animate = true}) async {
+    final targetOffset = _computeTargetOffsetForDate(date);
+    if (targetOffset == null) return;
+
+    if (animate) {
+      await _scrollController.animateTo(
+        targetOffset,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    } else {
+      _scrollController.jumpTo(targetOffset);
+    }
+  }
+
+  Future<void> _scrollToToday({bool animate = true}) {
+    return _scrollToDate(DateTime.now(), animate: animate);
+  }
+
+  void _centerTodayAndRevealList() {
+    if (!_needsScrollToToday()) return;
+    setState(() {
+      _isCenteringToday = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _scrollToToday(animate: true);
+      if (mounted) {
+        setState(() {
+          _isCenteringToday = false;
+        });
+      }
+    });
+  }
+
+  void _onDateSelected(DateTime date, {bool centerSelected = true}) {
     setState(() {
       _selectedDate = date;
+      if (!_isToday(date)) {
+        _isCenteringToday = false;
+      }
     });
     _loadMedicationsForDate(date);
+    if (centerSelected) {
+      _scrollToDate(date, animate: true);
+    }
+  }
+
+  void _goToToday() {
+    if (!_isToday(_selectedDate)) {
+      final today = DateTime.now();
+      _onDateSelected(today, centerSelected: false);
+      if (!_isCenteringToday) {
+        _centerTodayAndRevealList();
+      }
+    } else {
+      // Today is already selected; only re-center the date bar without a backend request
+      _scrollToToday(animate: true);
+    }
   }
 
   @override
@@ -219,6 +333,39 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
             title: Text(isCaregiver ? 'İlaçlar' : 'İlaçlarım'),
             elevation: 0,
             centerTitle: false,
+            actions: [
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: (!_isToday(_selectedDate) || _isTodayOffScreen)
+                    ? Padding(
+                        key: const ValueKey('go_to_today_button'),
+                        padding: const EdgeInsets.only(right: 12),
+                        child: TextButton.icon(
+                          onPressed: _goToToday,
+                          icon: const Icon(Icons.today, size: 18),
+                          label: const Text('Bugüne Git'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Theme.of(context).primaryColor,
+                            backgroundColor: Theme.of(
+                              context,
+                            ).primaryColor.withValues(alpha: 0.1),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('empty_today_slot')),
+              ),
+            ],
           ),
           body: Column(
             children: [
@@ -233,35 +380,31 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                   listener: (context, state) {
                     if (state is MedicineLoaded) {
                       // Sync local date state if it was updated from outside (e.g. Nav bar tap)
-                      if (_selectedDate.year != state.selectedDate.year ||
-                          _selectedDate.month != state.selectedDate.month ||
-                          _selectedDate.day != state.selectedDate.day) {
+                      if (!_isSameDay(_selectedDate, state.selectedDate)) {
                         setState(() {
                           _selectedDate = state.selectedDate;
                         });
+                      }
 
-                        // Attempt to scroll back to center (today) if needed
-                        final today = DateTime.now();
-                        if (state.selectedDate.year == today.year &&
-                            state.selectedDate.month == today.month &&
-                            state.selectedDate.day == today.day) {
-                          if (_scrollController.hasClients) {
-                            _scrollController.animateTo(
-                              15 * 60.0, // center index (15) * item width (60)
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.easeInOut,
-                            );
-                          }
-                        }
+                      // Ensure today is centered in the date selector bar before showing the list
+                      if (_isToday(state.selectedDate) && !_isCenteringToday) {
+                        _centerTodayAndRevealList();
                       }
                     } else if (state is MedicineError) {
+                      if (_isCenteringToday) {
+                        setState(() {
+                          _isCenteringToday = false;
+                        });
+                      }
                       AppSnackBar.showError(context, state.message);
                     } else if (state is MedicineOperationSuccess) {
                       AppSnackBar.showSuccess(context, state.message);
                     }
                   },
                   builder: (context, state) {
-                    if (state is MedicineInitial || state is MedicineLoading) {
+                    if (state is MedicineInitial ||
+                        state is MedicineLoading ||
+                        (state is MedicineLoaded && _isCenteringToday)) {
                       return const Center(child: CircularProgressIndicator());
                     } else if (state is MedicineLoaded) {
                       return RefreshIndicator(
