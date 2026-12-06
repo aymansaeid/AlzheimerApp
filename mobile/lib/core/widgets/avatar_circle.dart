@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_cached_image.dart';
 
@@ -27,7 +27,8 @@ class AvatarCircle extends StatelessWidget {
     final fallback = Center(
       child: Text(
         initials,
-        style: textStyle ??
+        style:
+            textStyle ??
             theme.textTheme.titleLarge?.copyWith(
               color: theme.colorScheme.onPrimaryContainer,
             ),

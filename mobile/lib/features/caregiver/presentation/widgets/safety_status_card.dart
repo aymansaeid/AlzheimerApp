@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SafetyStatusCard extends StatelessWidget {
   final bool? isPatientSafe;
@@ -56,8 +56,8 @@ class SafetyStatusCard extends StatelessWidget {
     final String batteryLabel = battery == null
         ? 'Pil: —'
         : charging
-            ? 'Pil: %$battery (Şarj oluyor)'
-            : 'Pil: %$battery';
+        ? 'Pil: %$battery (Şarj oluyor)'
+        : 'Pil: %$battery';
 
     return Card(
       elevation: 0,
@@ -115,8 +115,8 @@ class SafetyStatusCard extends StatelessWidget {
                           charging
                               ? Icons.battery_charging_full_rounded
                               : (isLowBattery
-                                  ? Icons.battery_alert_rounded
-                                  : Icons.battery_std_rounded),
+                                    ? Icons.battery_alert_rounded
+                                    : Icons.battery_std_rounded),
                           size: 16,
                           color: isLowBattery
                               ? theme.colorScheme.error

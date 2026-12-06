@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../domain/entities/care_team_member.dart';
 import '../../../caregiver/domain/entities/followed_patient.dart';

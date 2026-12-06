@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared styled [TextFormField] used across auth and profile forms.
 class AppTextField extends StatelessWidget {

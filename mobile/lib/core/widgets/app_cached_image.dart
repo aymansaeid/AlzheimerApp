@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../cache/app_image_cache_manager.dart';
 
@@ -55,8 +55,9 @@ class AppCachedImage extends StatelessWidget {
     final hasHeight = height != null && height.isFinite && height > 0;
 
     if (hasWidth && hasHeight) {
-      final target =
-          (math.max(width, height) * devicePixelRatio * 1.5).round().clamp(1, 1024);
+      final target = (math.max(width, height) * devicePixelRatio * 1.5)
+          .round()
+          .clamp(1, 1024);
       return (target, null);
     }
     if (hasWidth) {

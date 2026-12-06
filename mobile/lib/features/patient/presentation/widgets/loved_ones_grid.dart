@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/widgets/app_cached_image.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/avatar_circle.dart';
@@ -55,8 +55,7 @@ class LovedOnesGrid extends StatelessWidget {
             child: AvatarCircle(
               initials: _getInitials(p.fullName),
               size: 64,
-              backgroundColor:
-                  theme.colorScheme.primary.withValues(alpha: 0.2),
+              backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.2),
               textStyle: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,

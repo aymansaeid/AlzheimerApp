@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class OnboardingSlide extends Equatable {
   final String title;
@@ -20,11 +20,11 @@ class OnboardingSlide extends Equatable {
 
   @override
   List<Object?> get props => [
-        title,
-        subtitle,
-        description,
-        icon,
-        accentColor,
-        highlights,
-      ];
+    title,
+    subtitle,
+    description,
+    icon,
+    accentColor,
+    highlights,
+  ];
 }

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/widgets/app_cached_image.dart';
 import 'package:mobile/core/widgets/image_preview_dialog.dart';
 

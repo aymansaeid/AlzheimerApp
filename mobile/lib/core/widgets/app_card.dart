@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppCard extends StatelessWidget {
   final Widget child;
@@ -26,7 +26,9 @@ class AppCard extends StatelessWidget {
       color: color ?? theme.colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: borderRadius ?? BorderRadius.circular(16),
-        side: borderSide ?? BorderSide(color: theme.colorScheme.outlineVariant, width: 1),
+        side:
+            borderSide ??
+            BorderSide(color: theme.colorScheme.outlineVariant, width: 1),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

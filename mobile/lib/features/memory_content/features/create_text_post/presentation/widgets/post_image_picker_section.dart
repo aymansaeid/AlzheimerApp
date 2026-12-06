@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/widgets/app_cached_image.dart';
 
 class PostImagePickerSection extends StatelessWidget {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AuthLayout extends StatelessWidget {
   final Widget child;
@@ -60,14 +60,16 @@ class AuthLayout extends StatelessWidget {
                 const SizedBox(height: 4),
                 Center(
                   child: Container(
-                    width: 80,
-                    height: 80,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer,
+                    width: 240,
+                    height: 240,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
                       shape: BoxShape.circle,
                     ),
-                    child: const Center(
-                      child: Text('🧠', style: TextStyle(fontSize: 40)),
+                    child: Image.asset(
+                      'assets/icon/app_icon.png',
+                      fit: BoxFit.cover,
                     ),
                   ),
                 ),
