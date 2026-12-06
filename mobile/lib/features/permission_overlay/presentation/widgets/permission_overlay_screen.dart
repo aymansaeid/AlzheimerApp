@@ -24,7 +24,8 @@ class PermissionOverlayScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final blocking =
-        snapshot.currentBlockingPermission ?? RequiredPermissionType.notification;
+        snapshot.currentBlockingPermission ??
+        RequiredPermissionType.notification;
     final content = _PermissionContent.from(
       type: blocking,
       role: snapshot.role,
@@ -64,7 +65,8 @@ class PermissionOverlayScreen extends StatelessWidget {
                     const SizedBox(width: 8),
                     _HeaderPill(
                       label: stepLabel,
-                      backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                      backgroundColor:
+                          theme.colorScheme.surfaceContainerHighest,
                       foregroundColor: theme.colorScheme.onSurfaceVariant,
                     ),
                     const Spacer(),
@@ -105,7 +107,9 @@ class PermissionOverlayScreen extends StatelessWidget {
                             width: 88,
                             height: 88,
                             decoration: BoxDecoration(
-                              color: content.accentColor.withValues(alpha: 0.12),
+                              color: content.accentColor.withValues(
+                                alpha: 0.12,
+                              ),
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: content.accentColor.withValues(

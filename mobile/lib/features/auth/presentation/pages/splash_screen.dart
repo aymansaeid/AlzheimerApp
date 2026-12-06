@@ -8,7 +8,6 @@ class SplashScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFAFAFA),
       body: LayoutBuilder(
         builder: (context, constraints) {
           final bottomOffset = (constraints.maxHeight * 0.24).clamp(

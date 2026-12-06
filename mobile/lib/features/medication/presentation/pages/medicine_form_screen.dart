@@ -271,7 +271,6 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
         return Scaffold(
           appBar: AppBar(
             title: Text(isEditing ? 'İlacı Düzenle' : 'Yeni İlaç Ekle'),
-            backgroundColor: Colors.transparent,
             elevation: 0,
           ),
           body: SafeArea(

@@ -54,6 +54,7 @@ void configureBackgroundDependencies() {
       () => DioClient(
         bgGetIt<Dio>(),
         bgGetIt<AuthInterceptor>(),
+        null,
         bgGetIt<LoggingInterceptor>(),
       ),
     );

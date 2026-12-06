@@ -61,6 +61,8 @@ import '../../features/caregiver/domain/usecases/get_followed_patients.dart'
     as _i1031;
 import '../../features/caregiver/presentation/bloc/dashboard_bloc.dart'
     as _i844;
+import '../../features/connectivity_overlay/presentation/bloc/connectivity_overlay_cubit.dart'
+    as _i706;
 import '../../features/location_tracking/data/datasources/location_remote_datasource.dart'
     as _i60;
 import '../../features/location_tracking/data/repositories/location_repository.dart'
@@ -238,8 +240,10 @@ import '../../features/profile/domain/usecases/remove_profile_picture_usecase.da
 import '../../features/profile/domain/usecases/update_profile_usecase.dart'
     as _i478;
 import '../../features/profile/presentation/bloc/profile_bloc.dart' as _i469;
+import '../network/connectivity_service.dart' as _i491;
 import '../network/dio_client.dart' as _i667;
 import '../network/interceptors/auth_interceptor.dart' as _i745;
+import '../network/interceptors/connectivity_interceptor.dart' as _i693;
 import '../network/interceptors/logging_interceptor.dart' as _i344;
 import '../services/audio_record_service.dart' as _i492;
 import '../services/feed_audio_coordinator.dart' as _i750;
@@ -269,6 +273,10 @@ extension GetItInjectableX on _i174.GetIt {
       () => registerModule.localNotificationsPlugin,
     );
     gh.lazySingleton<_i117.Battery>(() => registerModule.battery);
+    gh.lazySingleton<_i491.ConnectivityService>(
+      () => _i491.ConnectivityService(),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i750.FeedAudioCoordinator>(
       () => _i750.FeedAudioCoordinator(),
     );
@@ -310,6 +318,12 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i485.CareNetworkRemoteDataSource>(
       () => _i485.CareNetworkRemoteDataSourceImpl(gh<_i361.Dio>()),
+    );
+    gh.lazySingleton<_i693.ConnectivityInterceptor>(
+      () => _i693.ConnectivityInterceptor(gh<_i491.ConnectivityService>()),
+    );
+    gh.lazySingleton<_i706.ConnectivityOverlayCubit>(
+      () => _i706.ConnectivityOverlayCubit(gh<_i491.ConnectivityService>()),
     );
     gh.lazySingleton<_i107.AuthRemoteDataSource>(
       () => _i107.AuthRemoteDataSourceImpl(gh<_i361.Dio>()),
@@ -385,6 +399,14 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i847.ProfileRemoteDataSource>(),
         gh<_i314.FileStorageRepository>(),
         gh<_i558.FlutterSecureStorage>(),
+      ),
+    );
+    gh.lazySingleton<_i667.DioClient>(
+      () => _i667.DioClient(
+        gh<_i361.Dio>(),
+        gh<_i745.AuthInterceptor>(),
+        gh<_i693.ConnectivityInterceptor>(),
+        gh<_i344.LoggingInterceptor>(),
       ),
     );
     gh.lazySingleton<_i83.CareNetworkRepository>(
@@ -541,13 +563,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i470.GenerateInviteUseCase>(
       () => _i470.GenerateInviteUseCase(gh<_i1019.FollowerRepository>()),
     );
-    gh.lazySingleton<_i667.DioClient>(
-      () => _i667.DioClient(
-        gh<_i361.Dio>(),
-        gh<_i745.AuthInterceptor>(),
-        gh<_i344.LoggingInterceptor>(),
-      ),
-    );
     gh.factory<_i454.CaregiverSetupBloc>(
       () => _i454.CaregiverSetupBloc(
         gh<_i702.AcceptInviteUseCase>(),
@@ -640,16 +655,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i418.UpdateMemoryUseCase>(),
       ),
     );
-    gh.lazySingleton<_i797.AuthBloc>(
-      () => _i797.AuthBloc(
-        gh<_i188.LoginUseCase>(),
-        gh<_i941.RegisterUseCase>(),
-        gh<_i48.LogoutUseCase>(),
-        gh<_i787.AuthRepository>(),
-        gh<_i1031.GetFollowedPatients>(),
-        gh<_i411.CheckHasAdminUseCase>(),
-      ),
-    );
     gh.lazySingleton<_i671.AddMedicineUseCase>(
       () => _i671.AddMedicineUseCase(gh<_i185.MedicineRepository>()),
     );
@@ -684,6 +689,17 @@ extension GetItInjectableX on _i174.GetIt {
         deleteAlert: gh<_i868.DeleteAlert>(),
         deleteAllAlerts: gh<_i397.DeleteAllAlerts>(),
         notificationService: gh<_i105.NotificationService>(),
+      ),
+    );
+    gh.lazySingleton<_i797.AuthBloc>(
+      () => _i797.AuthBloc(
+        gh<_i188.LoginUseCase>(),
+        gh<_i941.RegisterUseCase>(),
+        gh<_i48.LogoutUseCase>(),
+        gh<_i787.AuthRepository>(),
+        gh<_i1031.GetFollowedPatients>(),
+        gh<_i411.CheckHasAdminUseCase>(),
+        gh<_i491.ConnectivityService>(),
       ),
     );
     gh.factory<_i1069.PatientSetupBloc>(

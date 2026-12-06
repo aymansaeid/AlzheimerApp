@@ -85,9 +85,6 @@ class _PatientLayoutState extends State<PatientLayout>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 0, // AppBar'ı gizlemek için yüksekliği 0 yapıyoruz
-      ),
       body: widget
           .navigationShell, // go_router arka planda IndexedStack'i kendi yönetir
       bottomNavigationBar: AppBottomNavBar(

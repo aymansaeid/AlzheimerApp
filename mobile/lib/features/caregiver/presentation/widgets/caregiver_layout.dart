@@ -256,9 +256,6 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          toolbarHeight: 0, // AppBar'ı gizlemek için yüksekliği 0 yapıyoruz
-        ),
         body: widget.navigationShell,
         bottomNavigationBar: AppBottomNavBar(
           currentIndex: widget.navigationShell.currentIndex,

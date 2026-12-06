@@ -102,7 +102,6 @@ class PatientDashboardView extends StatelessWidget {
                 }
               },
               child: Scaffold(
-                appBar: AppBar(toolbarHeight: 0),
                 body: LayoutBuilder(
                   builder: (context, constraints) {
                     return SingleChildScrollView(

@@ -277,15 +277,19 @@ final appRouter = GoRouter(
                 GoRoute(
                   path: 'form',
                   name: 'patient_medication_form',
+                  parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
                     final id = state.uri.queryParameters['id'];
                     final authState = context.read<AuthBloc>().state;
                     final patientId = authState is AuthAuthenticated
                         ? authState.user.id
                         : '';
-                    return MedicineFormScreen(
-                      medicationId: id,
-                      patientId: patientId,
+                    return BlocProvider(
+                      create: (_) => getIt<MedicineBloc>(),
+                      child: MedicineFormScreen(
+                        medicationId: id,
+                        patientId: patientId,
+                      ),
                     );
                   },
                 ),
@@ -384,13 +388,17 @@ final appRouter = GoRouter(
                 GoRoute(
                   path: 'form',
                   name: 'caregiver_medication_form',
+                  parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
                     final id = state.uri.queryParameters['id'];
                     final patientId =
                         state.uri.queryParameters['patientId'] ?? '';
-                    return MedicineFormScreen(
-                      medicationId: id,
-                      patientId: patientId,
+                    return BlocProvider(
+                      create: (_) => getIt<MedicineBloc>(),
+                      child: MedicineFormScreen(
+                        medicationId: id,
+                        patientId: patientId,
+                      ),
                     );
                   },
                 ),
