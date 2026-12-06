@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum ProfilePictureAction {
+  view,
   camera,
   gallery,
   remove,
@@ -12,7 +13,7 @@ enum ProfilePictureAction {
 /// Shows a platform-native bottom modal sheet for profile picture actions.
 ///
 /// When [hasPhoto] is false, shows Camera and Gallery options.
-/// When [hasPhoto] is true, also shows a Remove option.
+/// When [hasPhoto] is true, also shows View and Remove options.
 Future<ProfilePictureAction?> showProfilePictureOptionsSheet(
   BuildContext context, {
   required bool hasPhoto,
@@ -24,6 +25,11 @@ Future<ProfilePictureAction?> showProfilePictureOptionsSheet(
       builder: (ctx) => CupertinoActionSheet(
         title: Text(title),
         actions: [
+          if (hasPhoto)
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.of(ctx).pop(ProfilePictureAction.view),
+              child: const Text('Fotoğrafı Gör'),
+            ),
           CupertinoActionSheetAction(
             onPressed: () => Navigator.of(ctx).pop(ProfilePictureAction.camera),
             child: const Text('Fotoğraf Çek'),
@@ -64,6 +70,15 @@ Future<ProfilePictureAction?> showProfilePictureOptionsSheet(
             ),
           ),
           const SizedBox(height: 8),
+          if (hasPhoto)
+            ListTile(
+              leading: Icon(
+                Icons.visibility_outlined,
+                color: theme.colorScheme.primary,
+              ),
+              title: const Text('Fotoğrafı Gör'),
+              onTap: () => Navigator.of(ctx).pop(ProfilePictureAction.view),
+            ),
           ListTile(
             leading: Icon(
               Icons.camera_alt_outlined,

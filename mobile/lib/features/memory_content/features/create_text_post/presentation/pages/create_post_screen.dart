@@ -105,6 +105,8 @@ class _CreatePostViewState extends State<_CreatePostView> {
 
     final cubit = context.read<CreatePostCubit>();
     switch (action) {
+      case ProfilePictureAction.view:
+        break;
       case ProfilePictureAction.camera:
         await cubit.pickImage(source: ImageSource.camera);
         break;

@@ -6,6 +6,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/services/permission_service.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/widgets/image_preview_dialog.dart';
 import '../../../../core/widgets/profile_picture_options_sheet.dart';
 import '../../../../core/widgets/profile_picture_widget.dart';
 import '../bloc/auth_bloc.dart';
@@ -55,9 +56,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
       context,
       hasPhoto: hasPhoto,
     );
-    if (action == null) return;
+    if (action == null || !context.mounted) return;
 
     switch (action) {
+      case ProfilePictureAction.view:
+        final avatarFile = cubit.state.selectedAvatarFile;
+        if (avatarFile != null) {
+          await ImagePreviewDialog.show(
+            context,
+            imageSource: avatarFile.path,
+            isLocalFile: true,
+          );
+        }
+        break;
       case ProfilePictureAction.camera:
         await cubit.pickAvatar(ImageSource.camera);
         break;

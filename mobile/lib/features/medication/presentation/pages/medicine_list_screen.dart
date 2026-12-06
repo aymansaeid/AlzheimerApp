@@ -119,11 +119,13 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
   void didUpdateWidget(covariant MedicineListScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     final incoming = widget.initialDate;
-    final dateChanged = incoming != null &&
+    final dateChanged =
+        incoming != null &&
         (incoming.year != _selectedDate.year ||
             incoming.month != _selectedDate.month ||
             incoming.day != _selectedDate.day);
-    final patientChanged = widget.initialPatientId != null &&
+    final patientChanged =
+        widget.initialPatientId != null &&
         widget.initialPatientId!.isNotEmpty &&
         widget.initialPatientId != oldWidget.initialPatientId;
 
@@ -187,7 +189,6 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
         patientId ?? '',
         _selectedDate,
         loadMedicinesList: !isCaregiver,
-        silent: true,
         completer: completer,
       ),
     );
@@ -204,7 +205,9 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
   void _onDateBarScroll() {
     if (!mounted || !_scrollController.hasClients) return;
     final position = _scrollController.position;
-    if (!position.hasContentDimensions || !position.hasViewportDimension) return;
+    if (!position.hasContentDimensions || !position.hasViewportDimension) {
+      return;
+    }
 
     const todayStart =
         DateSelectorBar.todayIndex * DateSelectorBar.itemExtent +
@@ -345,8 +348,9 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                           icon: const Icon(Icons.today, size: 18),
                           label: const Text('Bugüne Git'),
                           style: TextButton.styleFrom(
-                            foregroundColor:
-                                Theme.of(context).colorScheme.primary,
+                            foregroundColor: Theme.of(
+                              context,
+                            ).colorScheme.primary,
                             backgroundColor: Theme.of(
                               context,
                             ).colorScheme.primary.withValues(alpha: 0.1),
@@ -370,6 +374,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
           ),
           body: Column(
             children: [
+              const SizedBox(height: 8),
               DateSelectorBar(
                 selectedDate: _selectedDate,
                 onDateSelected: _onDateSelected,
@@ -432,8 +437,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                         child: LayoutBuilder(
                           builder: (context, constraints) =>
                               SingleChildScrollView(
-                                physics:
-                                    const AlwaysScrollableScrollPhysics(),
+                                physics: const AlwaysScrollableScrollPhysics(),
                                 child: ConstrainedBox(
                                   constraints: BoxConstraints(
                                     minHeight: constraints.maxHeight,

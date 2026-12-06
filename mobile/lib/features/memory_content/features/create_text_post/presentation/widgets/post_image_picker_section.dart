@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_cached_image.dart';
+import 'package:mobile/core/widgets/image_preview_dialog.dart';
 
 class PostImagePickerSection extends StatelessWidget {
   final File? selectedImage;
@@ -30,18 +31,31 @@ class PostImagePickerSection extends StatelessWidget {
       return Stack(
         alignment: Alignment.topRight,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 280),
-              child: SizedBox(
-                width: double.infinity,
-                child: selectedImage != null
-                    ? Image.file(selectedImage!, fit: BoxFit.cover)
-                    : AppCachedImage(
-                        imageUrl: trimmedExistingUrl,
-                        fit: BoxFit.cover,
-                      ),
+          Semantics(
+            button: true,
+            label: 'Fotoğrafı büyüt',
+            child: GestureDetector(
+              onTap: () => ImagePreviewDialog.show(
+                context,
+                imageSource: selectedImage != null
+                    ? selectedImage!.path
+                    : trimmedExistingUrl,
+                isLocalFile: selectedImage != null,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 280),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: selectedImage != null
+                        ? Image.file(selectedImage!, fit: BoxFit.cover)
+                        : AppCachedImage(
+                            imageUrl: trimmedExistingUrl,
+                            fit: BoxFit.cover,
+                          ),
+                  ),
+                ),
               ),
             ),
           ),

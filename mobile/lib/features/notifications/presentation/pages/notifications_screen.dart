@@ -178,6 +178,7 @@ class _NotificationsViewState extends State<_NotificationsView> {
                     context.read<AlertBloc>().add(
                       RefreshPatientAlerts(
                         widget.patientId,
+                        silent: false,
                         completer: completer,
                       ),
                     );

@@ -19,12 +19,17 @@ class LoadPatientAlerts extends AlertEvent {
 
 class RefreshPatientAlerts extends AlertEvent {
   final String patientId;
+  final bool silent;
   final Completer<void>? completer;
 
-  const RefreshPatientAlerts(this.patientId, {this.completer});
+  const RefreshPatientAlerts(
+    this.patientId, {
+    this.silent = true,
+    this.completer,
+  });
 
   @override
-  List<Object?> get props => [patientId];
+  List<Object?> get props => [patientId, silent];
 }
 
 class MarkAlertReadRequested extends AlertEvent {

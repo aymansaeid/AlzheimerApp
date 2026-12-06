@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile/core/di/injection.dart';
 import 'package:mobile/core/services/permission_service.dart';
+import 'package:mobile/core/widgets/image_preview_dialog.dart';
 import 'package:mobile/core/widgets/profile_picture_options_sheet.dart';
 
 import '../bloc/profile_bloc.dart';
@@ -26,6 +27,15 @@ Future<void> handleProfileAvatarTap(
   final profileBloc = context.read<ProfileBloc>();
 
   switch (action) {
+    case ProfilePictureAction.view:
+      if (hasPhoto) {
+        await ImagePreviewDialog.show(
+          context,
+          imageSource: currentProfilePhotoUrl,
+          isLocalFile: false,
+        );
+      }
+      break;
     case ProfilePictureAction.camera:
       profileBloc.add(
         ProfilePicturePickRequested(

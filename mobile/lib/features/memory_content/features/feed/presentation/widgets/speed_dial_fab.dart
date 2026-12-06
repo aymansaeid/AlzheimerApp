@@ -11,10 +11,10 @@ class SpeedDialFab extends StatefulWidget {
   });
 
   @override
-  State<SpeedDialFab> createState() => _SpeedDialFabState();
+  State<SpeedDialFab> createState() => SpeedDialFabState();
 }
 
-class _SpeedDialFabState extends State<SpeedDialFab>
+class SpeedDialFabState extends State<SpeedDialFab>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _animation;
@@ -48,6 +48,17 @@ class _SpeedDialFabState extends State<SpeedDialFab>
       } else {
         _controller.reverse();
       }
+    });
+  }
+
+  bool get isOpen => _isOpen;
+
+  /// Closes the speed-dial menu if it is currently open.
+  void close() {
+    if (!_isOpen) return;
+    setState(() {
+      _isOpen = false;
+      _controller.reverse();
     });
   }
 

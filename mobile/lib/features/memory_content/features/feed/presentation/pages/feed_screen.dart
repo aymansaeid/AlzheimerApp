@@ -29,12 +29,41 @@ class FeedScreen extends StatefulWidget {
 }
 
 class _FeedScreenState extends State<FeedScreen> {
+  final GlobalKey<SpeedDialFabState> _fabKey = GlobalKey<SpeedDialFabState>();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadMemories();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!TickerMode.valuesOf(context).enabled) {
+      _closeFab();
+    }
+  }
+
+  void _closeFab() {
+    _fabKey.currentState?.close();
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    final fabState = _fabKey.currentState;
+    if (fabState == null || !fabState.isOpen) return;
+
+    final renderBox =
+        _fabKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox != null) {
+      final localOffset = renderBox.globalToLocal(event.position);
+      if (renderBox.size.contains(localOffset)) {
+        return;
+      }
+    }
+    fabState.close();
   }
 
   void _loadMemories() {
@@ -141,14 +170,18 @@ class _FeedScreenState extends State<FeedScreen> {
           } catch (_) {}
         }
 
-        Widget buildScaffold(DashboardState? dashboardState) => Scaffold(
-          appBar: AppBar(
-            title: Text(isCaregiver ? 'Anılar' : 'Anılarım'),
-          ),
-          floatingActionButton: !isCaregiver
-              ? null
-              : SpeedDialFab(
-                  onRecordAudioTap: () async {
+        Widget buildScaffold(DashboardState? dashboardState) => Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _handlePointerDown,
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(isCaregiver ? 'Anılar' : 'Anılarım'),
+            ),
+            floatingActionButton: !isCaregiver
+                ? null
+                : SpeedDialFab(
+                    key: _fabKey,
+                    onRecordAudioTap: () async {
                     String patientId = '';
                     final memoryState = context.read<MemoryBloc>().state;
                     if (memoryState is MemoryLoaded) {
@@ -199,7 +232,15 @@ class _FeedScreenState extends State<FeedScreen> {
                     }
                   },
                 ),
-          body: BlocConsumer<MemoryBloc, MemoryState>(
+            body: NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (notification is ScrollStartNotification ||
+                    notification is ScrollUpdateNotification) {
+                  _closeFab();
+                }
+                return false;
+              },
+              child: BlocConsumer<MemoryBloc, MemoryState>(
             listener: (context, state) {
               if (state is MemoryError) {
                 AppSnackBar.showError(context, state.message);
@@ -417,6 +458,8 @@ class _FeedScreenState extends State<FeedScreen> {
 
               return const SizedBox.shrink();
             },
+          ),
+            ),
           ),
         );
 
