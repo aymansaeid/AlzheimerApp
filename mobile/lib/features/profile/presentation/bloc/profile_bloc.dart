@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:injectable/injectable.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 import 'package:mobile/core/services/media_service.dart';
 import 'package:mobile/core/services/permission_service.dart';
 
@@ -82,11 +83,17 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
           ),
         ),
       );
-    } catch (e) {
+    } catch (e, stack) {
+      final handled = ErrorHandler.handle(
+        e,
+        source: 'ProfileBloc._onPicturePickRequested',
+        stackTrace: stack,
+        fallbackMessage: 'Profil fotoğrafı güncellenemedi. Lütfen tekrar deneyin.',
+      );
       emit(
         state.copyWith(
           isAvatarLoading: false,
-          errorMessage: 'Profil fotoğrafı güncellenemedi: $e',
+          errorMessage: handled.message,
         ),
       );
     }

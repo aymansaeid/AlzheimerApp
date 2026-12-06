@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 
 import '../../../care_network/domain/repositories/care_network_repository.dart';
 import '../../domain/entities/patient_entity.dart';
@@ -119,7 +120,7 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
       },
       onError: (error, _) => state.copyWith(
         status: TrackerMapStatus.failure,
-        errorMessage: error.toString(),
+        errorMessage: ErrorHandler.getMessage(error),
       ),
     );
   }

@@ -42,6 +42,8 @@ class DioClient {
         cancelToken: cancelToken,
         onReceiveProgress: onReceiveProgress,
       );
+    } on DioException {
+      rethrow;
     } catch (e) {
       throw DioException(
         message: e.toString(),
@@ -73,6 +75,8 @@ class DioClient {
         onSendProgress: onSendProgress,
         onReceiveProgress: onReceiveProgress,
       );
+    } on DioException {
+      rethrow;
     } catch (e) {
       throw DioException(
         message: e.toString(),
@@ -104,6 +108,8 @@ class DioClient {
         onSendProgress: onSendProgress,
         onReceiveProgress: onReceiveProgress,
       );
+    } on DioException {
+      rethrow;
     } catch (e) {
       throw DioException(
         message: e.toString(),
@@ -131,6 +137,8 @@ class DioClient {
         options: options,
         cancelToken: cancelToken,
       );
+    } on DioException {
+      rethrow;
     } catch (e) {
       throw DioException(
         message: e.toString(),

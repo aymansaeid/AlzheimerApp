@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../../../core/di/injection.dart';
+import '../../../../../../core/widgets/app_error_view.dart';
+import '../../../../../../core/widgets/app_snack_bar.dart';
 import '../../../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../../../auth/presentation/bloc/auth_state.dart';
 import '../../../../../care_network/domain/entities/care_team_member.dart';
@@ -205,19 +207,9 @@ class _FeedScreenState extends State<FeedScreen> {
           body: BlocConsumer<MemoryBloc, MemoryState>(
             listener: (context, state) {
               if (state is MemoryError) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: Colors.red,
-                  ),
-                );
+                AppSnackBar.showError(context, state.message);
               } else if (state is MemoryOperationSuccess) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: Colors.green,
-                  ),
-                );
+                AppSnackBar.showSuccess(context, state.message);
               }
             },
             builder: (context, state) {
@@ -226,29 +218,9 @@ class _FeedScreenState extends State<FeedScreen> {
               }
 
               if (state is MemoryError) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24.0),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          state.message,
-                          style: const TextStyle(
-                            color: Colors.red,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 12),
-                        ElevatedButton(
-                          onPressed: _loadMemories,
-                          child: const Text('Tekrar Dene'),
-                        ),
-                      ],
-                    ),
-                  ),
+                return AppErrorView(
+                  message: state.message,
+                  onRetry: _loadMemories,
                 );
               }
 

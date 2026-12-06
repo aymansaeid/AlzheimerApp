@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/widgets/section_title.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
@@ -539,36 +540,14 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
   }
 
   Widget _buildErrorView(ThemeData theme, String errorMessage) {
-    return Padding(
+    return AppErrorView(
+      message: errorMessage,
       padding: const EdgeInsets.symmetric(vertical: 60.0),
-      child: Center(
-        child: Column(
-          children: [
-            Icon(
-              Icons.error_outline_rounded,
-              size: 48,
-              color: theme.colorScheme.error,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              errorMessage,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.error,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () {
-                context.read<DashboardBloc>().add(
-                  LoadDashboard(_selectedPatientId),
-                );
-              },
-              child: const Text('Tekrar Dene'),
-            ),
-          ],
-        ),
-      ),
+      onRetry: () {
+        context.read<DashboardBloc>().add(
+          LoadDashboard(_selectedPatientId),
+        );
+      },
     );
   }
 }

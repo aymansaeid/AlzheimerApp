@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/widgets/app_error_view.dart';
+import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/section_title.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -54,16 +56,11 @@ class PatientDashboardView extends StatelessWidget {
           if (state is PatientDashboardLoaded &&
               state.sosFeedbackMessage != null &&
               state.sosFeedbackMessage!.isNotEmpty) {
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(state.sosFeedbackMessage!),
-                  backgroundColor: state.sosIsError
-                      ? theme.colorScheme.error
-                      : const Color(0xFF1D9E75),
-                ),
-              );
+            if (state.sosIsError) {
+              AppSnackBar.showError(context, state.sosFeedbackMessage!);
+            } else {
+              AppSnackBar.showSuccess(context, state.sosFeedbackMessage!);
+            }
           }
         },
         builder: (context, state) {
@@ -71,37 +68,13 @@ class PatientDashboardView extends StatelessWidget {
               state is PatientDashboardInitial) {
             return const Center(child: CircularProgressIndicator());
           } else if (state is PatientDashboardError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.error_outline_rounded,
-                      size: 48,
-                      color: theme.colorScheme.error,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      state.message,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () {
-                        context.read<PatientDashboardBloc>().add(
-                          const LoadPatientDashboardEvent(),
-                        );
-                      },
-                      child: const Text('Tekrar Dene'),
-                    ),
-                  ],
-                ),
-              ),
+            return AppErrorView(
+              message: state.message,
+              onRetry: () {
+                context.read<PatientDashboardBloc>().add(
+                  const LoadPatientDashboardEvent(),
+                );
+              },
             );
           } else if (state is PatientDashboardLoaded) {
             final dashboard = state.dashboardData;

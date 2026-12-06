@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:injectable/injectable.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 import 'package:mobile/core/services/media_service.dart';
 import 'package:mobile/core/services/permission_service.dart';
 import 'package:mobile/features/memory_content/features/feed/domain/repositories/file_storage_repository.dart';
@@ -48,8 +49,14 @@ class RegisterCubit extends Cubit<RegisterState> {
       if (file != null) {
         emit(state.copyWith(selectedAvatarFile: file));
       }
-    } catch (e) {
-      emit(state.copyWith(errorMessage: 'Fotoğraf seçilemedi: $e'));
+    } catch (e, stack) {
+      final handled = ErrorHandler.handle(
+        e,
+        source: 'RegisterCubit.pickAvatar',
+        stackTrace: stack,
+        fallbackMessage: 'Fotoğraf seçilemedi. Lütfen tekrar deneyin.',
+      );
+      emit(state.copyWith(errorMessage: handled.message));
     }
   }
 
@@ -73,11 +80,17 @@ class RegisterCubit extends Cubit<RegisterState> {
       );
       emit(state.copyWith(isLoading: false));
       return url;
-    } catch (e) {
+    } catch (e, stack) {
+      final handled = ErrorHandler.handle(
+        e,
+        source: 'RegisterCubit.uploadAvatarIfSelected',
+        stackTrace: stack,
+        fallbackMessage: 'Profil fotoğrafı yüklenemedi. Lütfen tekrar deneyin.',
+      );
       emit(
         state.copyWith(
           isLoading: false,
-          errorMessage: 'Profil fotoğrafı yüklenemedi: $e',
+          errorMessage: handled.message,
         ),
       );
       return null;

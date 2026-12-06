@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_event.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
@@ -32,13 +33,9 @@ class PatientSetupScreen extends StatelessWidget {
           if (state is PatientSetupHasAdminInitial) {
             context.goNamed('patient_home');
           } else if (state is PatientSetupHasAdminRefreshed) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Takipçiniz başarıyla bağlandı! Ana sayfaya yönlendiriliyorsunuz...',
-                ),
-                backgroundColor: Colors.green,
-              ),
+            AppSnackBar.showSuccess(
+              context,
+              'Takipçiniz başarıyla bağlandı! Ana sayfaya yönlendiriliyorsunuz...',
             );
             Future.delayed(const Duration(seconds: 1), () {
               if (context.mounted) {
@@ -46,12 +43,7 @@ class PatientSetupScreen extends StatelessWidget {
               }
             });
           } else if (state is PatientSetupError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: theme.colorScheme.error,
-              ),
-            );
+            AppSnackBar.showError(context, state.message);
           }
         },
         builder: (context, state) {
@@ -128,13 +120,10 @@ class PatientSetupScreen extends StatelessWidget {
                               Clipboard.setData(
                                 ClipboardData(text: invite.inviteCode),
                               );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Davet kodu panoya kopyalandı!',
-                                  ),
-                                  duration: Duration(seconds: 2),
-                                ),
+                              AppSnackBar.showInfo(
+                                context,
+                                'Davet kodu panoya kopyalandı!',
+                                duration: const Duration(seconds: 2),
                               );
                             },
                             child: Container(

@@ -393,10 +393,5 @@ class MedicineBloc extends Bloc<MedicineEvent, MedicineState> {
     );
   }
 
-  String _mapFailureToMessage(Failure failure) {
-    if (failure is ServerFailure) {
-      return failure.message;
-    }
-    return 'Unexpected error occurred';
-  }
+  String _mapFailureToMessage(Failure failure) => failure.message;
 }

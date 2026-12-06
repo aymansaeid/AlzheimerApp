@@ -6,8 +6,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
 import '../../../../core/cache/app_audio_cache_manager.dart';
 import '../../../../core/cache/app_image_cache_manager.dart';
+import '../../../../core/errors/error_handler.dart';
 import '../../../../core/errors/failures.dart';
-import '../../../../core/errors/exceptions.dart';
 import '../../../notifications/data/datasources/notification_remote_data_source.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -65,10 +65,14 @@ class AuthRepositoryImpl implements AuthRepository {
       unawaited(_syncFcmToken());
 
       return Right(user);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AuthRepositoryImpl.login',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -109,10 +113,14 @@ class AuthRepositoryImpl implements AuthRepository {
         final user = UserModel.fromJson(userJson);
         return Right(user);
       }, (user) => Right(user));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AuthRepositoryImpl.register',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -128,7 +136,9 @@ class AuthRepositoryImpl implements AuthRepository {
       );
     } catch (e) {
       debugPrint('CheckAuthStatus: Exception while reading secure storage: $e');
-      return Left(CacheFailure('Yerel Depolama Hatası: ${e.toString()}'));
+      return const Left(
+        CacheFailure('Yerel depolama okunurken bir hata oluştu.'),
+      );
     }
 
     // If there is no token, return a AuthFailure indicating that the user is not authenticated
@@ -209,7 +219,8 @@ class AuthRepositoryImpl implements AuthRepository {
       await AppAudioCacheManager.clearAll();
       return const Right(null);
     } catch (e) {
-      return Left(CacheFailure('Çıkış yapılamadı: ${e.toString()}'));
+      debugPrint('Logout: Exception while clearing session: $e');
+      return const Left(CacheFailure('Çıkış yapılırken bir hata oluştu.'));
     }
   }
 
@@ -230,10 +241,14 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await remoteDataSource.updateFcmToken(fcmToken);
       return const Right(null);
-    } on ServerException catch (e) {
-      return Future.value(Left(ServerFailure(e.message)));
-    } catch (e) {
-      return Future.value(Left(ServerFailure(e.toString())));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AuthRepositoryImpl.updateFcmToken',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 

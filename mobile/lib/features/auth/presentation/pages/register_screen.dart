@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/services/permission_service.dart';
+import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/profile_picture_options_sheet.dart';
 import '../../../../core/widgets/profile_picture_widget.dart';
@@ -149,30 +150,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
               }
             }
           } else if (state is AuthError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  state.message,
-                  style: TextStyle(color: theme.colorScheme.onError),
-                ),
-                backgroundColor: theme.colorScheme.error,
-              ),
-            );
+            AppSnackBar.showError(context, state.message);
           }
         },
         builder: (context, authState) {
           return BlocConsumer<RegisterCubit, RegisterState>(
             listener: (context, registerState) {
               if (registerState.errorMessage != null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      registerState.errorMessage!,
-                      style: TextStyle(color: theme.colorScheme.onError),
-                    ),
-                    backgroundColor: theme.colorScheme.error,
-                  ),
-                );
+                AppSnackBar.showError(context, registerState.errorMessage!);
               }
               if (registerState.permissionDeniedType != null) {
                 _showPermissionDialog(

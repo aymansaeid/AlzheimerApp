@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/widgets/app_snack_bar.dart';
 import '../../domain/entities/medicine.dart';
 import '../bloc/medicine_bloc.dart';
 import '../bloc/medicine_event.dart';
@@ -148,23 +149,17 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
   void _saveForm() {
     if (_formKey.currentState!.validate()) {
       if (_selectedDays.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Lütfen en az bir gün seçin')),
-        );
+        AppSnackBar.showError(context, 'Lütfen en az bir gün seçin');
         return;
       }
 
       if (_timeEntries.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Lütfen en az bir saat ekleyin')),
-        );
+        AppSnackBar.showError(context, 'Lütfen en az bir saat ekleyin');
         return;
       }
 
       if (_timeEntries.length > 12) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Günde en fazla 12 saat eklenebilir')),
-        );
+        AppSnackBar.showError(context, 'Günde en fazla 12 saat eklenebilir');
         return;
       }
 
@@ -180,10 +175,9 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
           _endDate!.day,
         );
         if (endOnly.isBefore(startOnly)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Bitiş tarihi başlangıç tarihinden önce olamaz'),
-            ),
+          AppSnackBar.showError(
+            context,
+            'Bitiş tarihi başlangıç tarihinden önce olamaz',
           );
           return;
         }
@@ -195,12 +189,9 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
       for (final entry in _timeEntries) {
         final apiTime = _toApiTime(entry.time);
         if (uniqueByTime.containsKey(apiTime)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Aynı saat birden fazla kez eklenemez. Lütfen saatleri kontrol edin.',
-              ),
-            ),
+          AppSnackBar.showError(
+            context,
+            'Aynı saat birden fazla kez eklenemez. Lütfen saatleri kontrol edin.',
           );
           return;
         }
@@ -263,9 +254,7 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
             _populateFromMedicine(state.medicine);
           });
         } else if (state is MedicineError) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.message)));
+          AppSnackBar.showError(context, state.message);
         } else if (state is MedicineOperationSuccess) {
           if (context.mounted && context.canPop()) {
             context.pop(true);

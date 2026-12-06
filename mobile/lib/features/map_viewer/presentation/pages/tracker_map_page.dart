@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/utils/safe_zone_calculator.dart';
+import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../caregiver/presentation/bloc/dashboard_bloc.dart';
 import '../../../location_tracking/data/services/location_permission_service.dart';
 import '../../../notifications/domain/entities/notification_payload.dart';
@@ -187,9 +188,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
       context.read<TrackerMapBloc>().add(
         const FollowerLocationTrackingRequested(),
       );
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Konumunuz alınıyor...')),
-      );
+      AppSnackBar.showInfo(context, 'Konumunuz alınıyor...');
       return;
     }
 
@@ -652,15 +651,11 @@ class _TrackerMapViewState extends State<_TrackerMapView>
               state.errorMessage != null &&
               !_hasShownInitialFailure) {
             _hasShownInitialFailure = true;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(state.errorMessage!)),
-            );
+            AppSnackBar.showError(context, state.errorMessage!);
           }
 
           if (state.actionErrorMessage != null) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(state.actionErrorMessage!)),
-            );
+            AppSnackBar.showError(context, state.actionErrorMessage!);
             context.read<TrackerMapBloc>().add(const TrackerMapErrorCleared());
           }
         },
@@ -954,12 +949,9 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                         }
                       } else {
                         _isPatientOverviewMode = false;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              '${patient.name} henüz konum göndermedi.',
-                            ),
-                          ),
+                        AppSnackBar.showInfo(
+                          context,
+                          '${patient.name} henüz konum göndermedi.',
                         );
                       }
                     },

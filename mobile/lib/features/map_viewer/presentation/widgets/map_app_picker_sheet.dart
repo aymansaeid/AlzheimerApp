@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/widgets/app_snack_bar.dart';
+
 class _MapAppOption {
   final String name;
   final Uri uri;
@@ -180,9 +182,7 @@ class MapAppPicker {
   }
 
   static void _showError(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Yol tarifi açılamadı.')),
-    );
+    AppSnackBar.showError(context, 'Yol tarifi açılamadı.');
   }
 
   static Future<_MapAppOption?> _showPickerSheet(

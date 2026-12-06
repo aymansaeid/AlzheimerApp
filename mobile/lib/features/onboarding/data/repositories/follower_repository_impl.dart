@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import '../../../../core/errors/exceptions.dart';
+import '../../../../core/errors/error_handler.dart';
 import '../../../../core/errors/failures.dart';
 import '../../domain/entities/invite_response.dart';
 import '../../domain/repositories/follower_repository.dart';
@@ -24,10 +24,14 @@ class FollowerRepositoryImpl implements FollowerRepository {
     try {
       final result = await remoteDataSource.checkHasAdmin(patientId);
       return Right(result);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'FollowerRepositoryImpl.checkHasAdmin',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -42,10 +46,14 @@ class FollowerRepositoryImpl implements FollowerRepository {
         isPrimary,
       );
       return Right(result);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'FollowerRepositoryImpl.generateInvite',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -65,10 +73,14 @@ class FollowerRepositoryImpl implements FollowerRepository {
         _onInviteAcceptedController.add(null);
       }
       return Right(result);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'FollowerRepositoryImpl.acceptInvite',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/core/widgets/app_snack_bar.dart';
 import 'package:mobile/features/medication/presentation/bloc/medicine_state.dart';
 import 'package:mobile/features/medication/domain/entities/medicine.dart';
 import 'package:mobile/features/medication/presentation/bloc/medicine_event.dart';
@@ -88,20 +89,11 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
               }
               if (widget.useRootFormRoute) {
                 if (state is MedicineOperationSuccess) {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(SnackBar(content: Text(state.message)));
+                  AppSnackBar.showSuccess(context, state.message);
                   context.pop(true);
                   return;
                 } else if (state is MedicineError) {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text(state.message),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
+                  AppSnackBar.showError(context, state.message);
                   return;
                 }
               }

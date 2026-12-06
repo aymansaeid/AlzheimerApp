@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/core/widgets/app_error_view.dart';
+import 'package:mobile/core/widgets/app_snack_bar.dart';
 import 'package:mobile/features/medication/domain/entities/medicine_log.dart';
 import 'package:mobile/features/medication/presentation/bloc/medicine_state.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -253,19 +255,9 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                         }
                       }
                     } else if (state is MedicineError) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(state.message),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
+                      AppSnackBar.showError(context, state.message);
                     } else if (state is MedicineOperationSuccess) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(state.message),
-                          backgroundColor: Colors.green,
-                        ),
-                      );
+                      AppSnackBar.showSuccess(context, state.message);
                     }
                   },
                   builder: (context, state) {
@@ -302,19 +294,10 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                                   constraints: BoxConstraints(
                                     minHeight: constraints.maxHeight,
                                   ),
-                                  child: Center(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(24.0),
-                                      child: Text(
-                                        state.message,
-                                        style: const TextStyle(
-                                          color: Colors.red,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                        textAlign: TextAlign.center,
-                                      ),
-                                    ),
+                                  child: AppErrorView(
+                                    message: state.message,
+                                    onRetry: () =>
+                                        _onRefresh(isCaregiver: isCaregiver),
                                   ),
                                 ),
                               ),

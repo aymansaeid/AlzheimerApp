@@ -1,6 +1,6 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
-import 'package:mobile/core/errors/exceptions.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 import 'package:mobile/core/errors/failures.dart';
 import 'package:mobile/features/location_tracking/data/datasources/location_remote_datasource.dart';
 import '../../domain/repositories/location_repository.dart';
@@ -31,10 +31,14 @@ class LocationRepositoryImpl implements LocationRepository {
 
       await remoteDataSource.logLocation(model);
       return const Right(null);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'LocationRepositoryImpl.sendLocationLog',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 }

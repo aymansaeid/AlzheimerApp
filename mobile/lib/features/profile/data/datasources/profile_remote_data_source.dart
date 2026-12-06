@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
-import 'package:mobile/core/errors/exceptions.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 import 'package:mobile/features/auth/data/models/refresh_token_response.dart';
 
 import '../../domain/entities/profile_update_entity.dart';
@@ -46,17 +46,12 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
       }
 
       return user;
-    } on DioException catch (e) {
-      final parsedMsg = _parseProblemDetails(e);
-      debugPrint(
-        'ProfileRemoteDataSource [updateProfile] DioException: $parsedMsg',
-      );
-      throw ServerException(message: parsedMsg);
     } catch (e, stack) {
-      debugPrint(
-        'ProfileRemoteDataSource [updateProfile] Exception: $e\n$stack',
+      throw ErrorHandler.handle(
+        e,
+        source: 'ProfileRemoteDataSource.updateProfile',
+        stackTrace: stack,
       );
-      throw ServerException(message: e.toString());
     }
   }
 
@@ -82,35 +77,5 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
       debugPrint('ProfileRemoteDataSource [refreshMyToken] Error: $e');
       return null;
     }
-  }
-
-  String _parseProblemDetails(DioException e) {
-    if (e.response?.data is Map<String, dynamic>) {
-      final data = e.response!.data as Map<String, dynamic>;
-      if (data['detail'] != null && data['detail'].toString().isNotEmpty) {
-        return data['detail'].toString();
-      }
-      if (data['title'] != null && data['title'].toString().isNotEmpty) {
-        return data['title'].toString();
-      }
-      if (data['message'] != null && data['message'].toString().isNotEmpty) {
-        return data['message'].toString();
-      }
-      if (data['errors'] is Map) {
-        final errors = data['errors'] as Map;
-        final messages = <String>[];
-        errors.forEach((key, value) {
-          if (value is List) {
-            messages.add(value.join(', '));
-          } else if (value is String) {
-            messages.add(value);
-          }
-        });
-        if (messages.isNotEmpty) {
-          return messages.join('\n');
-        }
-      }
-    }
-    return e.message ?? 'Profil güncellenirken bir sunucu hatası oluştu.';
   }
 }

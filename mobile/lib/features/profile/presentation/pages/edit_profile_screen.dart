@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/core/widgets/app_snack_bar.dart';
 import 'package:mobile/core/widgets/app_text_field.dart';
 import 'package:mobile/core/widgets/profile_picture_widget.dart';
 import 'package:mobile/features/auth/domain/entities/user.dart';
@@ -89,9 +90,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         !emailChanged &&
         !phoneChanged &&
         !passwordChanged) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Herhangi bir değişiklik yapılmadı.')),
-      );
+      AppSnackBar.showInfo(context, 'Herhangi bir değişiklik yapılmadı.');
       return;
     }
 
@@ -156,24 +155,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       phone: updated.phone,
                     ),
                   );
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Profil bilgileri güncellendi.'),
-                    ),
+                  AppSnackBar.showSuccess(
+                    context,
+                    'Profil bilgileri güncellendi.',
                   );
                   Navigator.of(context).pop(true);
                 }
 
                 if (profileState.errorMessage != null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        profileState.errorMessage!,
-                        style: TextStyle(color: theme.colorScheme.onError),
-                      ),
-                      backgroundColor: theme.colorScheme.error,
-                    ),
-                  );
+                  AppSnackBar.showError(context, profileState.errorMessage!);
                 }
 
                 if (profileState.permissionDeniedType != null) {

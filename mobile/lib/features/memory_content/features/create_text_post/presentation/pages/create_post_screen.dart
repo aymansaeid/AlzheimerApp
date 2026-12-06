@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../../../core/di/injection.dart';
+import '../../../../../../core/widgets/app_snack_bar.dart';
 import '../../../../../../core/widgets/profile_picture_options_sheet.dart';
 import '../../../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../../../auth/presentation/bloc/auth_state.dart'
@@ -221,20 +222,10 @@ class _CreatePostViewState extends State<_CreatePostView> {
         if (memoryState is MemoryOperationSuccess) {
           _titleController.clear();
           _contentController.clear();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(memoryState.message),
-              backgroundColor: Colors.green,
-            ),
-          );
+          AppSnackBar.showSuccess(context, memoryState.message);
           context.pop(true); // Feed ekranına geri dön
         } else if (memoryState is MemoryError) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(memoryState.message),
-              backgroundColor: Colors.red,
-            ),
-          );
+          AppSnackBar.showError(context, memoryState.message);
         }
       },
       child: BlocConsumer<CreatePostCubit, CreatePostState>(

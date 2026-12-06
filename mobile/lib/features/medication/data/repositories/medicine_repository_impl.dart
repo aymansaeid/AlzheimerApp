@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:dartz/dartz.dart';
 import 'package:injectable/injectable.dart';
 import '../../../../core/di/injection.dart';
-import '../../../../core/errors/exceptions.dart';
+import '../../../../core/errors/error_handler.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
@@ -34,10 +34,14 @@ class MedicineRepositoryImpl implements MedicineRepository {
       final newMedicine = await remoteDataSource.addMedicine(model);
       _medicinesChangedController.add(null);
       return Right(newMedicine);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'MedicineRepositoryImpl.addMedicine',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -64,10 +68,14 @@ class MedicineRepositoryImpl implements MedicineRepository {
         unawaited(notificationRepository.syncMedicationReminders(medicines));
       }
       return Right(medicines);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'MedicineRepositoryImpl.getMedicines',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -76,10 +84,14 @@ class MedicineRepositoryImpl implements MedicineRepository {
     try {
       final medicine = await remoteDataSource.getMedicineById(id);
       return Right(medicine);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'MedicineRepositoryImpl.getMedicineById',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -92,10 +104,14 @@ class MedicineRepositoryImpl implements MedicineRepository {
       final updatedMedicine = await remoteDataSource.updateMedicine(model);
       _medicinesChangedController.add(null);
       return Right(updatedMedicine);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'MedicineRepositoryImpl.updateMedicine',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -109,10 +125,14 @@ class MedicineRepositoryImpl implements MedicineRepository {
       }
       _medicinesChangedController.add(null);
       return const Right(null);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'MedicineRepositoryImpl.deleteMedicine',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 }
