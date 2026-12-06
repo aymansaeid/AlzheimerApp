@@ -87,15 +87,17 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
               if (ModalRoute.of(context)?.isCurrent == false) {
                 return;
               }
-              if (widget.useRootFormRoute) {
-                if (state is MedicineOperationSuccess) {
+              if (state is MedicineOperationSuccess) {
+                if (widget.useRootFormRoute) {
                   AppSnackBar.showSuccess(context, state.message);
                   context.pop(true);
-                  return;
-                } else if (state is MedicineError) {
-                  AppSnackBar.showError(context, state.message);
-                  return;
+                } else {
+                  context.pop(false);
                 }
+                return;
+              } else if (widget.useRootFormRoute && state is MedicineError) {
+                AppSnackBar.showError(context, state.message);
+                return;
               }
               if (state is MedicineDetailsLoaded) {
                 setState(() {
