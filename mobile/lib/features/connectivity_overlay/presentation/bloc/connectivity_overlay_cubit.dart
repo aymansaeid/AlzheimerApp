@@ -12,10 +12,14 @@ class ConnectivityOverlayCubit extends Cubit<ConnectivityOverlayState> {
   final ConnectivityService _connectivityService;
   StreamSubscription<bool>? _subscription;
   bool _inFlight = false;
+  bool _isForeground = true;
+  bool _suppressOfflineStream = false;
 
   ConnectivityOverlayCubit(this._connectivityService)
     : super(const ConnectivityOverlayState()) {
     _subscription = _connectivityService.onStatusChanged.listen((isConnected) {
+      if (!_isForeground) return;
+      if (!isConnected && _suppressOfflineStream) return;
       emit(
         state.copyWith(
           isOffline: !isConnected,
@@ -27,22 +31,46 @@ class ConnectivityOverlayCubit extends Cubit<ConnectivityOverlayState> {
     unawaited(recheck());
   }
 
-  Future<bool> recheck() async {
+  void onAppBackgrounded() {
+    _isForeground = false;
+    _connectivityService.setForeground(false);
+  }
+
+  Future<void> onAppResumed() async {
+    _isForeground = true;
+    _connectivityService.setForeground(true);
+    final wasOnline = !state.isOffline;
+    final hasInternet = await recheck(suppressOfflineEmit: wasOnline);
+    if (!hasInternet && wasOnline && _isForeground) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (_isForeground) {
+        await recheck();
+      }
+    }
+  }
+
+  Future<bool> recheck({bool suppressOfflineEmit = false}) async {
     if (_inFlight) return !state.isOffline;
     _inFlight = true;
+    _suppressOfflineStream = suppressOfflineEmit;
     emit(state.copyWith(isChecking: true));
 
     try {
       final hasInternet = await _connectivityService.hasInternetConnection();
-      emit(
-        state.copyWith(
-          isOffline: !hasInternet,
-          isChecking: false,
-          hasCheckedOnce: true,
-        ),
-      );
+      if (hasInternet || !suppressOfflineEmit) {
+        emit(
+          state.copyWith(
+            isOffline: !hasInternet,
+            isChecking: false,
+            hasCheckedOnce: true,
+          ),
+        );
+      } else {
+        emit(state.copyWith(isChecking: false));
+      }
       return hasInternet;
     } finally {
+      _suppressOfflineStream = false;
       _inFlight = false;
       if (state.isChecking) {
         emit(state.copyWith(isChecking: false));

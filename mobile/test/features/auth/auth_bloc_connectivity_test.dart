@@ -35,6 +35,9 @@ class _FakeConnectivityService implements ConnectivityService {
   @override
   void triggerImmediateCheck() {}
 
+  @override
+  void setForeground(bool isForeground) {}
+
   void setOnline(bool value) {
     connected = value;
     _controller.add(value);

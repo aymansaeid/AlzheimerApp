@@ -23,9 +23,16 @@ class _FakeConnectivityService implements ConnectivityService {
     return nextResult;
   }
 
+  bool isForeground = true;
+
   @override
   void triggerImmediateCheck() {
     unawaited(hasInternetConnection());
+  }
+
+  @override
+  void setForeground(bool isForeground) {
+    this.isForeground = isForeground;
   }
 
   void emitStatus(bool isConnected) {
@@ -86,6 +93,46 @@ void main() {
 
       expect(cubit.state.isOffline, isFalse);
       expect(service.checkCount, greaterThanOrEqualTo(2));
+
+      await cubit.close();
+      service.dispose();
+    });
+
+    test('ignores offline stream events while app is backgrounded', () async {
+      final service = _FakeConnectivityService(nextResult: true);
+      final cubit = ConnectivityOverlayCubit(service);
+
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.state.isOffline, isFalse);
+
+      cubit.onAppBackgrounded();
+      expect(service.isForeground, isFalse);
+
+      service.emitStatus(false);
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.state.isOffline, isFalse);
+
+      service.nextResult = true;
+      await cubit.onAppResumed();
+      expect(service.isForeground, isTrue);
+      expect(cubit.state.isOffline, isFalse);
+
+      await cubit.close();
+      service.dispose();
+    });
+
+    test('marks offline after resume grace recheck when still disconnected', () async {
+      final service = _FakeConnectivityService(nextResult: true);
+      final cubit = ConnectivityOverlayCubit(service);
+
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.state.isOffline, isFalse);
+
+      cubit.onAppBackgrounded();
+      service.nextResult = false;
+
+      await cubit.onAppResumed();
+      expect(cubit.state.isOffline, isTrue);
 
       await cubit.close();
       service.dispose();

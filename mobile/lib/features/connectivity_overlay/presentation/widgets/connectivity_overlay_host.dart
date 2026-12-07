@@ -34,8 +34,14 @@ class _ConnectivityOverlayHostState extends State<ConnectivityOverlayHost>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _cubit.recheck();
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _cubit.onAppResumed();
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        _cubit.onAppBackgrounded();
     }
   }
 

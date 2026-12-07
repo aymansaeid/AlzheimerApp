@@ -18,6 +18,7 @@ class ConnectivityService {
   StreamSubscription<InternetStatus>? _internetSubscription;
   Future<bool>? _inFlightCheck;
   bool? _lastKnownStatus;
+  bool _isForeground = true;
 
   ConnectivityService()
       : _connectivity = Connectivity(),
@@ -41,13 +42,19 @@ class ConnectivityService {
   bool? get lastKnownStatus => _lastKnownStatus;
 
   void _startListeners() {
+    if (_connectivitySubscription != null || _internetSubscription != null) {
+      return;
+    }
+
     _connectivitySubscription = _connectivity.onConnectivityChanged.listen((
       _,
     ) {
+      if (!_isForeground) return;
       unawaited(hasInternetConnection());
     });
 
     _internetSubscription = _internetConnection.onStatusChange.listen((status) {
+      if (!_isForeground) return;
       final isConnected = status == InternetStatus.connected;
       if (isConnected) {
         _emitIfChanged(true);
@@ -55,6 +62,24 @@ class ConnectivityService {
         unawaited(hasInternetConnection());
       }
     });
+  }
+
+  void _stopListeners() {
+    unawaited(_connectivitySubscription?.cancel());
+    _connectivitySubscription = null;
+    unawaited(_internetSubscription?.cancel());
+    _internetSubscription = null;
+  }
+
+  /// Pauses or resumes background connectivity listeners based on app lifecycle.
+  void setForeground(bool isForeground) {
+    if (_isForeground == isForeground) return;
+    _isForeground = isForeground;
+    if (isForeground) {
+      _startListeners();
+    } else {
+      _stopListeners();
+    }
   }
 
   /// Checks whether the device has an active transport and real internet access.
@@ -88,6 +113,7 @@ class ConnectivityService {
   }
 
   void _emitIfChanged(bool isConnected) {
+    if (!_isForeground) return;
     if (_lastKnownStatus == isConnected) return;
     _lastKnownStatus = isConnected;
     if (!_statusController.isClosed) {
@@ -97,8 +123,7 @@ class ConnectivityService {
 
   @disposeMethod
   void dispose() {
-    unawaited(_connectivitySubscription?.cancel());
-    unawaited(_internetSubscription?.cancel());
+    _stopListeners();
     unawaited(_statusController.close());
   }
 }
