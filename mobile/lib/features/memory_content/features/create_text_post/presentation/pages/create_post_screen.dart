@@ -14,6 +14,7 @@ import '../../../feed/domain/entities/memory_content.dart';
 import '../../../feed/presentation/bloc/memory_bloc.dart';
 import '../../../feed/presentation/bloc/memory_event.dart';
 import '../../../feed/presentation/bloc/memory_state.dart';
+import '../../../feed/presentation/utils/relationship_resolver.dart';
 import '../cubit/create_post_cubit.dart';
 import '../cubit/create_post_state.dart';
 import '../widgets/permission_denied_dialog.dart';
@@ -74,6 +75,7 @@ class _CreatePostView extends StatefulWidget {
 class _CreatePostViewState extends State<_CreatePostView> {
   late final TextEditingController _titleController;
   late final TextEditingController _contentController;
+  bool _isPreparingSubmit = false;
 
   bool get _isEditMode => widget.memoryToEdit != null;
 
@@ -118,8 +120,13 @@ class _CreatePostViewState extends State<_CreatePostView> {
     }
   }
 
-  void _submitPost(BuildContext context, CreatePostState postState) {
-    if (!postState.isValid || postState.isPickingImage) return;
+  Future<void> _submitPost(
+    BuildContext context,
+    CreatePostState postState,
+  ) async {
+    if (!postState.isValid || postState.isPickingImage || _isPreparingSubmit) {
+      return;
+    }
 
     // 1. Patient ID Çözümleme
     String targetPatientId = widget.patientId ?? '';
@@ -144,15 +151,11 @@ class _CreatePostViewState extends State<_CreatePostView> {
       }
     }
 
-    // 2. Uploader ID ve Yakınlık / İsim Çözümleme
+    // 2. Uploader ID Çözümleme
     String uploaderId = '';
-    String relationship = 'Yakını';
     final authState = context.read<AuthBloc>().state;
     if (authState is AuthAuthenticated) {
       uploaderId = authState.user.id;
-      if (authState.user.fullName.isNotEmpty) {
-        relationship = authState.user.fullName;
-      }
     }
 
     final trimmedTitle = _titleController.text.trim();
@@ -200,7 +203,23 @@ class _CreatePostViewState extends State<_CreatePostView> {
       return;
     }
 
-    // 3. MemoryBloc üzerinden gönderim:
+    // 3. Yakınlık Derecesi Çözümleme (bakım ekibindeki relationshipType)
+    setState(() => _isPreparingSubmit = true);
+    String relationship = 'Yakını';
+    try {
+      relationship = await resolveUploaderRelationship(
+        context: context,
+        patientId: targetPatientId,
+        uploaderId: uploaderId,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isPreparingSubmit = false);
+      }
+    }
+    if (!context.mounted) return;
+
+    // 4. MemoryBloc üzerinden gönderim:
     // Eğer postState.selectedImage null ise Firebase Storage'a yükleme yapılmaz,
     // doğrudan backend'e boş fileUrl ile kayıt gider.
     // Eğer resim varsa yalnızca görsel Firebase Storage'a gider, metinler backend'e gider.
@@ -253,6 +272,7 @@ class _CreatePostViewState extends State<_CreatePostView> {
         builder: (context, state) {
           final memoryState = context.watch<MemoryBloc>().state;
           final isSubmitting =
+              _isPreparingSubmit ||
               memoryState is MemoryLoading ||
               (memoryState is MemoryLoaded && memoryState.isActionInProgress);
 

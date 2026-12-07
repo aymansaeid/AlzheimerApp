@@ -97,40 +97,32 @@ class PostHeaderWidget extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                userName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall,
+                        Text(
+                          userName,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        if (showRelationship) ...[
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer
+                                  .withValues(alpha: 0.65),
+                              borderRadius: AppRadius.full,
+                            ),
+                            child: Text(
+                              trimmedRelationship,
+                              style: AppTextStyles.badgeLabel(
+                                context,
+                                color: colorScheme.onPrimaryContainer,
                               ),
                             ),
-                            if (showRelationship) ...[
-                              const SizedBox(width: AppSpacing.sm),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.sm,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.primaryContainer
-                                      .withValues(alpha: 0.65),
-                                  borderRadius: AppRadius.full,
-                                ),
-                                child: Text(
-                                  trimmedRelationship,
-                                  style: AppTextStyles.badgeLabel(
-                                    context,
-                                    color: colorScheme.onPrimaryContainer,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 2),
+                          ),
+                        ],
+                        const SizedBox(height: 4),
                         Text(
                           _formatTime(createdAt),
                           style: AppTextStyles.metaCaption(context),

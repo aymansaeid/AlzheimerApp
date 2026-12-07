@@ -241,6 +241,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
         : 0;
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: BlocBuilder<AuthBloc, AuthState>(
@@ -253,15 +254,17 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Merhaba,', style: theme.textTheme.bodyMedium),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     '$caregiverName 👋',
-                    style: theme.textTheme.headlineLarge,
+                    style: theme.textTheme.headlineMedium,
                   ),
                 ],
               );
             },
           ),
         ),
+        const SizedBox(width: AppSpacing.lg),
         Material(
           color: Colors.transparent,
           child: InkWell(

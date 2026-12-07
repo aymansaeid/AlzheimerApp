@@ -135,14 +135,14 @@ class TextPostCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (hasTitle) ...[
-                    Text(
+                    SelectableText(
                       memory.title!,
                       style: AppTextStyles.cardTitle(context),
                     ),
                     const SizedBox(height: AppSpacing.xs),
                   ],
                   if (hasContent)
-                    Text(
+                    SelectableText(
                       memory.description!,
                       style: AppTextStyles.postBody(context),
                     ),
