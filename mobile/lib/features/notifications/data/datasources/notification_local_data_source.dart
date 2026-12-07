@@ -113,7 +113,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     }
 
     const initSettings = InitializationSettings(
-      android: AndroidInitializationSettings('@drawable/ic_launcher_foreground'),
+      android: AndroidInitializationSettings('@drawable/ic_notification'),
       iOS: DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,

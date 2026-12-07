@@ -918,6 +918,28 @@ class AppButtonStyles {
     );
   }
 
+  static ButtonStyle mediumOutlined(
+    BuildContext context, {
+    Color? foregroundColor,
+    Color? borderColor,
+    BorderRadiusGeometry borderRadius = AppRadius.md,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final fg = foregroundColor ?? colorScheme.primary;
+    return OutlinedButton.styleFrom(
+      foregroundColor: fg,
+      side: BorderSide(color: borderColor ?? fg.withValues(alpha: 0.45)),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xxl,
+        vertical: AppSpacing.md,
+      ),
+      minimumSize: const Size(0, 46),
+      shape: RoundedRectangleBorder(borderRadius: borderRadius),
+      textStyle: theme.textTheme.labelLarge,
+    );
+  }
+
   static ButtonStyle subtleText(
     BuildContext context, {
     Color? foregroundColor,

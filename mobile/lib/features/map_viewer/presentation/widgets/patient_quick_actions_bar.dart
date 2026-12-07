@@ -1,14 +1,15 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/safe_zone_calculator.dart';
 import '../../../../core/widgets/app_cached_image.dart';
+import '../../../../core/widgets/app_snack_bar.dart';
 import '../../domain/entities/patient_entity.dart';
 import '../../domain/entities/safe_zone_entity.dart';
-import 'map_app_picker_sheet.dart';
 import 'map_status_alert_banner.dart';
 
 class PatientQuickActionsBar extends StatelessWidget {
@@ -114,6 +115,14 @@ class PatientQuickActionsBar extends StatelessWidget {
     }
   }
 
+  Future<bool> _tryLaunchExternal(Uri uri) async {
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _navigateToPatient(BuildContext context) async {
     final loc = selectedPatient.currentLocation;
     if (loc == null) {
@@ -124,12 +133,29 @@ class PatientQuickActionsBar extends StatelessWidget {
       }
       return;
     }
-    await MapAppPicker.openDirections(
-      context,
-      latitude: loc.latitude,
-      longitude: loc.longitude,
-      destinationName: selectedPatient.name,
-    );
+
+    final lat = loc.latitude;
+    final lng = loc.longitude;
+    final isIOS = defaultTargetPlatform == TargetPlatform.iOS;
+
+    final primaryUri = isIOS
+        ? Uri.parse('maps://?daddr=$lat,$lng&dirflg=d')
+        : Uri.parse(
+            'geo:0,0?q=$lat,$lng(${Uri.encodeComponent(selectedPatient.name)})',
+          );
+
+    final fallbackUri = isIOS
+        ? Uri.parse('https://maps.apple.com/?daddr=$lat,$lng')
+        : Uri.parse(
+            'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng',
+          );
+
+    if (await _tryLaunchExternal(primaryUri)) return;
+    if (await _tryLaunchExternal(fallbackUri)) return;
+
+    if (context.mounted) {
+      AppSnackBar.showError(context, 'Yol tarifi açılamadı.');
+    }
   }
 
   String _formatLastUpdated(DateTime dateTime) {

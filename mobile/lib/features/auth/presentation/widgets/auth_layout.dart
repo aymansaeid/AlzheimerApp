@@ -62,7 +62,7 @@ class AuthLayout extends StatelessWidget {
                 const SizedBox(height: 4),
                 Center(
                   child: Container(
-                    width: 400,
+                    width: 240,
                     height: 240,
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(

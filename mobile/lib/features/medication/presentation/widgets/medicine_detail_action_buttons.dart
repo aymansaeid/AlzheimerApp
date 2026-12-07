@@ -188,21 +188,45 @@ class MedicineDetailActionButtons extends StatelessWidget {
         ),
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.lg),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('İptal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              // Delete schedule by using medicineId
-              final idToDelete = medication.medicineId.isNotEmpty
-                  ? medication.medicineId
-                  : medication.id;
-              bloc.add(DeleteMedicineEvent(idToDelete));
-              Navigator.pop(dialogContext);
-            },
-            style: AppButtonStyles.dangerElevated(context),
-            child: const Text('Sil'),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: AppButtonStyles.mediumOutlined(
+                    context,
+                    borderRadius: AppRadius.lg,
+                  ),
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('İptal', maxLines: 1, softWrap: false),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () {
+                    // Delete schedule by using medicineId
+                    final idToDelete = medication.medicineId.isNotEmpty
+                        ? medication.medicineId
+                        : medication.id;
+                    bloc.add(DeleteMedicineEvent(idToDelete));
+                    Navigator.pop(dialogContext);
+                  },
+                  style: AppButtonStyles.mediumElevated(
+                    context,
+                    backgroundColor: Theme.of(context).appColors.danger,
+                    foregroundColor: Theme.of(context).appColors.onDanger,
+                    borderRadius: AppRadius.lg,
+                  ),
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Sil', maxLines: 1, softWrap: false),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

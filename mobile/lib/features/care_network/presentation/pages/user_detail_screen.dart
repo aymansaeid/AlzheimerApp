@@ -94,8 +94,9 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = context.read<AuthBloc>().state;
-    final currentUserId =
-        authState is AuthAuthenticated ? authState.user.id : '';
+    final currentUserId = authState is AuthAuthenticated
+        ? authState.user.id
+        : '';
 
     return Scaffold(
       appBar: AppBar(
@@ -108,11 +109,11 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                 if (state is CareNetworkLoaded) {
                   final targetTeam =
                       (widget.patientId != null &&
-                              state.patientTeams.containsKey(widget.patientId))
-                          ? state.patientTeams[widget.patientId]!
-                          : state.patientTeams.values
-                              .expand((team) => team)
-                              .toList();
+                          state.patientTeams.containsKey(widget.patientId))
+                      ? state.patientTeams[widget.patientId]!
+                      : state.patientTeams.values
+                            .expand((team) => team)
+                            .toList();
 
                   final userIndex = targetTeam.indexWhere(
                     (u) => u.id == widget.userId,
@@ -168,14 +169,14 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
               },
             )
           : (_initialUser != null
-              ? _buildScrollableBody(
-                  context: context,
-                  user: _initialUser!,
-                  resolvedPatientId: widget.patientId,
-                  isCurrentUserAdmin: _isCurrentUserAdminOverride ?? false,
-                  currentUserId: currentUserId,
-                )
-              : _buildNotFound(context)),
+                ? _buildScrollableBody(
+                    context: context,
+                    user: _initialUser!,
+                    resolvedPatientId: widget.patientId,
+                    isCurrentUserAdmin: _isCurrentUserAdminOverride ?? false,
+                    currentUserId: currentUserId,
+                  )
+                : _buildNotFound(context)),
     );
   }
 
@@ -325,7 +326,8 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                   if (state is MemoryError) {
                     return AppErrorView(
                       message: state.message,
-                      onRetry: resolvedPatientId != null &&
+                      onRetry:
+                          resolvedPatientId != null &&
                               resolvedPatientId.isNotEmpty
                           ? () {
                               _userMemoryBloc.add(
@@ -491,22 +493,45 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
             'Yöneticilik yetkilerini devrederseniz, bu hastanın ayarlarını bir daha değiştiremezsiniz ve kimseyi takımdan çıkaramazsınız.',
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('İptal'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                careNetworkBloc.add(
-                  TransferAdminClicked(
-                    patientId: patientId,
-                    newAdminId: widget.userId,
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    style: AppButtonStyles.mediumOutlined(
+                      context,
+                      borderRadius: AppRadius.lg,
+                    ),
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('İptal', maxLines: 1, softWrap: false),
+                    ),
                   ),
-                );
-                context.pop();
-              },
-              child: const Text('Onayla'),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    style: AppButtonStyles.mediumElevated(
+                      context,
+                      borderRadius: AppRadius.lg,
+                    ),
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                      careNetworkBloc.add(
+                        TransferAdminClicked(
+                          patientId: patientId,
+                          newAdminId: widget.userId,
+                        ),
+                      );
+                      context.pop();
+                    },
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Onayla', maxLines: 1, softWrap: false),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         );

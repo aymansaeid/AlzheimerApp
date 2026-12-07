@@ -360,7 +360,7 @@ class CareNetworkView extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: OutlinedButton(
-                                  style: AppButtonStyles.compactOutlined(
+                                  style: AppButtonStyles.mediumOutlined(
                                     context,
                                     borderRadius: AppRadius.lg,
                                   ),
@@ -443,19 +443,43 @@ class CareNetworkView extends StatelessWidget {
             '$patientName adlı hastanın takip ekibinden ayrılmak istediğinize emin misiniz?',
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('İptal'),
-            ),
-            ElevatedButton(
-              style: AppButtonStyles.destructiveElevated(context),
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                context.read<CareNetworkBloc>().add(
-                  LeaveTeamClicked(patientId),
-                );
-              },
-              child: const Text('Evet, Ayrıl'),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    style: AppButtonStyles.mediumOutlined(
+                      context,
+                      borderRadius: AppRadius.lg,
+                    ),
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('İptal', maxLines: 1, softWrap: false),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    style: AppButtonStyles.mediumElevated(
+                      context,
+                      backgroundColor: Theme.of(context).colorScheme.error,
+                      foregroundColor: Theme.of(context).colorScheme.onError,
+                      borderRadius: AppRadius.lg,
+                    ),
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                      context.read<CareNetworkBloc>().add(
+                        LeaveTeamClicked(patientId),
+                      );
+                    },
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Evet, Ayrıl', maxLines: 1, softWrap: false),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         );
@@ -556,23 +580,54 @@ class CareNetworkView extends StatelessWidget {
                 ),
               ),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('İptal'),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    if (formKey.currentState!.validate()) {
-                      Navigator.pop(dialogContext);
-                      bloc.add(
-                        AcceptInviteClicked(
-                          inviteCode: codeController.text.trim(),
-                          relationship: selectedRelationship,
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: AppButtonStyles.mediumOutlined(
+                          context,
+                          borderRadius: AppRadius.lg,
                         ),
-                      );
-                    }
-                  },
-                  child: const Text('Bağlan'),
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'İptal',
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        style: AppButtonStyles.mediumElevated(
+                          context,
+                          borderRadius: AppRadius.lg,
+                        ),
+                        onPressed: () {
+                          if (formKey.currentState!.validate()) {
+                            Navigator.pop(dialogContext);
+                            bloc.add(
+                              AcceptInviteClicked(
+                                inviteCode: codeController.text.trim(),
+                                relationship: selectedRelationship,
+                              ),
+                            );
+                          }
+                        },
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Bağlan',
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );

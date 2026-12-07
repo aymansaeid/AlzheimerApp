@@ -179,7 +179,7 @@ class UserDetailCard extends StatelessWidget {
                       'Telefon',
                       style: AppTextStyles.metaCaption(context),
                     ),
-                    subtitle: Text(
+                    subtitle: SelectableText(
                       user.phoneNumber!.trim(),
                       style: AppTextStyles.cardTitle(context),
                     ),
