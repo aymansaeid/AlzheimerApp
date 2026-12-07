@@ -282,7 +282,6 @@ class CareNetworkView extends StatelessWidget {
 
     showDialog(
       context: context,
-      barrierDismissible: false,
       builder: (dialogContext) {
         return BlocProvider.value(
           value: bloc,
@@ -360,13 +359,30 @@ class CareNetworkView extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                  ),
                                   onPressed: () => Navigator.pop(context),
-                                  child: const Text('Kapat'),
+                                  child: const FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'Kapat',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                    ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                  ),
                                   onPressed: () {
                                     Clipboard.setData(
                                       ClipboardData(text: state.generatedCode!),
@@ -376,8 +392,15 @@ class CareNetworkView extends StatelessWidget {
                                       'Davet kodu kopyalandı!',
                                     );
                                   },
-                                  icon: const Icon(Icons.copy),
-                                  label: const Text('Kopyala'),
+                                  icon: const Icon(Icons.copy, size: 18),
+                                  label: const FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'Kopyala',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
