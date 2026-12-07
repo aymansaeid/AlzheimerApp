@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../domain/entities/followed_patient.dart';
 
@@ -27,83 +26,70 @@ class PatientSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return SizedBox(
-      height: 92,
-      child: ListView.builder(
+      height: 50,
+      child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: patients.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final patient = patients[index];
           final isSelected = patient.patientId == selectedPatientId;
 
-          final appColors = theme.appColors;
-          final cardColor = isSelected
-              ? appColors.success
-              : theme.colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.5,
-                );
+          final bgColor = isSelected
+              ? colorScheme.primary
+              : colorScheme.surfaceContainerHighest.withValues(alpha: 0.65);
           final textColor = isSelected
-              ? appColors.onSuccess
-              : theme.colorScheme.onSurface;
+              ? colorScheme.onPrimary
+              : colorScheme.onSurface;
           final borderSide = isSelected
               ? BorderSide.none
               : BorderSide(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.1),
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.55),
                 );
 
-          return Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Material(
-              color: cardColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: borderSide,
-              ),
-              child: InkWell(
-                onTap: () => onPatientSelected(patient.patientId),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    children: [
-                      AvatarCircle(
-                        initials: _getInitials(patient.fullName),
-                        size: 64,
-                        imageUrl: patient.profilePhotoUrl,
-                        backgroundColor: isSelected
-                            ? appColors.onSuccess.withValues(alpha: 0.2)
-                            : theme.colorScheme.primary.withValues(
-                                alpha: 0.1,
-                              ),
-                        textStyle: theme.textTheme.titleLarge?.copyWith(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: isSelected
-                              ? appColors.onSuccess
-                              : theme.colorScheme.primary,
-                        ),
+          return Material(
+            color: bgColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(999),
+              side: borderSide,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => onPatientSelected(patient.patientId),
+              borderRadius: BorderRadius.circular(999),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AvatarCircle(
+                      initials: _getInitials(patient.fullName),
+                      size: 32,
+                      imageUrl: patient.profilePhotoUrl,
+                      backgroundColor: isSelected
+                          ? colorScheme.onPrimary.withValues(alpha: 0.2)
+                          : colorScheme.primary.withValues(alpha: 0.12),
+                      textStyle: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: isSelected
+                            ? colorScheme.onPrimary
+                            : colorScheme.primary,
                       ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            patient.fullName,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: textColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ],
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      patient.fullName,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: textColor,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),

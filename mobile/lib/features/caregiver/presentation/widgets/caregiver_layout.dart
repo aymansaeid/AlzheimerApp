@@ -11,6 +11,7 @@ import 'package:mobile/features/care_network/presentation/bloc/care_network_even
 import 'package:mobile/features/care_network/presentation/bloc/care_network_state.dart';
 import 'package:mobile/features/caregiver/domain/entities/followed_patient.dart';
 import 'package:mobile/features/caregiver/presentation/bloc/dashboard_bloc.dart';
+import 'package:mobile/features/map_viewer/data/datasources/location_hub_data_source.dart';
 import 'package:mobile/features/map_viewer/domain/repositories/i_tracking_repository.dart';
 import 'package:mobile/features/map_viewer/presentation/bloc/tracker_map_bloc.dart';
 import 'package:mobile/features/map_viewer/presentation/bloc/tracker_map_event.dart';
@@ -248,6 +249,20 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
       mapBloc.add(const TrackerMapRefreshRequested());
       if (currentIndex == 2) {
         mapBloc.add(const FollowerLocationTrackingRequested());
+      }
+    } else {
+      final dashState = context.read<DashboardBloc>().state;
+      if (dashState is DashboardLoaded && dashState.patients.isNotEmpty) {
+        final ids = dashState.patients
+            .map((p) => p.patientId)
+            .where((id) => id.isNotEmpty);
+        if (ids.isNotEmpty) {
+          unawaited(
+            getIt<LocationHubDataSource>()
+                .connectAndSubscribe(ids)
+                .catchError((_) {}),
+          );
+        }
       }
     }
   }

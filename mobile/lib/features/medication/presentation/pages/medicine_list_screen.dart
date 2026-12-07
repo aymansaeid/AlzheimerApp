@@ -11,6 +11,7 @@ import 'package:mobile/features/medication/presentation/bloc/medicine_state.dart
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../caregiver/presentation/bloc/dashboard_bloc.dart';
+import '../../../caregiver/presentation/widgets/active_patient_switcher_chip.dart';
 import '../bloc/medicine_bloc.dart';
 import '../bloc/medicine_event.dart';
 import '../widgets/medication_card.dart';
@@ -370,6 +371,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                       )
                     : const SizedBox.shrink(key: ValueKey('empty_today_slot')),
               ),
+              if (isCaregiver) const ActivePatientSwitcherChip(),
             ],
           ),
           body: Column(
@@ -494,13 +496,15 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
         if (isCaregiver) {
           return BlocListener<DashboardBloc, DashboardState>(
             listenWhen: (previous, current) {
-              if (previous is DashboardLoaded && current is DashboardLoaded) {
-                return previous.summary.patientId != current.summary.patientId;
+              if (current is! DashboardLoaded) return false;
+              final medState = context.read<MedicineBloc>().state;
+              if (medState is MedicineLoaded) {
+                return medState.patientId != current.summary.patientId;
               }
-              // Only trigger if previous was not loaded AND we don't have medicines loaded/loading already
-              return current is DashboardLoaded &&
-                  (context.read<MedicineBloc>().state is! MedicineLoaded) &&
-                  (context.read<MedicineBloc>().state is! MedicineLoading);
+              if (medState is MedicineLoading) {
+                return false;
+              }
+              return true;
             },
             listener: (context, state) {
               if (state is DashboardLoaded) {
