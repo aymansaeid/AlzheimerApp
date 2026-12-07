@@ -43,7 +43,7 @@ class PostImagePickerSection extends StatelessWidget {
                 isLocalFile: selectedImage != null,
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadius.md,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 280),
                   child: SizedBox(
@@ -81,7 +81,7 @@ class PostImagePickerSection extends StatelessWidget {
 
     return InkWell(
       onTap: isPickingImage ? null : onPickImage,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppRadius.md,
       child: Container(
         width: double.infinity,
         height: 120,
@@ -89,7 +89,7 @@ class PostImagePickerSection extends StatelessWidget {
           color: Theme.of(
             context,
           ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadius.md,
           border: Border.all(
             color: Theme.of(context).colorScheme.outlineVariant,
             style: BorderStyle.solid,

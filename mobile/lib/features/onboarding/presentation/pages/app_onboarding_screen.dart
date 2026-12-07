@@ -135,7 +135,8 @@ class _AppOnboardingScreenState extends State<AppOnboardingScreen> {
                               onPressed: state.isCompleting
                                   ? null
                                   : cubit.complete,
-                              style: TextButton.styleFrom(
+                              style: AppButtonStyles.subtleText(
+                                context,
                                 foregroundColor: colorScheme.onSurfaceVariant,
                               ),
                               child: const Text('Atla'),

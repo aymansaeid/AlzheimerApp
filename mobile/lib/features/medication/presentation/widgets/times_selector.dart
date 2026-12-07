@@ -18,7 +18,9 @@ class TimeDosageEntry {
   }) {
     return TimeDosageEntry(
       time: time ?? this.time,
-      customDosage: clearCustomDosage ? null : (customDosage ?? this.customDosage),
+      customDosage: clearCustomDosage
+          ? null
+          : (customDosage ?? this.customDosage),
     );
   }
 }
@@ -102,7 +104,8 @@ class TimesSelector extends StatelessWidget {
           final index = mapEntry.key;
           final entry = mapEntry.value;
           final isCustomized = entry.customDosage != null;
-          final effectiveDosage = entry.customDosage ??
+          final effectiveDosage =
+              entry.customDosage ??
               (defaultDosage.trim().isNotEmpty
                   ? defaultDosage.trim()
                   : 'Dozaj seç');
@@ -112,114 +115,121 @@ class TimesSelector extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                      ),
+                  child: Material(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: AppRadius.lg,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: entry.time,
+                        );
+                        if (picked != null) {
+                          final newList = List<TimeDosageEntry>.from(entries);
+                          newList[index] = entry.copyWith(time: picked);
+                          onChanged(newList);
+                        }
+                      },
                       borderRadius: AppRadius.lg,
-                      color: Theme.of(context).colorScheme.surface,
-                    ),
-                    child: Row(
-                      children: [
-                        InkWell(
-                          onTap: () async {
-                            final picked = await showTimePicker(
-                              context: context,
-                              initialTime: entry.time,
-                            );
-                            if (picked != null) {
-                              final newList = List<TimeDosageEntry>.from(
-                                entries,
-                              );
-                              newList[index] = entry.copyWith(time: picked);
-                              onChanged(newList);
-                            }
-                          },
-                          borderRadius: BorderRadius.circular(10),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 6,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.access_time,
-                                  color: primaryColor,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  entry.time.format(context),
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w500),
-                                ),
-                              ],
-                            ),
-                          ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
                         ),
-                        const Spacer(),
-                        InkWell(
-                          onTap: () => _openDosageOverrideSheet(context, index),
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isCustomized
-                                  ? primaryColor.withValues(alpha: 0.12)
-                                  : Theme.of(
-                                      context,
-                                    ).colorScheme.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: isCustomized
-                                    ? primaryColor
-                                    : Theme.of(
-                                        context,
-                                      ).colorScheme.outlineVariant,
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                          borderRadius: AppRadius.lg,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 6,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.access_time,
+                                    color: primaryColor,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    entry.time.format(context),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w500),
+                                  ),
+                                ],
                               ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  effectiveDosage,
-                                  style: Theme.of(context).textTheme.labelMedium
-                                      ?.copyWith(
-                                        fontWeight: isCustomized
-                                            ? FontWeight.bold
-                                            : FontWeight.w500,
-                                        color: isCustomized
-                                            ? primaryColor
-                                            : Theme.of(
-                                                context,
-                                              ).colorScheme.onSurface,
-                                      ),
+                            InkWell(
+                              onTap: () =>
+                                  _openDosageOverrideSheet(context, index),
+                              borderRadius: AppRadius.xl,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
                                 ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  Icons.edit_outlined,
-                                  size: 14,
+                                decoration: BoxDecoration(
                                   color: isCustomized
-                                      ? primaryColor
+                                      ? primaryColor.withValues(alpha: 0.12)
                                       : Theme.of(
                                           context,
-                                        ).colorScheme.onSurfaceVariant,
+                                        ).colorScheme.surfaceContainerLow,
+                                  borderRadius: AppRadius.xl,
+                                  border: Border.all(
+                                    color: isCustomized
+                                        ? primaryColor
+                                        : Theme.of(
+                                            context,
+                                          ).colorScheme.outlineVariant,
+                                  ),
                                 ),
-                              ],
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      effectiveDosage,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelMedium
+                                          ?.copyWith(
+                                            fontWeight: isCustomized
+                                                ? FontWeight.bold
+                                                : FontWeight.w500,
+                                            color: isCustomized
+                                                ? primaryColor
+                                                : Theme.of(
+                                                    context,
+                                                  ).colorScheme.onSurface,
+                                          ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.edit_outlined,
+                                      size: 14,
+                                      color: isCustomized
+                                          ? primaryColor
+                                          : Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

@@ -61,17 +61,29 @@ void main() {
       expect(alerts, isEmpty);
     });
 
-    test('returns only highest-priority out-of-zone alert when no patient selected', () {
+    test('returns all active patient-issue cards ordered by priority when no patient selected', () {
       final alerts = MapStatusAlertBanner.resolveAlerts(
         patients: [hasta1, hasta2],
         selectedPatient: null,
         now: now,
       );
 
-      expect(alerts.length, 1);
+      expect(alerts.length, 4);
       expect(alerts[0].severity, MapStatusAlertSeverity.danger);
       expect(alerts[0].message, 'hasta 1 güvenli bölge dışında!');
       expect(alerts[0].targetPatient?.id, 'p1');
+
+      expect(alerts[1].severity, MapStatusAlertSeverity.warning);
+      expect(alerts[1].message, 'hasta 1 • 3 saattir konum alınamıyor');
+      expect(alerts[1].targetPatient?.id, 'p1');
+
+      expect(alerts[2].severity, MapStatusAlertSeverity.warning);
+      expect(alerts[2].message, 'hasta 2 • 3 gündür konum alınamıyor');
+      expect(alerts[2].targetPatient?.id, 'p2');
+
+      expect(alerts[3].severity, MapStatusAlertSeverity.warning);
+      expect(alerts[3].message, 'hasta 2 için güvenli bölge tanımlanmamış');
+      expect(alerts[3].targetPatient?.id, 'p2');
     });
 
     test('returns stale-location alert when no patient is out of safe zone', () {
@@ -81,10 +93,13 @@ void main() {
         now: now,
       );
 
-      expect(alerts.length, 1);
+      expect(alerts.length, 2);
       expect(alerts[0].severity, MapStatusAlertSeverity.warning);
       expect(alerts[0].message, 'hasta 2 • 3 gündür konum alınamıyor');
       expect(alerts[0].targetPatient?.id, 'p2');
+      expect(alerts[1].severity, MapStatusAlertSeverity.warning);
+      expect(alerts[1].message, 'hasta 2 için güvenli bölge tanımlanmamış');
+      expect(alerts[1].targetPatient?.id, 'p2');
     });
 
     test('returns missing-safe-zone alert when location is fresh but no safe zone', () {
@@ -114,7 +129,7 @@ void main() {
     });
   });
 
-  testWidgets('MapStatusAlertBanner renders single priority alert and triggers onAlertTap', (
+  testWidgets('MapStatusAlertBanner renders swipeable PageView with dots and triggers onAlertTap', (
     tester,
   ) async {
     PatientEntity? tappedPatient;
@@ -133,11 +148,64 @@ void main() {
       ),
     );
 
+    expect(find.byType(PageView), findsOneWidget);
+    expect(find.byType(AnimatedContainer), findsNWidgets(4));
     expect(find.text('hasta 1 güvenli bölge dışında!'), findsOneWidget);
 
-    await tester.tap(find.text('hasta 1 güvenli bölge dışında!'));
+    await tester.fling(find.byType(PageView), const Offset(-500, 0), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('hasta 1 • 3 saattir konum alınamıyor'), findsOneWidget);
+
+    await tester.fling(find.byType(PageView), const Offset(-500, 0), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('hasta 2 • 3 gündür konum alınamıyor'), findsOneWidget);
+    await tester.tap(find.text('hasta 2 • 3 gündür konum alınamıyor'));
     await tester.pump();
 
-    expect(tappedPatient?.id, 'p1');
+    expect(tappedPatient?.id, 'p2');
+  });
+
+  testWidgets('MapStatusAlertBanner restores initialPage and resets to 0 when alerts shrink', (
+    tester,
+  ) async {
+    int? lastReportedPage;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: MapStatusAlertBanner(
+            patients: [hasta1, hasta2],
+            selectedPatient: null,
+            now: now,
+            initialPage: 2,
+            onPageChanged: (page) => lastReportedPage = page,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('hasta 2 • 3 gündür konum alınamıyor'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: MapStatusAlertBanner(
+            patients: [hasta1],
+            selectedPatient: null,
+            now: now,
+            initialPage: 2,
+            onPageChanged: (page) => lastReportedPage = page,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(lastReportedPage, 0);
+    expect(find.text('hasta 1 güvenli bölge dışında!'), findsOneWidget);
   });
 }

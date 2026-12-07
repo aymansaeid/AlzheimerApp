@@ -64,10 +64,8 @@ class OnboardingSlideContent extends StatelessWidget {
             child: Text(
               slide.subtitle,
               textAlign: TextAlign.center,
-              style: textTheme.labelLarge?.copyWith(
+              style: AppTextStyles.orientationDate(context)?.copyWith(
                 color: accentColor,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
               ),
             ),
           ),

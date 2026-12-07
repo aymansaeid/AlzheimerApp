@@ -14,11 +14,23 @@ class DashboardInitial extends DashboardState {}
 class DashboardLoading extends DashboardState {
   final List<FollowedPatient>? patients;
   final String? loadingPatientId;
+  final DashboardSummary? previousSummary;
+  final bool isCurrentPatientAdmin;
 
-  const DashboardLoading({this.patients, this.loadingPatientId});
+  const DashboardLoading({
+    this.patients,
+    this.loadingPatientId,
+    this.previousSummary,
+    this.isCurrentPatientAdmin = false,
+  });
 
   @override
-  List<Object?> get props => [patients, loadingPatientId];
+  List<Object?> get props => [
+    patients,
+    loadingPatientId,
+    previousSummary,
+    isCurrentPatientAdmin,
+  ];
 }
 
 class DashboardLoaded extends DashboardState {

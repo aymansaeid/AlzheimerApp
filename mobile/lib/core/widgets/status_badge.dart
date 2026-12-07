@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 
 enum BadgeType { safe, alert, custom }
 
@@ -59,7 +60,7 @@ class StatusBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: finalBg,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: AppRadius.full,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

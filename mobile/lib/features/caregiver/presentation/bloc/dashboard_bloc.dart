@@ -34,6 +34,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
   // Track the target patient ID currently being loaded
   String? _currentlyLoadingPatientId;
   DateTime? _lastFetchedAt;
+  bool _isRealtimeActive = true;
   StreamSubscription? _networkSubscription;
   StreamSubscription? _adminTransferredSubscription;
   StreamSubscription? _inviteSubscription;
@@ -64,6 +65,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     on<UpdateLocalPatientLocationTelemetry>(
       _onUpdateLocalPatientLocationTelemetry,
     );
+    on<SetDashboardRealtimeActive>(_onSetDashboardRealtimeActive);
 
     _networkSubscription = careNetworkRepository.onNetworkChanged.listen((_) {
       add(const LoadDashboard(null));
@@ -140,6 +142,25 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
 
     _locationHubSubscription =
         locationHubDataSource.locationUpdates.listen(_onLocationHubPayload);
+  }
+
+  void _connectLocationHubSafely(List<FollowedPatient> patients) {
+    if (!_isRealtimeActive) return;
+    final ids = patients.map((p) => p.patientId).where((id) => id.isNotEmpty);
+    if (ids.isEmpty) return;
+    unawaited(
+      locationHubDataSource.connectAndSubscribe(ids).catchError((_) {}),
+    );
+  }
+
+  void _onSetDashboardRealtimeActive(
+    SetDashboardRealtimeActive event,
+    Emitter<DashboardState> emit,
+  ) {
+    _isRealtimeActive = event.isActive;
+    if (_isRealtimeActive && state is DashboardLoaded) {
+      _connectLocationHubSafely((state as DashboardLoaded).patients);
+    }
   }
 
   void _onLocationHubPayload(Map<String, dynamic> payload) {
@@ -255,6 +276,8 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
           emit(DashboardEmptyPatients());
           return;
         }
+
+        _connectLocationHubSafely(patients);
 
         final activePatientId = currentState.summary.patientId;
         final currentPatient = patients.cast<FollowedPatient?>().firstWhere(
@@ -386,6 +409,8 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
           return;
         }
 
+        _connectLocationHubSafely(patients);
+
         // 3. Determine preferred patient ID (explicit event param or stored last selection)
         final String? preferredPatientId =
             (localPatientId != null && localPatientId.isNotEmpty)
@@ -454,12 +479,20 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     _currentlyLoadingPatientId = event.patientId;
     unawaited(dashboardRepository.saveLastSelectedPatientId(event.patientId));
 
-    // Extract already loaded patients list from the current state
+    // Extract already loaded patients list & previous summary from current state
     List<FollowedPatient>? existingPatients;
+    DashboardSummary? previousSummary;
+    bool previousIsAdmin = false;
     if (state is DashboardLoaded) {
-      existingPatients = (state as DashboardLoaded).patients;
+      final loaded = state as DashboardLoaded;
+      existingPatients = loaded.patients;
+      previousSummary = loaded.summary;
+      previousIsAdmin = loaded.isCurrentPatientAdmin;
     } else if (state is DashboardLoading) {
-      existingPatients = (state as DashboardLoading).patients;
+      final loading = state as DashboardLoading;
+      existingPatients = loading.patients;
+      previousSummary = loading.previousSummary;
+      previousIsAdmin = loading.isCurrentPatientAdmin;
     } else if (state is DashboardError) {
       existingPatients = (state as DashboardError).patients;
     }
@@ -474,6 +507,8 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       DashboardLoading(
         patients: existingPatients,
         loadingPatientId: event.patientId,
+        previousSummary: previousSummary,
+        isCurrentPatientAdmin: previousIsAdmin,
       ),
     );
 

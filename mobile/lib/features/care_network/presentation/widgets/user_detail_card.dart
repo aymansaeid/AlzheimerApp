@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/phone_launcher.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../../../core/widgets/image_preview_dialog.dart';
 import '../../domain/entities/care_team_member.dart';
@@ -27,25 +29,31 @@ class UserDetailCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final photoUrl = user.profilePhotoUrl?.trim() ?? '';
     final hasPhoto = photoUrl.isNotEmpty;
+    final isAdmin = user.role.toLowerCase() == 'admin';
+    final roleLabel = isAdmin ? 'Yönetici' : 'Takipçi';
+    final hasRelationship =
+        user.relationshipType != null &&
+        user.relationshipType!.trim().isNotEmpty;
+    final hasPhone = PhoneLauncher.hasCallablePhone(user.phoneNumber);
+    final hasEmail = user.email != null && user.email!.trim().isNotEmpty;
 
     final avatar = AvatarCircle(
       initials: _getInitials(user.fullName),
-      size: 136,
+      size: AppSizes.avatarHero,
       imageUrl: user.profilePhotoUrl,
-      backgroundColor: theme.colorScheme.surfaceContainerHighest,
-      textStyle: theme.textTheme.displayLarge?.copyWith(
-        fontSize: 44,
-        fontWeight: FontWeight.bold,
-        color: theme.colorScheme.primary,
+      backgroundColor: colorScheme.surfaceContainerHighest,
+      textStyle: theme.textTheme.displayMedium?.copyWith(
+        color: colorScheme.primary,
       ),
     );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        const SizedBox(height: 32),
+        const SizedBox(height: AppSpacing.xxxl),
         if (hasPhoto)
           Semantics(
             button: true,
@@ -61,90 +69,142 @@ class UserDetailCard extends StatelessWidget {
           )
         else
           avatar,
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpacing.xxl),
         Text(
           user.fullName,
           textAlign: TextAlign.center,
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: theme.colorScheme.onSurface,
-          ),
+          style: theme.textTheme.headlineMedium,
         ),
-        if (!isPatientView) ...[
-          const SizedBox(height: 8),
-          Text(
-            user.role == 'Admin' ? 'Yönetici (Admin)' : 'Takipçi (Viewer)',
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-        if (user.relationshipType != null &&
-            user.relationshipType!.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.secondaryContainer.withValues(
-                alpha: 0.3,
-              ),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              "Yakınlık Derecesi: ${user.relationshipType}",
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSecondaryContainer,
-              ),
-            ),
-          ),
-        ],
-        if (!isPatientView &&
-            user.phoneNumber != null &&
-            user.phoneNumber!.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(
-            "Telefon: ${user.phoneNumber}",
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontWeight: FontWeight.w500,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-        if (!isPatientView && user.email != null && user.email!.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            "E-posta: ${user.email}",
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontWeight: FontWeight.w500,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-        if (!isPatientView && isMe)
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 20),
-              child: Container(
+        const SizedBox(height: AppSpacing.md),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            if (!isPatientView)
+              Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
                 ),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primary,
-                  borderRadius: BorderRadius.circular(16),
+                  color: isAdmin
+                      ? colorScheme.primaryContainer
+                      : colorScheme.surfaceContainerHighest,
+                  borderRadius: AppRadius.full,
                 ),
                 child: Text(
-                  'Bu sizin profiliniz',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.onPrimary,
-                    fontWeight: FontWeight.bold,
+                  roleLabel,
+                  style: AppTextStyles.badgeLabel(
+                    context,
+                    color: isAdmin
+                        ? colorScheme.onPrimaryContainer
+                        : colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
+            if (hasRelationship)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: colorScheme.secondaryContainer,
+                  borderRadius: AppRadius.full,
+                ),
+                child: Text(
+                  user.relationshipType!.trim(),
+                  style: AppTextStyles.badgeLabel(
+                    context,
+                    color: colorScheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
+            if (!isPatientView && isMe)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: colorScheme.primary,
+                  borderRadius: AppRadius.full,
+                ),
+                child: Text(
+                  'Bu sizin profiliniz',
+                  style: AppTextStyles.badgeLabel(
+                    context,
+                    color: colorScheme.onPrimary,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (!isMe && hasPhone) ...[
+          const SizedBox(height: AppSpacing.xl),
+          ElevatedButton.icon(
+            style: AppButtonStyles.callActionElevated(context),
+            onPressed: () {
+              if (isPatientView) {
+                PhoneLauncher.confirmAndCallPhone(
+                  context,
+                  personName: user.fullName,
+                  relationship: user.relationshipType,
+                  rawPhone: user.phoneNumber,
+                );
+              } else {
+                PhoneLauncher.callPhone(context, user.phoneNumber);
+              }
+            },
+            icon: const Icon(Icons.phone_rounded),
+            label: const Text('Ara'),
+          ),
+        ],
+        if (hasPhone || (!isPatientView && hasEmail)) ...[
+          const SizedBox(height: AppSpacing.xl),
+          Card(
+            elevation: 0,
+            margin: EdgeInsets.zero,
+            shape: AppCardStyles.surfaceShape(context),
+            child: Column(
+              children: [
+                if (hasPhone)
+                  ListTile(
+                    leading: Icon(
+                      Icons.phone_android_rounded,
+                      color: colorScheme.primary,
+                    ),
+                    title: Text(
+                      'Telefon',
+                      style: AppTextStyles.metaCaption(context),
+                    ),
+                    subtitle: SelectableText(
+                      user.phoneNumber!.trim(),
+                      style: AppTextStyles.cardTitle(context),
+                    ),
+                  ),
+                if (hasPhone && !isPatientView && hasEmail)
+                  const Divider(height: 1, indent: 56),
+                if (!isPatientView && hasEmail)
+                  ListTile(
+                    leading: Icon(
+                      Icons.email_outlined,
+                      color: colorScheme.primary,
+                    ),
+                    title: Text(
+                      'E-posta',
+                      style: AppTextStyles.metaCaption(context),
+                    ),
+                    subtitle: Text(
+                      user.email!.trim(),
+                      style: AppTextStyles.cardTitle(context),
+                    ),
+                  ),
+              ],
             ),
           ),
+        ],
       ],
     );
   }

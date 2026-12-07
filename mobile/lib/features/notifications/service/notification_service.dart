@@ -15,6 +15,7 @@ import '../../../core/router/app_router.dart';
 import '../data/datasources/notification_local_data_source.dart';
 import '../domain/entities/notification_payload.dart';
 import '../domain/repository/notification_repository.dart';
+import '../domain/usecases/mark_alert_as_read.dart';
 
 @lazySingleton
 class NotificationService {
@@ -133,6 +134,8 @@ class NotificationService {
 
     _lastHandledTapKey = payload.dedupKey;
     _lastHandledTapAt = DateTime.now();
+
+    unawaited(_markAlertAsReadIfPresent(payload));
 
     if (payload.isCareTeamEvent) {
       Future.microtask(() => _emitCareTeam(payload));
@@ -422,12 +425,32 @@ class NotificationService {
     _lastHandledTapKey = payload.dedupKey;
     _lastHandledTapAt = now;
 
+    unawaited(_markAlertAsReadIfPresent(payload));
+
     if (payload.isCareTeamEvent) {
       _emitCareTeam(payload);
     }
 
     _navigateSafely(route);
     _notificationTapController.add(payload);
+  }
+
+  Future<void> _markAlertAsReadIfPresent(NotificationPayload payload) async {
+    final alertId = payload.alertId;
+    if (alertId == null || alertId.isEmpty) return;
+    if (!getIt.isRegistered<MarkAlertAsRead>()) return;
+
+    try {
+      final result = await getIt<MarkAlertAsRead>()(alertId);
+      result.fold(
+        (failure) => debugPrint(
+          'Notification markAlertAsRead failed ($alertId): ${failure.message}',
+        ),
+        (_) {},
+      );
+    } catch (e) {
+      debugPrint('Notification markAlertAsRead error ($alertId): $e');
+    }
   }
 
   void _navigateSafely(String route) {

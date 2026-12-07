@@ -83,6 +83,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
   bool _hasPromptedLocation = false;
   String? _focusedSafeZoneId;
   String? _pendingNotificationFocusPatientId;
+  int _savedAlertBannerPage = 0;
   StreamSubscription<NotificationPayload>? _notificationTapSubscription;
 
   @override
@@ -233,11 +234,13 @@ class _TrackerMapViewState extends State<_TrackerMapView>
   }
 
   double _topBannerPadding(TrackerMapState state) {
-    final hasBanner = MapStatusAlertBanner.resolveAlerts(
+    final alerts = MapStatusAlertBanner.resolveAlerts(
       patients: state.patients,
       selectedPatient: state.selectedPatient,
-    ).isNotEmpty;
-    return hasBanner ? 175 : 120;
+    );
+    if (alerts.length > 1) return 190;
+    if (alerts.length == 1) return 175;
+    return 120;
   }
 
   void _focusPatientIfReady(String patientId) {
@@ -988,6 +991,8 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                   child: MapStatusAlertBanner(
                     patients: state.patients,
                     selectedPatient: selectedPatient,
+                    initialPage: _savedAlertBannerPage,
+                    onPageChanged: (index) => _savedAlertBannerPage = index,
                     onAlertTap: (patient) {
                       if (_focusedSafeZoneId != null) {
                         setState(() => _focusedSafeZoneId = null);
@@ -1160,9 +1165,9 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                       context,
                     ).colorScheme.surface.withValues(alpha: 0.95),
                     elevation: 3,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: AppRadius.lg,
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: AppRadius.lg,
                       onTap: _handleCenterWithoutLocation,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(

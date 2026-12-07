@@ -61,9 +61,12 @@ class TextPostCard extends StatelessWidget {
         : (memory.relationship.isNotEmpty ? memory.relationship : 'Yakını');
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      elevation: 0.5,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.sm,
+      ),
+      elevation: 0,
+      shape: AppCardStyles.surfaceShape(context),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,6 +74,7 @@ class TextPostCard extends StatelessWidget {
           PostHeaderWidget(
             userName: displayName,
             userProfilePhotoUrl: memory.uploaderProfilePhotoUrl,
+            relationship: memory.relationship,
             createdAt: createdAt,
             canDelete: canDelete,
             canUpdate: canUpdate,
@@ -126,27 +130,21 @@ class TextPostCard extends StatelessWidget {
           ],
           if (hasTitle || hasContent)
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (hasTitle) ...[
-                    Text(
+                    SelectableText(
                       memory.title!,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        fontSize: hasImage ? 15 : 18,
-                      ),
+                      style: AppTextStyles.cardTitle(context),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xs),
                   ],
                   if (hasContent)
-                    Text(
+                    SelectableText(
                       memory.description!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        height: 1.3,
-                      ),
+                      style: AppTextStyles.postBody(context),
                     ),
                 ],
               ),

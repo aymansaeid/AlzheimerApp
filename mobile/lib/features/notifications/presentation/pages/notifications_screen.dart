@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../medication/domain/entities/medicine_log.dart';
@@ -62,7 +63,6 @@ class _NotificationsViewState extends State<_NotificationsView> {
   }
 
   Future<void> _confirmDeleteAll(BuildContext context) async {
-    final theme = Theme.of(context);
     final alertBloc = context.read<AlertBloc>();
 
     final confirmed = await showDialog<bool>(
@@ -79,9 +79,7 @@ class _NotificationsViewState extends State<_NotificationsView> {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: theme.colorScheme.error,
-            ),
+            style: AppButtonStyles.destructiveText(context),
             child: const Text('Tümünü Sil'),
           ),
         ],
@@ -285,17 +283,7 @@ class _NotificationsViewState extends State<_NotificationsView> {
                               : () => context.read<AlertBloc>().add(
                                   MarkAllAlertsReadRequested(widget.patientId),
                                 ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: theme.colorScheme.primary,
-                            foregroundColor: theme.colorScheme.onPrimary,
-                            elevation: 4,
-                            minimumSize: const Size(0, 46),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 10,
-                            ),
-                            shape: const StadiumBorder(),
-                          ),
+                          style: AppButtonStyles.stadiumPrimaryElevated(context),
                           icon: state.isMarkingAllRead
                               ? SizedBox(
                                   width: 18,

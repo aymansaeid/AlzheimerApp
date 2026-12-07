@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/theme/theme_cubit.dart';
 import 'package:mobile/core/widgets/app_snack_bar.dart';
 import 'package:mobile/core/widgets/profile_picture_widget.dart';
@@ -58,23 +59,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         appBar: AppBar(
           title: const Text('Profil'),
           centerTitle: true,
-          actions: [
-            BlocBuilder<ThemeCubit, ThemeMode>(
-              builder: (context, themeMode) {
-                final icon = switch (themeMode) {
-                  ThemeMode.light => Icons.light_mode_rounded,
-                  ThemeMode.dark => Icons.dark_mode_rounded,
-                  ThemeMode.system => Icons.brightness_auto_rounded,
-                };
-                return IconButton(
-                  tooltip: 'Tema Ayarı',
-                  icon: Icon(icon),
-                  onPressed: () => showThemeModeSelectorSheet(context),
-                );
-              },
-            ),
-            const SizedBox(width: 4),
-          ],
         ),
         body: BlocBuilder<AuthBloc, AuthState>(
           buildWhen: (previous, current) =>
@@ -144,6 +128,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         const SizedBox(height: 16),
                         Text(
+                          textAlign: TextAlign.center,
                           user.fullName,
                           style: theme.textTheme.headlineMedium?.copyWith(
                             fontWeight: FontWeight.bold,
@@ -168,7 +153,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             color: user.role == 'patient'
                                 ? theme.colorScheme.primaryContainer
                                 : theme.colorScheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: AppRadius.xl,
                           ),
                           child: Text(
                             user.role == 'patient' ? 'Hasta' : 'Takipçi',
@@ -181,7 +166,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         const SizedBox(height: 32),
-                        ProfileInfoCard(user: user),
+                        BlocBuilder<ThemeCubit, ThemeMode>(
+                          builder: (context, themeMode) {
+                            return ProfileInfoCard(
+                              user: user,
+                              themeMode: themeMode,
+                              onThemeTap: () =>
+                                  showThemeModeSelectorSheet(context),
+                            );
+                          },
+                        ),
                         const SizedBox(height: 32),
                         ProfileActionButtons(
                           isLoggingOut: authState.isLoggingOut,

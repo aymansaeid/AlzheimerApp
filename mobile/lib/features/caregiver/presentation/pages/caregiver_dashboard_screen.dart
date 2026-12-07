@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_error_view.dart';
-import '../../../../core/widgets/section_title.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../domain/entities/dashboard_summary.dart';
@@ -15,10 +14,11 @@ import '../bloc/dashboard_bloc.dart';
 import '../../../map_viewer/presentation/bloc/tracker_map_bloc.dart';
 import '../../../map_viewer/presentation/bloc/tracker_map_event.dart';
 import '../../../map_viewer/presentation/bloc/tracker_map_state.dart';
+import '../widgets/dashboard_medicine_card.dart';
+import '../widgets/dashboard_skeleton.dart';
 import '../widgets/latest_alert_banner.dart';
 import '../widgets/patient_selector.dart';
 import '../widgets/safety_status_card.dart';
-import '../widgets/upcoming_meds_section.dart';
 
 class CaregiverDashboardScreen extends StatefulWidget {
   const CaregiverDashboardScreen({super.key});
@@ -48,17 +48,26 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
             }
           },
           builder: (context, state) {
-            // Extract patients and select active patient ID dynamically
             List<FollowedPatient>? patients;
             String? activePatientId = _selectedPatientId;
+            DashboardSummary? activeSummary;
+            bool isSwitchingPatient = false;
+            bool isCurrentAdmin = false;
 
             if (state is DashboardLoaded) {
               patients = state.patients;
               activePatientId = _selectedPatientId ?? state.summary.patientId;
+              activeSummary = state.summary;
+              isCurrentAdmin = state.isCurrentPatientAdmin;
             } else if (state is DashboardLoading) {
               patients = state.patients;
               if (state.loadingPatientId != null) {
                 activePatientId = state.loadingPatientId;
+              }
+              if (state.previousSummary != null) {
+                activeSummary = state.previousSummary;
+                isSwitchingPatient = true;
+                isCurrentAdmin = state.isCurrentPatientAdmin;
               }
             } else if (state is DashboardError) {
               patients = state.patients;
@@ -77,18 +86,15 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 8),
-                    // Header greetings
                     _buildHeader(context, theme, state),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
 
-                    // Render dynamic Horizontal Patient Selector if list is available
-                    if (patients != null && patients.isNotEmpty) ...[
+                    if (patients != null && patients.length > 1) ...[
                       PatientSelector(
                         patients: patients,
                         selectedPatientId:
                             activePatientId ?? patients.first.patientId,
                         onPatientSelected: (patientId) {
-                          // Tap-guard: Ignore selection click if already active or currently loading this patient ID
                           final String currentActive =
                               activePatientId ?? patients!.first.patientId;
                           if (currentActive == patientId) return;
@@ -101,104 +107,32 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                           );
                         },
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 14),
                     ],
 
-                    // Render conditional dashboard details below patient selector
-                    if (state is DashboardLoading) ...[
-                      if (patients == null)
-                        // Show central spinner only on very first load
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 120.0),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      else
-                        // Show a smaller loading indicator under selector when switching patients
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 80.0),
-                          child: Center(child: CircularProgressIndicator()),
-                        ),
-                    ] else if (state is DashboardNoPatients ||
+                    if (isSwitchingPatient) ...[
+                      ClipRRect(
+                        borderRadius: AppRadius.xs,
+                        child: const LinearProgressIndicator(minHeight: 3),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+
+                    if (state is DashboardLoading && activeSummary == null)
+                      const DashboardSkeleton()
+                    else if (state is DashboardNoPatients ||
                         state is DashboardEmptyPatients)
                       _buildNoPatientsFallback(theme)
-                    else if (state is DashboardLoaded) ...[
-                      // Safety Status Widget
-                      Builder(
-                        builder: (context) {
-                          final targetId =
-                              activePatientId ?? state.summary.patientId;
-                          String resolvedName = state.summary.patientName ?? '';
-                          for (final p in state.patients) {
-                            if (p.patientId == targetId) {
-                              resolvedName = p.fullName;
-                              break;
-                            }
-                          }
-                          if (resolvedName.isEmpty &&
-                              state.patients.isNotEmpty) {
-                            resolvedName = state.patients.first.fullName;
-                          }
-
-                          return SafetyStatusCard(
-                            patientName: resolvedName,
-                            zoneStatus: state.summary.zoneStatus,
-                            hasLocationData: state.summary.hasLocationData,
-                            lastSeenAt: state.summary.lastSeenAt,
-                            batteryLevel: state.summary.batteryLevel,
-                            isCharging: state.summary.isCharging,
-                            onTap: () {
-                              final mapBloc = context.read<TrackerMapBloc>();
-                              if (mapBloc.state.status ==
-                                  TrackerMapStatus.initial) {
-                                mapBloc.add(
-                                  TrackerMapStarted(initialPatientId: targetId),
-                                );
-                              } else {
-                                mapBloc.add(
-                                  TrackerMapRefreshRequested(
-                                    selectPatientId: targetId,
-                                  ),
-                                );
-                              }
-                              context.goNamed(
-                                'caregiver_map',
-                                queryParameters: {'patientId': targetId},
-                              );
-                            },
-                          );
-                        },
-                      ),
-                      if (state.summary.latestAlert != null &&
-                          !state.summary.latestAlert!.isRead) ...[
-                        const SizedBox(height: 12),
-                        LatestAlertBanner(
-                          alert: state.summary.latestAlert!,
-                          onTap: () => _openNotifications(context, state),
-                        ),
-                      ],
-                      const SizedBox(height: 24),
-                      // Bugünkü İlaçlar başlığı
-                      const SectionTitle(text: 'Günlük İlaç Uyumu'),
-                      const SizedBox(height: 12),
-                      // Günlük İlaçlar Özeti (Medication Compliance Card)
-                      _buildMedicationComplianceCard(
-                        context,
-                        theme,
-                        state.summary,
-                      ),
-                      if (state.summary.upcomingMeds.isNotEmpty) ...[
-                        const SizedBox(height: 20),
-                        UpcomingMedsSection(
-                          medications: state.summary.upcomingMeds,
-                          onViewAllTap: () => _openMedicationsTab(
-                            context,
-                            state.summary.patientId,
-                          ),
-                          onMedicationTap: (med) =>
-                              _openMedicationDetail(context, state, med),
-                        ),
-                      ],
-                    ] else if (state is DashboardError)
+                    else if (activeSummary != null)
+                      _buildDashboardContent(
+                        context: context,
+                        summary: activeSummary,
+                        patients: patients ?? const [],
+                        isCurrentAdmin: isCurrentAdmin,
+                        isSwitchingPatient: isSwitchingPatient,
+                        state: state,
+                      )
+                    else if (state is DashboardError)
                       _buildErrorView(theme, state.message),
                   ],
                 ),
@@ -210,12 +144,96 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
     );
   }
 
+  Widget _buildDashboardContent({
+    required BuildContext context,
+    required DashboardSummary summary,
+    required List<FollowedPatient> patients,
+    required bool isCurrentAdmin,
+    required bool isSwitchingPatient,
+    required DashboardState state,
+  }) {
+    final targetId = summary.patientId;
+    String resolvedName = summary.patientName ?? '';
+    String? resolvedPhotoUrl = summary.profilePhotoUrl;
+
+    for (final p in patients) {
+      if (p.patientId == targetId) {
+        if (p.fullName.isNotEmpty) {
+          resolvedName = p.fullName;
+        }
+        resolvedPhotoUrl ??= p.profilePhotoUrl;
+        break;
+      }
+    }
+    if (resolvedName.isEmpty && patients.isNotEmpty) {
+      resolvedName = patients.first.fullName;
+      resolvedPhotoUrl ??= patients.first.profilePhotoUrl;
+    }
+
+    return AnimatedOpacity(
+      opacity: isSwitchingPatient ? 0.65 : 1.0,
+      duration: const Duration(milliseconds: 180),
+      child: IgnorePointer(
+        ignoring: isSwitchingPatient,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (summary.latestAlert != null && !summary.latestAlert!.isRead) ...[
+              LatestAlertBanner(
+                alert: summary.latestAlert!,
+                onTap: () => _openNotifications(context, state),
+              ),
+              const SizedBox(height: 14),
+            ],
+            SafetyStatusCard(
+              patientName: resolvedName,
+              profilePhotoUrl: resolvedPhotoUrl,
+              showPatientHeader: patients.length <= 1,
+              latitude: summary.lastLatitude,
+              longitude: summary.lastLongitude,
+              zoneStatus: summary.zoneStatus,
+              lastSeenAt: summary.lastSeenAt,
+              batteryLevel: summary.batteryLevel,
+              isCharging: summary.isCharging,
+              onTap: () {
+                final mapBloc = context.read<TrackerMapBloc>();
+                if (mapBloc.state.status == TrackerMapStatus.initial) {
+                  mapBloc.add(TrackerMapStarted(initialPatientId: targetId));
+                } else {
+                  mapBloc.add(
+                    TrackerMapRefreshRequested(selectPatientId: targetId),
+                  );
+                }
+                context.goNamed(
+                  'caregiver_map',
+                  queryParameters: {'patientId': targetId},
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            DashboardMedicineCard(
+              taken: summary.medsTakenToday,
+              total: summary.totalMedsToday,
+              upcomingMeds: summary.upcomingMeds,
+              onViewAllTap: () => _openMedicationsTab(context, targetId),
+              onMedicationTap: (med) => _openMedicationDetail(
+                context,
+                targetId,
+                isCurrentAdmin,
+                med,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildHeader(
     BuildContext context,
     ThemeData theme,
     DashboardState state,
   ) {
-    // Dynamically show notification badge if patient has unread alerts
     final bool hasAlerts =
         state is DashboardLoaded && state.summary.unreadAlertCount > 0;
     final int alertCount = state is DashboardLoaded
@@ -223,6 +241,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
         : 0;
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: BlocBuilder<AuthBloc, AuthState>(
@@ -235,19 +254,21 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Merhaba,', style: theme.textTheme.bodyMedium),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     '$caregiverName 👋',
-                    style: theme.textTheme.headlineLarge,
+                    style: theme.textTheme.headlineMedium,
                   ),
                 ],
               );
             },
           ),
         ),
+        const SizedBox(width: AppSpacing.lg),
         Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppRadius.md,
             onTap: () => _openNotifications(context, state),
             child: Stack(
               children: [
@@ -256,7 +277,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                   height: 48,
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppRadius.md,
                   ),
                   child: Icon(
                     Icons.notifications_outlined,
@@ -275,9 +296,8 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                       ),
                       child: Text(
                         '$alertCount',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                        style: AppTextStyles.microBadge(
+                          context,
                           color: theme.colorScheme.onError,
                         ),
                       ),
@@ -332,12 +352,13 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
 
   void _openMedicationDetail(
     BuildContext context,
-    DashboardLoaded state,
+    String patientId,
+    bool isPrimaryAdmin,
     MedicineLog med,
   ) {
     const emptyGuid = '00000000-0000-0000-0000-000000000000';
     if (med.id.isEmpty || med.id == emptyGuid) {
-      _openMedicationsTab(context, state.summary.patientId);
+      _openMedicationsTab(context, patientId);
       return;
     }
 
@@ -349,188 +370,18 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
       'notification_medication_detail',
       pathParameters: {'id': med.id},
       queryParameters: {
-        'patientId': state.summary.patientId,
-        'isPrimaryAdmin': state.isCurrentPatientAdmin.toString(),
+        'patientId': patientId,
+        'isPrimaryAdmin': isPrimaryAdmin.toString(),
         'date': dateParam,
       },
       extra: med,
     );
   }
 
-  Widget _buildMedicationComplianceCard(
-    BuildContext context,
-    ThemeData theme,
-    DashboardSummary summary,
-  ) {
-    final int taken = summary.medsTakenToday;
-    final int total = summary.totalMedsToday;
-    final double progress = total > 0 ? taken / total : 0.0;
-
-    if (total == 0) {
-      return Card(
-        elevation: 0,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(
-            color: theme.colorScheme.outline.withValues(alpha: 0.1),
-          ),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => _openMedicationsTab(context, summary.patientId),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
-            child: Center(
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.medication_outlined,
-                    size: 48,
-                    color: theme.colorScheme.onSurfaceVariant.withValues(
-                      alpha: 0.4,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Bugün için planlanmış ilaç yok',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Card(
-      elevation: 2,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () => _openMedicationsTab(context, summary.patientId),
-        child: Padding(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.medication_rounded,
-                      color: theme.colorScheme.primary,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'İlaç Takip Durumu',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Bugün alınması gereken tüm ilaçlar',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    '$taken / $total',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Bugünkü İlaç Uyumu',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    '%${(progress * 100).toInt()}',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 12,
-                  backgroundColor: theme.colorScheme.primaryContainer,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    progress == 1.0
-                        ? theme.appColors.success
-                        : theme.colorScheme.primary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (progress == 1.0)
-                Row(
-                  children: [
-                    Icon(
-                      Icons.check_circle_outline_rounded,
-                      color: theme.appColors.success,
-                      size: 16,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Harika! Bugünkü tüm ilaçlar alındı.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.appColors.success,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildNoPatientsFallback(ThemeData theme) {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(
-          color: theme.colorScheme.outline.withValues(alpha: 0.1),
-        ),
-      ),
+      shape: AppCardStyles.surfaceShape(context, borderRadius: AppRadius.xxl),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
         child: Center(
@@ -571,15 +422,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                 onPressed: () {
                   context.go('/caregiver_setup');
                 },
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
+                style: AppButtonStyles.mediumElevated(context),
                 icon: const Icon(Icons.person_add_rounded),
                 label: const Text('Hasta İlişkisi Ekle'),
               ),

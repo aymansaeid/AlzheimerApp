@@ -587,8 +587,11 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.lg,
-          side: BorderSide(color: colorScheme.outlineVariant, width: 1),
+          borderRadius: AppRadius.xl,
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+            width: 1,
+          ),
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -724,6 +727,21 @@ class AppButtonStyles {
     );
   }
 
+  static ButtonStyle squareDestructiveOutlined(BuildContext context) {
+    final appColors = Theme.of(context).appColors;
+    return OutlinedButton.styleFrom(
+      foregroundColor: appColors.danger,
+      side: BorderSide(
+        color: appColors.danger.withValues(alpha: 0.55),
+        width: 1.5,
+      ),
+      minimumSize: const Size(AppSizes.buttonHeight, AppSizes.buttonHeight),
+      fixedSize: const Size(AppSizes.buttonHeight, AppSizes.buttonHeight),
+      padding: EdgeInsets.zero,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.lg),
+    );
+  }
+
   static ButtonStyle destructiveText(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return TextButton.styleFrom(
@@ -792,13 +810,320 @@ class AppButtonStyles {
       textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
     );
   }
+
+  static ButtonStyle patientActionElevated(
+    BuildContext context, {
+    Color? backgroundColor,
+    Color? foregroundColor,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return ElevatedButton.styleFrom(
+      backgroundColor: backgroundColor ?? colorScheme.primary,
+      foregroundColor: foregroundColor ?? colorScheme.onPrimary,
+      minimumSize: const Size(0, AppSizes.patientActionHeight),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xl,
+        vertical: AppSpacing.md,
+      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.md),
+      textStyle: theme.textTheme.labelLarge,
+      elevation: 0,
+    );
+  }
+
+  static ButtonStyle callActionElevated(BuildContext context) {
+    final theme = Theme.of(context);
+    final appColors = theme.appColors;
+    return ElevatedButton.styleFrom(
+      backgroundColor: appColors.success,
+      foregroundColor: appColors.onSuccess,
+      minimumSize: const Size(double.infinity, AppSizes.patientActionHeight),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xl,
+        vertical: AppSpacing.md,
+      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.lg),
+      textStyle: theme.textTheme.labelLarge,
+      elevation: 0,
+    );
+  }
+
+  static ButtonStyle compactText(BuildContext context) {
+    final theme = Theme.of(context);
+    return TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      minimumSize: Size.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: theme.textTheme.labelMedium,
+    );
+  }
+
+  static ButtonStyle pillTintedText(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return TextButton.styleFrom(
+      foregroundColor: colorScheme.primary,
+      backgroundColor: colorScheme.primary.withValues(alpha: 0.1),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 6,
+      ),
+      minimumSize: Size.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.xl),
+      textStyle: theme.textTheme.labelMedium,
+    );
+  }
+
+  static ButtonStyle stadiumPrimaryElevated(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return ElevatedButton.styleFrom(
+      backgroundColor: colorScheme.primary,
+      foregroundColor: colorScheme.onPrimary,
+      elevation: 4,
+      minimumSize: const Size(0, 46),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xl,
+        vertical: 10,
+      ),
+      shape: const StadiumBorder(),
+      textStyle: theme.textTheme.labelLarge,
+    );
+  }
+
+  static ButtonStyle mediumElevated(
+    BuildContext context, {
+    Color? backgroundColor,
+    Color? foregroundColor,
+    BorderRadiusGeometry borderRadius = AppRadius.md,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return ElevatedButton.styleFrom(
+      backgroundColor: backgroundColor ?? colorScheme.primary,
+      foregroundColor: foregroundColor ?? colorScheme.onPrimary,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xxl,
+        vertical: AppSpacing.md,
+      ),
+      minimumSize: const Size(0, 46),
+      shape: RoundedRectangleBorder(borderRadius: borderRadius),
+      textStyle: theme.textTheme.labelLarge,
+      elevation: 0,
+    );
+  }
+
+  static ButtonStyle mediumOutlined(
+    BuildContext context, {
+    Color? foregroundColor,
+    Color? borderColor,
+    BorderRadiusGeometry borderRadius = AppRadius.md,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final fg = foregroundColor ?? colorScheme.primary;
+    return OutlinedButton.styleFrom(
+      foregroundColor: fg,
+      side: BorderSide(color: borderColor ?? fg.withValues(alpha: 0.45)),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xxl,
+        vertical: AppSpacing.md,
+      ),
+      minimumSize: const Size(0, 46),
+      shape: RoundedRectangleBorder(borderRadius: borderRadius),
+      textStyle: theme.textTheme.labelLarge,
+    );
+  }
+
+  static ButtonStyle subtleText(
+    BuildContext context, {
+    Color? foregroundColor,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return TextButton.styleFrom(
+      foregroundColor: foregroundColor ?? colorScheme.onSurfaceVariant,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      textStyle: theme.textTheme.labelLarge,
+    );
+  }
+}
+
+class AppCardStyles {
+  static RoundedRectangleBorder surfaceShape(
+    BuildContext context, {
+    Color? borderColor,
+    double borderWidth = 1.0,
+    BorderRadiusGeometry borderRadius = AppRadius.xl,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return RoundedRectangleBorder(
+      borderRadius: borderRadius,
+      side: BorderSide(
+        color: borderColor ?? colorScheme.outlineVariant.withValues(alpha: 0.7),
+        width: borderWidth,
+      ),
+    );
+  }
+}
+
+class AppTextStyles {
+  static TextStyle? orientationDate(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.textTheme.titleSmall?.copyWith(
+      color: theme.colorScheme.primary,
+      fontWeight: FontWeight.w700,
+    );
+  }
+
+  static TextStyle? cardTitle(BuildContext context, {Color? color}) {
+    final theme = Theme.of(context);
+    return theme.textTheme.titleMedium?.copyWith(
+      fontWeight: FontWeight.bold,
+      color: color ?? theme.colorScheme.onSurface,
+    );
+  }
+
+  static TextStyle? cardSubtitle(BuildContext context, {Color? color}) {
+    final theme = Theme.of(context);
+    return theme.textTheme.bodySmall?.copyWith(
+      color: color ?? theme.colorScheme.onSurfaceVariant,
+    );
+  }
+
+  static TextStyle? postBody(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurface,
+      height: 1.45,
+    );
+  }
+
+  static TextStyle? badgeLabel(BuildContext context, {required Color color}) {
+    final theme = Theme.of(context);
+    return theme.textTheme.labelSmall?.copyWith(
+      color: color,
+      fontWeight: FontWeight.w700,
+    );
+  }
+
+  static TextStyle? timePill(BuildContext context, {Color? color}) {
+    final theme = Theme.of(context);
+    return theme.textTheme.labelMedium?.copyWith(
+      color: color ?? theme.colorScheme.primary,
+      fontWeight: FontWeight.bold,
+    );
+  }
+
+  static TextStyle? metaCaption(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.textTheme.labelSmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+  }
+
+  static TextStyle? microBadge(
+    BuildContext context, {
+    required Color color,
+  }) {
+    final theme = Theme.of(context);
+    return theme.textTheme.labelSmall?.copyWith(
+      fontSize: 10,
+      fontWeight: FontWeight.bold,
+      color: color,
+    );
+  }
+
+  static TextStyle? compactBadge(
+    BuildContext context, {
+    required Color color,
+  }) {
+    final theme = Theme.of(context);
+    return theme.textTheme.labelSmall?.copyWith(
+      fontSize: 11,
+      fontWeight: FontWeight.bold,
+      color: color,
+    );
+  }
+
+  static TextStyle? menuItem(BuildContext context, {Color? color}) {
+    final theme = Theme.of(context);
+    return theme.textTheme.bodyMedium?.copyWith(
+      fontWeight: FontWeight.w600,
+      color: color ?? theme.colorScheme.onSurface,
+    );
+  }
+
+  static TextStyle? overlayTitle(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.textTheme.titleSmall?.copyWith(
+      fontWeight: FontWeight.bold,
+    );
+  }
+
+  static TextStyle? overlayBody(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+  }
+
+  static TextStyle? heroDisplay(BuildContext context, {Color? color}) {
+    final theme = Theme.of(context);
+    return theme.textTheme.displayLarge?.copyWith(color: color);
+  }
+
+  static TextStyle? heroCode(BuildContext context, {Color? color}) {
+    final theme = Theme.of(context);
+    return theme.textTheme.displayLarge?.copyWith(
+      fontSize: 40,
+      fontWeight: FontWeight.bold,
+      color: color ?? theme.colorScheme.primary,
+    );
+  }
+
+  static TextStyle? timerDisplay(BuildContext context, {Color? color}) {
+    final theme = Theme.of(context);
+    return theme.textTheme.displayLarge?.copyWith(
+      fontSize: 44,
+      fontWeight: FontWeight.bold,
+      color: color ?? theme.colorScheme.onSurface,
+    );
+  }
+
+  static TextStyle? detailHeroTitle(BuildContext context) {
+    return Theme.of(context).textTheme.displaySmall;
+  }
+}
+
+class AppSizes {
+  static const double avatarSm = 32.0;
+  static const double avatarMd = 44.0;
+  static const double avatarLg = 48.0;
+  static const double avatarXl = 72.0;
+  static const double avatarHero = 120.0;
+  static const double quickCallButton = 44.0;
+  static const double audioPlayButtonRadius = 26.0;
+  static const double patientActionHeight = 52.0;
+  static const double compactButtonHeight = 40.0;
+  static const double buttonHeight = 56.0;
 }
 
 class AppRadius {
+  static const xs = BorderRadius.all(Radius.circular(4));
   static const sm = BorderRadius.all(Radius.circular(8));
   static const md = BorderRadius.all(Radius.circular(12));
   static const lg = BorderRadius.all(Radius.circular(16));
   static const xl = BorderRadius.all(Radius.circular(20));
+  static const xxl = BorderRadius.all(Radius.circular(24));
   static const full = BorderRadius.all(Radius.circular(999));
 }
 

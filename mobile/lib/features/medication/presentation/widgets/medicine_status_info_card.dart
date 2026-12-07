@@ -17,44 +17,13 @@ class MedicineStatusInfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isMissed = medication.status == 2;
-    final isTaken = medication.status == 1;
-
-    final scheduledLocal = medication.scheduledAt.toLocal();
+    final isMissed = medication.isMissed;
+    final isTaken = medication.isTaken;
+    final isDelayed = medication.isDelayed;
+    final isTakenLate = medication.isTakenLate;
+    final isWarningState = isDelayed || isTakenLate;
     final takenLocal = medication.takenAt?.toLocal();
-    final scheduledMinute = DateTime(
-      scheduledLocal.year,
-      scheduledLocal.month,
-      scheduledLocal.day,
-      scheduledLocal.hour,
-      scheduledLocal.minute,
-    );
-    final takenMinute = takenLocal != null
-        ? DateTime(
-            takenLocal.year,
-            takenLocal.month,
-            takenLocal.day,
-            takenLocal.hour,
-            takenLocal.minute,
-          )
-        : null;
-
-    final isTakenLate = !isPatient &&
-        isTaken &&
-        takenMinute != null &&
-        takenMinute.isAfter(scheduledMinute);
-
-    String? lateText;
-    if (isTakenLate) {
-      final diff = takenMinute.difference(scheduledMinute);
-      final hours = diff.inHours;
-      final minutes = diff.inMinutes % 60;
-      if (hours > 0) {
-        lateText = minutes > 0 ? '$hours saat $minutes dk' : '$hours saat';
-      } else {
-        lateText = '$minutes dk';
-      }
-    }
+    final lateText = medication.lateDurationText;
 
     final theme = Theme.of(context);
     final appColors = theme.appColors;
@@ -65,17 +34,17 @@ class MedicineStatusInfoCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: isMissed
             ? appColors.dangerContainer
-            : isTakenLate
-                ? appColors.warningContainer
-                : theme.colorScheme.surface,
+            : isWarningState
+            ? appColors.warningContainer
+            : theme.colorScheme.surface,
         borderRadius: AppRadius.xl,
         border: Border.all(
           color: isMissed
               ? appColors.dangerBorder
-              : isTakenLate
-                  ? appColors.warningBorder
-                  : theme.colorScheme.outlineVariant,
-          width: (isMissed || isTakenLate) ? 1.5 : 1,
+              : isWarningState
+              ? appColors.warningBorder
+              : theme.colorScheme.outlineVariant,
+          width: (isMissed || isWarningState) ? 1.5 : 1,
         ),
       ),
       child: Column(
@@ -86,31 +55,37 @@ class MedicineStatusInfoCard extends StatelessWidget {
               Icon(
                 isMissed
                     ? Icons.error_outline
-                    : isTakenLate
-                        ? Icons.schedule
-                        : Icons.info_outline,
+                    : isWarningState
+                    ? Icons.schedule_rounded
+                    : Icons.info_outline,
                 color: isMissed
                     ? appColors.danger
-                    : isTakenLate
-                        ? appColors.warning
-                        : theme.colorScheme.primary,
+                    : isWarningState
+                    ? appColors.warning
+                    : theme.colorScheme.primary,
               ),
               const SizedBox(width: 8),
               Text(
-                isMissed ? 'Kaçırılan İlaç' : 'Durum Bilgisi',
+                isMissed
+                    ? 'Kaçırılan İlaç'
+                    : isDelayed
+                    ? 'İlaç Saati Geçti'
+                    : isTakenLate
+                    ? 'Geç Alınan İlaç'
+                    : 'Durum Bilgisi',
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: isMissed
                       ? appColors.onDangerContainer
-                      : isTakenLate
-                          ? appColors.onWarningContainer
-                          : theme.colorScheme.onSurface,
+                      : isWarningState
+                      ? appColors.onWarningContainer
+                      : theme.colorScheme.onSurface,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           Text(
-            medication.status == 0
+            medication.isPending
                 ? (isFuture
                     ? (isPatient
                         ? 'İlaç saati henüz gelmemiştir. İlaç saati geldiğinde bu butonu kullanabilirsiniz.'
@@ -120,12 +95,18 @@ class MedicineStatusInfoCard extends StatelessWidget {
                         : 'İlaç henüz alınmadı.'))
                 : isTaken
                 ? 'İlaç alındı. Alınma zamanı: ${takenLocal != null ? DateFormat('HH:mm').format(takenLocal) : '-'}'
+                : isDelayed
+                ? (isPatient
+                    ? 'İlacınızın saati geçti. Aldıysanız aşağıdaki butonu kullanarak alındı olarak işaretleyebilirsiniz.'
+                    : 'İlacın saati geçti, henüz alınmadı.')
                 : (isPatient
                     ? 'Bu ilacı kaçırdınız. Eğer ilacınızı aldıysanız aşağıdaki butonu kullanarak alındı olarak işaretleyebilirsiniz.'
                     : 'İlaç saati geçirildi (Kaçırıldı).'),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: isMissed
                   ? appColors.onDangerContainer
+                  : isWarningState
+                  ? appColors.onWarningContainer
                   : theme.colorScheme.onSurfaceVariant,
               height: 1.5,
             ),

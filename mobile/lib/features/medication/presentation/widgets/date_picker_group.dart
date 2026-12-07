@@ -68,7 +68,7 @@ class _DatePickerItem extends StatelessWidget {
           children: [
             Text(
               label,
-              style: theme.textTheme.labelLarge?.copyWith(fontSize: 14),
+              style: theme.textTheme.labelMedium,
             ),
             if (isOptional && date != null)
               GestureDetector(
