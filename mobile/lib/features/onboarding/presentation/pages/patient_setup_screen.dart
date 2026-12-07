@@ -1,16 +1,16 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:mobile/core/theme/app_theme.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
-import '../../../auth/presentation/bloc/auth_event.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../bloc/patient_setup/patient_setup_bloc.dart';
 import '../bloc/patient_setup/patient_setup_event.dart';
 import '../bloc/patient_setup/patient_setup_state.dart';
+import '../widgets/patient_invite_code_card.dart';
+import '../widgets/setup_header.dart';
+import '../widgets/setup_logout_button.dart';
 
 class PatientSetupScreen extends StatelessWidget {
   const PatientSetupScreen({super.key});
@@ -18,13 +18,8 @@ class PatientSetupScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    // Retrieve the authenticated user ID from AuthBloc
     final authState = context.read<AuthBloc>().state;
-    String patientId = '';
-    if (authState is AuthAuthenticated) {
-      patientId = authState.user.id;
-    }
+    final patientId = authState is AuthAuthenticated ? authState.user.id : '';
 
     return BlocProvider(
       create: (_) =>
@@ -49,7 +44,6 @@ class PatientSetupScreen extends StatelessWidget {
         },
         builder: (context, state) {
           if (state is PatientSetupNoAdmin) {
-            final invite = state.inviteResponse;
             return Scaffold(
               backgroundColor: theme.colorScheme.surface,
               appBar: AppBar(
@@ -63,122 +57,15 @@ class PatientSetupScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: 20),
-                    Center(
-                      child: Container(
-                        width: 80,
-                        height: 80,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: Text(
-                            '👴',
-                            style: AppTextStyles.heroCode(context),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    Text(
-                      'Takipçi Bağlantısı Gerekli',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Uygulamayı kullanabilmeniz için öncelikle bir yakınınızın (takipçinizin) hesabınıza bağlanması gerekmektedir.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.5,
-                      ),
+                    const SetupHeader(
+                      emoji: '👴',
+                      title: 'Takipçi Bağlantısı Gerekli',
+                      description:
+                          'Uygulamayı kullanabilmeniz için öncelikle bir yakınınızın (takipçinizin) hesabınıza bağlanması gerekmektedir.',
                     ),
                     const SizedBox(height: 40),
-                    Container(
-                      padding: const EdgeInsets.all(24.0),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest,
-                        borderRadius: AppRadius.xxl,
-                        border: Border.all(
-                          color: theme.colorScheme.outlineVariant,
-                          width: 1,
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            'Davet Kodunuz',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          GestureDetector(
-                            onTap: () {
-                              Clipboard.setData(
-                                ClipboardData(text: invite.inviteCode),
-                              );
-                              AppSnackBar.showInfo(
-                                context,
-                                'Davet kodu panoya kopyalandı!',
-                                duration: const Duration(seconds: 2),
-                              );
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 32,
-                                vertical: 16,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary.withValues(
-                                  alpha: 0.08,
-                                ),
-                                borderRadius: AppRadius.lg,
-                                border: Border.all(
-                                  color: theme.colorScheme.primary.withValues(
-                                    alpha: 0.3,
-                                  ),
-                                  width: 2,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    invite.inviteCode,
-                                    style: theme.textTheme.displayMedium
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color: theme.colorScheme.primary,
-                                          letterSpacing: 6,
-                                        ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Icon(
-                                    Icons.copy,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Yakınınızın kendi uygulamasındaki bağlantı ekranına bu 6 haneli kodu girmesini sağlayın.',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
+                    PatientInviteCodeCard(
+                      inviteCode: state.inviteResponse.inviteCode,
                     ),
                     const SizedBox(height: 32),
                     ElevatedButton.icon(
@@ -191,16 +78,7 @@ class PatientSetupScreen extends StatelessWidget {
                       label: const Text('Bağlandım / Kontrol Et'),
                     ),
                     const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        context.read<AuthBloc>().add(
-                          AuthLogoutRequested(),
-                        );
-                      },
-                      style: AppButtonStyles.destructiveElevated(context),
-                      icon: const Icon(Icons.logout_rounded),
-                      label: const Text('Çıkış Yap'),
-                    ),
+                    const SetupLogoutButton(),
                   ],
                 ),
               ),

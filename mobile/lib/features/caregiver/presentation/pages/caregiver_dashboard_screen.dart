@@ -1,10 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_error_view.dart';
-import '../../../auth/presentation/bloc/auth_bloc.dart';
-import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../domain/entities/dashboard_summary.dart';
 import '../../domain/entities/followed_patient.dart';
 import '../../../medication/domain/entities/medicine_log.dart';
@@ -14,11 +11,12 @@ import '../bloc/dashboard_bloc.dart';
 import '../../../map_viewer/presentation/bloc/tracker_map_bloc.dart';
 import '../../../map_viewer/presentation/bloc/tracker_map_event.dart';
 import '../../../map_viewer/presentation/bloc/tracker_map_state.dart';
-import '../widgets/dashboard_medicine_card.dart';
+import '../widgets/dashboard_content_view.dart';
+import '../widgets/dashboard_header.dart';
+import '../widgets/dashboard_no_patients_card.dart';
 import '../widgets/dashboard_skeleton.dart';
-import '../widgets/latest_alert_banner.dart';
 import '../widgets/patient_selector.dart';
-import '../widgets/safety_status_card.dart';
+import '../widgets/patient_switching_indicator.dart';
 
 class CaregiverDashboardScreen extends StatefulWidget {
   const CaregiverDashboardScreen({super.key});
@@ -33,8 +31,6 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
       body: SafeArea(
         child: BlocConsumer<DashboardBloc, DashboardState>(
@@ -86,7 +82,13 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 8),
-                    _buildHeader(context, theme, state),
+                    DashboardHeader(
+                      unreadAlertCount: state is DashboardLoaded
+                          ? state.summary.unreadAlertCount
+                          : 0,
+                      onNotificationsTap: () =>
+                          _openNotifications(context, state),
+                    ),
                     const SizedBox(height: 16),
 
                     if (patients != null && patients.length > 1) ...[
@@ -110,30 +112,35 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                       const SizedBox(height: 14),
                     ],
 
-                    if (isSwitchingPatient) ...[
-                      ClipRRect(
-                        borderRadius: AppRadius.xs,
-                        child: const LinearProgressIndicator(minHeight: 3),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
+                    if (isSwitchingPatient) const PatientSwitchingIndicator(),
 
                     if (state is DashboardLoading && activeSummary == null)
                       const DashboardSkeleton()
                     else if (state is DashboardNoPatients ||
                         state is DashboardEmptyPatients)
-                      _buildNoPatientsFallback(theme)
+                      DashboardNoPatientsCard(
+                        onAddPatientTap: () => context.go('/caregiver_setup'),
+                      )
                     else if (activeSummary != null)
-                      _buildDashboardContent(
-                        context: context,
+                      DashboardContentView(
                         summary: activeSummary,
                         patients: patients ?? const [],
-                        isCurrentAdmin: isCurrentAdmin,
                         isSwitchingPatient: isSwitchingPatient,
-                        state: state,
+                        onAlertTap: () => _openNotifications(context, state),
+                        onSafetyCardTap: (patientId) =>
+                            _openMapTab(context, patientId),
+                        onViewAllMedsTap: (patientId) =>
+                            _openMedicationsTab(context, patientId),
+                        onMedicationTap: (patientId, med) =>
+                            _openMedicationDetail(
+                              context,
+                              patientId,
+                              isCurrentAdmin,
+                              med,
+                            ),
                       )
                     else if (state is DashboardError)
-                      _buildErrorView(theme, state.message),
+                      _buildErrorView(state.message),
                   ],
                 ),
               ),
@@ -144,170 +151,16 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
     );
   }
 
-  Widget _buildDashboardContent({
-    required BuildContext context,
-    required DashboardSummary summary,
-    required List<FollowedPatient> patients,
-    required bool isCurrentAdmin,
-    required bool isSwitchingPatient,
-    required DashboardState state,
-  }) {
-    final targetId = summary.patientId;
-    String resolvedName = summary.patientName ?? '';
-    String? resolvedPhotoUrl = summary.profilePhotoUrl;
-
-    for (final p in patients) {
-      if (p.patientId == targetId) {
-        if (p.fullName.isNotEmpty) {
-          resolvedName = p.fullName;
-        }
-        resolvedPhotoUrl ??= p.profilePhotoUrl;
-        break;
-      }
+  void _openMapTab(BuildContext context, String patientId) {
+    final mapBloc = context.read<TrackerMapBloc>();
+    if (mapBloc.state.status == TrackerMapStatus.initial) {
+      mapBloc.add(TrackerMapStarted(initialPatientId: patientId));
+    } else {
+      mapBloc.add(TrackerMapRefreshRequested(selectPatientId: patientId));
     }
-    if (resolvedName.isEmpty && patients.isNotEmpty) {
-      resolvedName = patients.first.fullName;
-      resolvedPhotoUrl ??= patients.first.profilePhotoUrl;
-    }
-
-    return AnimatedOpacity(
-      opacity: isSwitchingPatient ? 0.65 : 1.0,
-      duration: const Duration(milliseconds: 180),
-      child: IgnorePointer(
-        ignoring: isSwitchingPatient,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (summary.latestAlert != null && !summary.latestAlert!.isRead) ...[
-              LatestAlertBanner(
-                alert: summary.latestAlert!,
-                onTap: () => _openNotifications(context, state),
-              ),
-              const SizedBox(height: 14),
-            ],
-            SafetyStatusCard(
-              patientName: resolvedName,
-              profilePhotoUrl: resolvedPhotoUrl,
-              showPatientHeader: patients.length <= 1,
-              latitude: summary.lastLatitude,
-              longitude: summary.lastLongitude,
-              zoneStatus: summary.zoneStatus,
-              lastSeenAt: summary.lastSeenAt,
-              batteryLevel: summary.batteryLevel,
-              isCharging: summary.isCharging,
-              onTap: () {
-                final mapBloc = context.read<TrackerMapBloc>();
-                if (mapBloc.state.status == TrackerMapStatus.initial) {
-                  mapBloc.add(TrackerMapStarted(initialPatientId: targetId));
-                } else {
-                  mapBloc.add(
-                    TrackerMapRefreshRequested(selectPatientId: targetId),
-                  );
-                }
-                context.goNamed(
-                  'caregiver_map',
-                  queryParameters: {'patientId': targetId},
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-            DashboardMedicineCard(
-              taken: summary.medsTakenToday,
-              total: summary.totalMedsToday,
-              upcomingMeds: summary.upcomingMeds,
-              onViewAllTap: () => _openMedicationsTab(context, targetId),
-              onMedicationTap: (med) => _openMedicationDetail(
-                context,
-                targetId,
-                isCurrentAdmin,
-                med,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(
-    BuildContext context,
-    ThemeData theme,
-    DashboardState state,
-  ) {
-    final bool hasAlerts =
-        state is DashboardLoaded && state.summary.unreadAlertCount > 0;
-    final int alertCount = state is DashboardLoaded
-        ? state.summary.unreadAlertCount
-        : 0;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: BlocBuilder<AuthBloc, AuthState>(
-            builder: (context, authState) {
-              String caregiverName = 'Bakıcı';
-              if (authState is AuthAuthenticated) {
-                caregiverName = authState.user.fullName;
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Merhaba,', style: theme.textTheme.bodyMedium),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    '$caregiverName 👋',
-                    style: theme.textTheme.headlineMedium,
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-        const SizedBox(width: AppSpacing.lg),
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: AppRadius.md,
-            onTap: () => _openNotifications(context, state),
-            child: Stack(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: AppRadius.md,
-                  ),
-                  child: Icon(
-                    Icons.notifications_outlined,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                if (hasAlerts)
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.error,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        '$alertCount',
-                        style: AppTextStyles.microBadge(
-                          context,
-                          color: theme.colorScheme.onError,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
+    context.goNamed(
+      'caregiver_map',
+      queryParameters: {'patientId': patientId},
     );
   }
 
@@ -378,62 +231,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
     );
   }
 
-  Widget _buildNoPatientsFallback(ThemeData theme) {
-    return Card(
-      elevation: 0,
-      shape: AppCardStyles.surfaceShape(context, borderRadius: AppRadius.xxl),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.supervised_user_circle_rounded,
-                  size: 56,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Takip Edilen Hasta Bulunmuyor',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Hastanızın güvenlik durumunu ve bugünkü ilaç uyumunu takip edebilmek için lütfen önce takip ettiğiniz hastalar arasına ekleme yapın.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton.icon(
-                onPressed: () {
-                  context.go('/caregiver_setup');
-                },
-                style: AppButtonStyles.mediumElevated(context),
-                icon: const Icon(Icons.person_add_rounded),
-                label: const Text('Hasta İlişkisi Ekle'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildErrorView(ThemeData theme, String errorMessage) {
+  Widget _buildErrorView(String errorMessage) {
     return AppErrorView(
       message: errorMessage,
       padding: const EdgeInsets.symmetric(vertical: 60.0),

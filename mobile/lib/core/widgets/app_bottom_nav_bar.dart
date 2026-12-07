@@ -1,9 +1,19 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/widgets/app_bottom_nav_bar_item.dart';
+
+import '../theme/app_theme.dart';
 
 class AppNavItem {
   final IconData icon;
+  final IconData? activeIcon;
   final String label;
-  const AppNavItem({required this.icon, required this.label});
+
+  const AppNavItem({
+    required this.icon,
+    this.activeIcon,
+    required this.label,
+  });
 }
 
 class AppBottomNavBar extends StatelessWidget {
@@ -20,16 +30,48 @@ class AppBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return NavigationBar(
-      selectedIndex: currentIndex,
-      onDestinationSelected: onTap,
-      destinations: items.map((item) {
-        return NavigationDestination(
-          icon: Icon(item.icon),
-          selectedIcon: Icon(item.icon),
-          label: item.label,
-        );
-      }).toList(),
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isCompact = items.length > 5;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        border: Border(
+          top: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+            width: 1,
+          ),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            children: List.generate(items.length, (index) {
+              final item = items[index];
+              final isSelected = index == currentIndex;
+              return Expanded(
+                child: NavBarItem(
+                  item: item,
+                  isSelected: isSelected,
+                  isCompact: isCompact,
+                  onTap: () {
+                    if (!isSelected) {
+                      HapticFeedback.selectionClick();
+                    }
+                    onTap(index);
+                  },
+                ),
+              );
+            }),
+          ),
+        ),
+      ),
     );
   }
 }

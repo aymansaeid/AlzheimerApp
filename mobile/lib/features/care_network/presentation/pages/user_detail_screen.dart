@@ -3,22 +3,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
-import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_error_view.dart';
-import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
-import '../../../memory_content/features/feed/domain/entities/memory_content.dart';
 import '../../../memory_content/features/feed/presentation/bloc/memory_bloc.dart';
 import '../../../memory_content/features/feed/presentation/bloc/memory_event.dart';
-import '../../../memory_content/features/feed/presentation/bloc/memory_state.dart';
-import '../../../memory_content/features/feed/presentation/widgets/audio_post_card.dart';
-import '../../../memory_content/features/feed/presentation/widgets/text_post_card.dart';
 import '../../domain/entities/care_team_member.dart';
 import '../bloc/care_network_bloc.dart';
 import '../bloc/care_network_event.dart';
 import '../bloc/care_network_state.dart';
+import '../widgets/remove_member_dialog.dart';
+import '../widgets/transfer_admin_confirm_dialog.dart';
+import '../widgets/user_admin_actions.dart';
 import '../widgets/user_detail_card.dart';
+import '../widgets/user_not_found_view.dart';
+import '../widgets/user_shared_memories_section.dart';
 
 class UserDetailScreen extends StatefulWidget {
   final String userId;
@@ -39,7 +37,6 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   bool? _isCurrentUserAdminOverride;
   bool _didInitExtra = false;
   String? _loadedMemoriesPatientId;
-  String? _lastDeletedMemoryId;
 
   @override
   void initState() {
@@ -107,52 +104,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
               bloc: _careNetworkBloc,
               builder: (context, state) {
                 if (state is CareNetworkLoaded) {
-                  final targetTeam =
-                      (widget.patientId != null &&
-                          state.patientTeams.containsKey(widget.patientId))
-                      ? state.patientTeams[widget.patientId]!
-                      : state.patientTeams.values
-                            .expand((team) => team)
-                            .toList();
-
-                  final userIndex = targetTeam.indexWhere(
-                    (u) => u.id == widget.userId,
-                  );
-
-                  CareTeamMember? user;
-                  if (userIndex != -1) {
-                    user = targetTeam[userIndex];
-                  } else {
-                    user = _initialUser;
-                  }
-
-                  if (user == null) {
-                    return _buildNotFound(context);
-                  }
-
-                  String? resolvedPatientId = widget.patientId;
-                  if (resolvedPatientId == null) {
-                    for (final entry in state.patientTeams.entries) {
-                      if (entry.value.any((u) => u.id == widget.userId)) {
-                        resolvedPatientId = entry.key;
-                        break;
-                      }
-                    }
-                  }
-
-                  final bool isCurrentUserAdmin =
-                      (resolvedPatientId != null &&
-                          (state.isAdminForPatient[resolvedPatientId] ??
-                              false)) ||
-                      (_isCurrentUserAdminOverride ?? false);
-
-                  return _buildScrollableBody(
-                    context: context,
-                    user: user,
-                    resolvedPatientId: resolvedPatientId,
-                    isCurrentUserAdmin: isCurrentUserAdmin,
-                    currentUserId: currentUserId,
-                  );
+                  return _buildNetworkLoaded(state, context, currentUserId);
                 }
 
                 if (_initialUser != null) {
@@ -176,27 +128,57 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                     isCurrentUserAdmin: _isCurrentUserAdminOverride ?? false,
                     currentUserId: currentUserId,
                   )
-                : _buildNotFound(context)),
+                : const UserNotFoundView()),
     );
   }
 
-  Widget _buildNotFound(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.error_outline,
-            size: 64,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Kullanıcı bulunamadı veya ağdan çıkarıldı.',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ],
-      ),
+  Widget _buildNetworkLoaded(
+    CareNetworkLoaded state,
+    BuildContext context,
+    String currentUserId,
+  ) {
+    final targetTeam =
+        (widget.patientId != null &&
+            state.patientTeams.containsKey(widget.patientId))
+        ? state.patientTeams[widget.patientId]!
+        : state.patientTeams.values.expand((team) => team).toList();
+
+    final userIndex = targetTeam.indexWhere(
+      (u) => u.id == widget.userId,
+    );
+
+    CareTeamMember? user;
+    if (userIndex != -1) {
+      user = targetTeam[userIndex];
+    } else {
+      user = _initialUser;
+    }
+
+    if (user == null) {
+      return const UserNotFoundView();
+    }
+
+    String? resolvedPatientId = widget.patientId;
+    if (resolvedPatientId == null) {
+      for (final entry in state.patientTeams.entries) {
+        if (entry.value.any((u) => u.id == widget.userId)) {
+          resolvedPatientId = entry.key;
+          break;
+        }
+      }
+    }
+
+    final bool isCurrentUserAdmin =
+        (resolvedPatientId != null &&
+            (state.isAdminForPatient[resolvedPatientId] ?? false)) ||
+        (_isCurrentUserAdminOverride ?? false);
+
+    return _buildScrollableBody(
+      context: context,
+      user: user,
+      resolvedPatientId: resolvedPatientId,
+      isCurrentUserAdmin: isCurrentUserAdmin,
+      currentUserId: currentUserId,
     );
   }
 
@@ -207,7 +189,6 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     required bool isCurrentUserAdmin,
     required String currentUserId,
   }) {
-    final theme = Theme.of(context);
     final isMe = currentUserId.isNotEmpty && currentUserId == user.id;
 
     _loadUserMemoriesIfNeeded(
@@ -252,31 +233,31 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                         _careNetworkBloc != null &&
                         resolvedPatientId != null) ...[
                       const SizedBox(height: 24),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () => _showTransferAdminConfirmDialog(
-                            context,
-                            _careNetworkBloc!,
-                            resolvedPatientId,
-                            user.fullName,
-                          ),
-                          icon: const Icon(Icons.admin_panel_settings),
-                          label: const Text('Yönetici Yap'),
+                      UserAdminActions(
+                        onTransferAdmin: () => TransferAdminConfirmDialog.show(
+                          context,
+                          onConfirm: () {
+                            _careNetworkBloc!.add(
+                              TransferAdminClicked(
+                                patientId: resolvedPatientId,
+                                newAdminId: widget.userId,
+                              ),
+                            );
+                            context.pop();
+                          },
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          style: AppButtonStyles.destructiveOutlined(context),
-                          onPressed: () => _showRemoveDialog(
-                            context,
-                            _careNetworkBloc!,
-                            resolvedPatientId,
-                            user.fullName,
-                          ),
-                          child: const Text('Bağlantıyı Kes'),
+                        onRemoveMember: () => RemoveMemberDialog.show(
+                          context,
+                          fullName: user.fullName,
+                          onConfirm: () {
+                            _careNetworkBloc!.add(
+                              RemoveMemberClicked(
+                                patientId: resolvedPatientId,
+                                followerId: widget.userId,
+                              ),
+                            );
+                            context.pop();
+                          },
                         ),
                       ),
                     ],
@@ -286,256 +267,19 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
               const SizedBox(height: 24),
               const Divider(height: 1),
               const SizedBox(height: 16),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  'Paylaşılan Anılar',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              BlocConsumer<MemoryBloc, MemoryState>(
-                bloc: _userMemoryBloc,
-                listener: (context, state) {
-                  if (state is MemoryError) {
-                    AppSnackBar.showError(context, state.message);
-                  } else if (state is MemoryOperationSuccess) {
-                    if (_lastDeletedMemoryId != null) {
-                      _parentMemoryBloc?.add(
-                        RemoveMemoryLocally(_lastDeletedMemoryId!),
-                      );
-                      _lastDeletedMemoryId = null;
-                    }
-                    AppSnackBar.showSuccess(context, state.message);
-                  }
-                },
-                builder: (context, state) {
-                  if (state is MemoryLoading || state is MemoryInitial) {
-                    if (resolvedPatientId == null ||
-                        resolvedPatientId.isEmpty) {
-                      return _buildEmptyMemories();
-                    }
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 48),
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-
-                  if (state is MemoryError) {
-                    return AppErrorView(
-                      message: state.message,
-                      onRetry:
-                          resolvedPatientId != null &&
-                              resolvedPatientId.isNotEmpty
-                          ? () {
-                              _userMemoryBloc.add(
-                                LoadMemories(
-                                  patientId: resolvedPatientId,
-                                  currentUserId: currentUserId,
-                                  isPrimaryAdmin: isCurrentUserAdmin,
-                                  uploaderId: widget.userId,
-                                ),
-                              );
-                            }
-                          : null,
-                    );
-                  }
-
-                  if (state is MemoryLoaded) {
-                    if (state.memories.isEmpty) {
-                      return _buildEmptyMemories();
-                    }
-
-                    return ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      padding: const EdgeInsets.only(bottom: 24),
-                      itemCount: state.memories.length,
-                      itemBuilder: (context, index) {
-                        final memory = state.memories[index];
-                        final isOwner =
-                            currentUserId.isNotEmpty &&
-                            memory.uploaderId == currentUserId;
-                        final canDelete =
-                            !_isPatientView && (isOwner || isCurrentUserAdmin);
-                        final canUpdate = !_isPatientView && isOwner;
-
-                        void onDelete() {
-                          _lastDeletedMemoryId = memory.id;
-                          _userMemoryBloc.add(DeleteMemory(memory.id));
-                        }
-
-                        Future<void> onUpdate() async {
-                          final result = await context.pushNamed(
-                            'create-post',
-                            queryParameters: {
-                              if (memory.patientId.isNotEmpty)
-                                'patientId': memory.patientId,
-                            },
-                            extra: memory,
-                          );
-                          if (result == true && mounted) {
-                            _userMemoryBloc.add(
-                              const RefreshMemories(silent: true),
-                            );
-                          }
-                        }
-
-                        if (memory.contentType == MemoryContentType.voice) {
-                          return AudioPostCard(
-                            key: ValueKey(memory.id),
-                            memory: memory,
-                            canDelete: canDelete,
-                            onDelete: onDelete,
-                          );
-                        }
-                        return TextPostCard(
-                          key: ValueKey(memory.id),
-                          memory: memory,
-                          canDelete: canDelete,
-                          canUpdate: canUpdate,
-                          onDelete: onDelete,
-                          onUpdate: onUpdate,
-                        );
-                      },
-                    );
-                  }
-
-                  return const SizedBox.shrink();
-                },
+              UserSharedMemoriesSection(
+                userMemoryBloc: _userMemoryBloc,
+                parentMemoryBloc: _parentMemoryBloc,
+                userId: widget.userId,
+                patientId: resolvedPatientId,
+                currentUserId: currentUserId,
+                isCurrentUserAdmin: isCurrentUserAdmin,
+                isPatientView: _isPatientView,
               ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildEmptyMemories() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
-      child: Center(
-        child: Column(
-          children: [
-            Icon(
-              Icons.photo_library_outlined,
-              size: 56,
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Henüz paylaşılmış bir anı yok.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showRemoveDialog(
-    BuildContext context,
-    CareNetworkBloc careNetworkBloc,
-    String patientId,
-    String fullName,
-  ) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Emin misiniz?'),
-          content: Text(
-            '$fullName adlı kullanıcıyı ağınızdan çıkarmak istediğinize emin misiniz? Bu işlem geri alınamaz.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Hayır'),
-            ),
-            TextButton(
-              style: AppButtonStyles.destructiveText(context),
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                careNetworkBloc.add(
-                  RemoveMemberClicked(
-                    patientId: patientId,
-                    followerId: widget.userId,
-                  ),
-                );
-                context.pop();
-              },
-              child: const Text('Evet, Çıkar'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showTransferAdminConfirmDialog(
-    BuildContext context,
-    CareNetworkBloc careNetworkBloc,
-    String patientId,
-    String newAdminName,
-  ) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Emin misiniz?'),
-          content: const Text(
-            'Yöneticilik yetkilerini devrederseniz, bu hastanın ayarlarını bir daha değiştiremezsiniz ve kimseyi takımdan çıkaramazsınız.',
-          ),
-          actions: [
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    style: AppButtonStyles.mediumOutlined(
-                      context,
-                      borderRadius: AppRadius.lg,
-                    ),
-                    onPressed: () => Navigator.pop(dialogContext),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text('İptal', maxLines: 1, softWrap: false),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    style: AppButtonStyles.mediumElevated(
-                      context,
-                      borderRadius: AppRadius.lg,
-                    ),
-                    onPressed: () {
-                      Navigator.pop(dialogContext);
-                      careNetworkBloc.add(
-                        TransferAdminClicked(
-                          patientId: patientId,
-                          newAdminId: widget.userId,
-                        ),
-                      );
-                      context.pop();
-                    },
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text('Onayla', maxLines: 1, softWrap: false),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        );
-      },
     );
   }
 }
