@@ -105,7 +105,10 @@ class TrackingRepositoryImpl implements ITrackingRepository {
         ? DateTime.tryParse(recordedAtRaw.toString())?.toLocal()
         : DateTime.now();
 
-    final isOutsideZone = payload['isOutsideZone'] as bool?;
+    final zoneStatus = (payload['zoneStatus'] as num?)?.toInt();
+    final isOutsideZone = zoneStatus != null
+        ? zoneStatus == 2
+        : payload['isOutsideZone'] as bool?;
     final batteryLevel = (payload['batteryLevel'] as num?)?.toInt();
     final isCharging = payload['isCharging'] as bool?;
 

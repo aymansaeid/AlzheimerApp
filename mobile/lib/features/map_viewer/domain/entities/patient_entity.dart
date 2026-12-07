@@ -28,7 +28,18 @@ class PatientEntity extends Equatable {
     this.safeZones = const [],
   });
 
+  static const Duration staleLocationThreshold = Duration(hours: 1);
+
   bool get hasSafeZones => safeZones.isNotEmpty;
+
+  bool get hasLocation => currentLocation != null;
+
+  bool isLocationStale([DateTime? now]) {
+    final updatedAt = lastUpdatedAt;
+    if (updatedAt == null) return false;
+    final diff = (now ?? DateTime.now()).difference(updatedAt);
+    return !diff.isNegative && diff >= staleLocationThreshold;
+  }
 
   PatientEntity copyWith({
     String? id,

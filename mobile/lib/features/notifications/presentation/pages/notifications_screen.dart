@@ -326,7 +326,9 @@ class _NotificationsViewState extends State<_NotificationsView> {
         ? alert.patientId
         : widget.patientId;
 
-    if (alert.isSafeZoneAlert || alert.isEmergencyAlert) {
+    if (alert.isSafeZoneAlert ||
+        alert.isEmergencyAlert ||
+        alert.isLocationLostAlert) {
       if (!alert.isRead) {
         unawaited(getIt<MarkAlertAsRead>()(alert.id));
       }

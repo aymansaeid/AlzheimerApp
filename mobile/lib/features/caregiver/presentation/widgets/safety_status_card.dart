@@ -1,9 +1,12 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../domain/entities/dashboard_summary.dart';
 
 class SafetyStatusCard extends StatelessWidget {
-  final bool? isPatientSafe;
+  final PatientZoneStatus? zoneStatus;
   final bool hasLocationData;
+  final DateTime? lastSeenAt;
   final int? batteryLevel;
   final bool? isCharging;
   final String patientName;
@@ -11,19 +14,34 @@ class SafetyStatusCard extends StatelessWidget {
 
   const SafetyStatusCard({
     super.key,
-    this.isPatientSafe,
+    this.zoneStatus,
     this.hasLocationData = false,
+    this.lastSeenAt,
     this.batteryLevel,
     this.isCharging,
     required this.patientName,
     this.onTap,
   });
 
+  String _formatLastSeen(DateTime dateTime) {
+    final local = dateTime.toLocal();
+    final diff = DateTime.now().difference(local);
+    if (diff.inSeconds < 60 && !diff.isNegative) {
+      return 'Az önce';
+    }
+    if (diff.inMinutes < 60 && !diff.isNegative) {
+      return '${diff.inMinutes} dk önce';
+    }
+    if (diff.inHours < 24 && !diff.isNegative) {
+      return '${diff.inHours} saat önce';
+    }
+    return DateFormat('dd.MM HH:mm').format(local);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final appColors = theme.appColors;
-    final bool isSafe = isPatientSafe ?? true;
 
     final Color bgColor;
     final Color accentColor;
@@ -37,18 +55,24 @@ class SafetyStatusCard extends StatelessWidget {
       borderColor = appColors.warningBorder;
       statusIcon = Icons.location_searching_rounded;
       statusText = '$patientName için henüz konum verisi alınmadı.';
-    } else if (isSafe) {
-      bgColor = appColors.successContainer;
-      accentColor = appColors.success;
-      borderColor = appColors.successBorder;
-      statusIcon = Icons.verified_user_rounded;
-      statusText = '$patientName güvenli bölgede.';
-    } else {
+    } else if (zoneStatus == PatientZoneStatus.noSafeZone) {
+      bgColor = appColors.warningContainer;
+      accentColor = appColors.warning;
+      borderColor = appColors.warningBorder;
+      statusIcon = Icons.add_location_alt_outlined;
+      statusText = '$patientName için güvenli bölge tanımlı değil.';
+    } else if (zoneStatus == PatientZoneStatus.outsideSafeZone) {
       bgColor = appColors.dangerContainer;
       accentColor = appColors.danger;
       borderColor = appColors.dangerBorder;
       statusIcon = Icons.warning_amber_rounded;
       statusText = '$patientName güvenli bölge dışında!';
+    } else {
+      bgColor = appColors.successContainer;
+      accentColor = appColors.success;
+      borderColor = appColors.successBorder;
+      statusIcon = Icons.verified_user_rounded;
+      statusText = '$patientName güvenli bölgede.';
     }
 
     final battery = batteryLevel;
@@ -110,28 +134,55 @@ class SafetyStatusCard extends StatelessWidget {
                         height: 1.3,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Row(
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Icon(
-                          charging
-                              ? Icons.battery_charging_full_rounded
-                              : (isLowBattery
-                                    ? Icons.battery_alert_rounded
-                                    : Icons.battery_std_rounded),
-                          size: 16,
-                          color: isLowBattery
-                              ? theme.colorScheme.error
-                              : accentColor.withValues(alpha: 0.8),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              charging
+                                  ? Icons.battery_charging_full_rounded
+                                  : (isLowBattery
+                                        ? Icons.battery_alert_rounded
+                                        : Icons.battery_std_rounded),
+                              size: 16,
+                              color: isLowBattery
+                                  ? theme.colorScheme.error
+                                  : accentColor.withValues(alpha: 0.8),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              batteryLabel,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: accentColor.withValues(alpha: 0.85),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          batteryLabel,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: accentColor.withValues(alpha: 0.85),
-                            fontWeight: FontWeight.w500,
+                        if (lastSeenAt != null)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.schedule_rounded,
+                                size: 15,
+                                color: accentColor.withValues(alpha: 0.8),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Son: ${_formatLastSeen(lastSeenAt!)}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: accentColor.withValues(alpha: 0.85),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
                       ],
                     ),
                   ],

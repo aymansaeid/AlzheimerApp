@@ -27,6 +27,8 @@ class NotificationService {
       StreamController<NotificationPayload>.broadcast();
   final StreamController<NotificationPayload> _alertReceivedController =
       StreamController<NotificationPayload>.broadcast();
+  final StreamController<NotificationPayload> _locationStatusUpdatedController =
+      StreamController<NotificationPayload>.broadcast();
   final StreamController<NotificationPayload> _notificationTapController =
       StreamController<NotificationPayload>.broadcast();
 
@@ -45,10 +47,15 @@ class NotificationService {
   Stream<NotificationPayload> get onCareTeamEvent =>
       _careTeamEventController.stream;
 
-  /// Emits structured payload when a foreground alert (`SAFEZONE_EXIT`,
-  /// `EMERGENCY_SOS`, `MEDICATION_MISSED`) arrives.
+  /// Emits structured payload when a foreground alert (`SAFEZONE_EXIT` non-reminder,
+  /// `LOCATION_LOST`, `EMERGENCY_SOS`, `MEDICATION_MISSED`) arrives.
   Stream<NotificationPayload> get onAlertReceived =>
       _alertReceivedController.stream;
+
+  /// Emits structured payload when a foreground location/zone status event
+  /// (`SAFEZONE_EXIT`, `SAFEZONE_RETURN`, `LOCATION_RESTORED`) arrives.
+  Stream<NotificationPayload> get onLocationStatusUpdated =>
+      _locationStatusUpdatedController.stream;
 
   /// Emits structured payload when the user taps a notification (remote or local).
   Stream<NotificationPayload> get onNotificationTap =>
@@ -192,19 +199,78 @@ class NotificationService {
 
     switch (payload.actionType) {
       case NotificationActionType.safeZoneExit:
-        _alertReceivedController.add(payload);
+        if (!payload.isReminder) {
+          _alertReceivedController.add(payload);
+        }
+        _locationStatusUpdatedController.add(payload);
         final patientName = payload.patientName ?? 'Takip edilen kişi';
         final zoneName = payload.zoneName ?? 'Güvenli Alan';
+        final fallbackTitle = payload.isReminder
+            ? '⚠️ Hâlâ güvenli bölge dışında'
+            : '⚠️ Güvenli bölge ihlali!';
+        final fallbackBody = payload.isReminder
+            ? (payload.minutesOutside != null
+                  ? '$patientName ${payload.minutesOutside} dakikadır güvenli bölgenin dışında.'
+                  : '$patientName hâlâ güvenli bölgenin dışında.')
+            : '$patientName güvenli bölgenin ($zoneName) dışına çıktı!';
         await _repository.showLocalNotification(
           id: _nextNotificationId(),
           title: (notifTitle != null && notifTitle.isNotEmpty)
               ? notifTitle
-              : '⚠️ Güvenli bölge ihlali!',
+              : fallbackTitle,
           body: (notifBody != null && notifBody.isNotEmpty)
               ? notifBody
-              : '$patientName güvenli bölgenin ($zoneName) dışına çıktı!',
+              : fallbackBody,
           payload: encodedPayload,
           channel: LocalNotificationChannel.safeZone,
+        );
+
+      case NotificationActionType.safeZoneReturn:
+        _locationStatusUpdatedController.add(payload);
+        final patientName = payload.patientName ?? 'Takip edilen kişi';
+        final fallbackBody = payload.zoneName != null
+            ? '$patientName güvenli bölgeye (${payload.zoneName}) geri döndü.'
+            : '$patientName güvenli bölgeye geri döndü.';
+        await _repository.showLocalNotification(
+          id: _nextNotificationId(),
+          title: (notifTitle != null && notifTitle.isNotEmpty)
+              ? notifTitle
+              : '✅ Güvenli bölgeye döndü',
+          body: (notifBody != null && notifBody.isNotEmpty)
+              ? notifBody
+              : fallbackBody,
+          payload: encodedPayload,
+          channel: LocalNotificationChannel.statusUpdate,
+        );
+
+      case NotificationActionType.locationLost:
+        _alertReceivedController.add(payload);
+        final patientName = payload.patientName ?? 'Hasta';
+        await _repository.showLocalNotification(
+          id: _nextNotificationId(),
+          title: (notifTitle != null && notifTitle.isNotEmpty)
+              ? notifTitle
+              : '📵 Konum alınamıyor',
+          body: (notifBody != null && notifBody.isNotEmpty)
+              ? notifBody
+              : '$patientName hastasından 1 saattir konum alınamıyor. Telefonu kapalı veya internetsiz olabilir.',
+          payload: encodedPayload,
+          channel: LocalNotificationChannel.safeZone,
+        );
+
+      case NotificationActionType.locationRestored:
+        _locationStatusUpdatedController.add(payload);
+        final patientName = payload.patientName ?? 'Hasta';
+        await _repository.showLocalNotification(
+          id: _nextNotificationId(),
+          title: (notifTitle != null && notifTitle.isNotEmpty)
+              ? notifTitle
+              : '✅ Konum tekrar alınıyor',
+          body: (notifBody != null && notifBody.isNotEmpty)
+              ? notifBody
+              : '$patientName hastasından tekrar konum alınıyor.',
+          payload: encodedPayload,
+          channel: LocalNotificationChannel.statusUpdate,
         );
 
       case NotificationActionType.emergencySos:

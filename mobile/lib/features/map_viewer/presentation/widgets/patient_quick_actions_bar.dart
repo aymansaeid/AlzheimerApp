@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,6 +9,7 @@ import '../../../../core/widgets/app_cached_image.dart';
 import '../../domain/entities/patient_entity.dart';
 import '../../domain/entities/safe_zone_entity.dart';
 import 'map_app_picker_sheet.dart';
+import 'map_status_alert_banner.dart';
 
 class PatientQuickActionsBar extends StatelessWidget {
   final PatientEntity selectedPatient;
@@ -131,6 +133,21 @@ class PatientQuickActionsBar extends StatelessWidget {
     );
   }
 
+  String _formatLastUpdated(DateTime dateTime) {
+    final local = dateTime.toLocal();
+    final diff = DateTime.now().difference(local);
+    if (diff.inSeconds < 60 && !diff.isNegative) {
+      return 'Az önce';
+    }
+    if (diff.inMinutes < 60 && !diff.isNegative) {
+      return '${diff.inMinutes} dk önce';
+    }
+    if (diff.inHours < 24 && !diff.isNegative) {
+      return '${diff.inHours} saat önce';
+    }
+    return DateFormat('dd.MM HH:mm').format(local);
+  }
+
   @override
   Widget build(BuildContext context) {
     final zones = selectedPatient.safeZones;
@@ -208,6 +225,52 @@ class PatientQuickActionsBar extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                         color: statusColor,
                       ),
+                    ),
+                    const SizedBox(height: 2),
+                    Builder(
+                      builder: (context) {
+                        final updatedAt = selectedPatient.lastUpdatedAt;
+                        final isStale = selectedPatient.isLocationStale();
+                        final IconData timeIcon;
+                        final String timeText;
+                        final Color timeColor;
+
+                        if (updatedAt == null) {
+                          timeIcon = Icons.location_searching_rounded;
+                          timeText = 'Henüz konum alınmadı';
+                          timeColor = colorScheme.onSurfaceVariant;
+                        } else if (isStale) {
+                          timeIcon = Icons.location_disabled_rounded;
+                          timeText =
+                              '${MapStatusAlertBanner.formatStaleDuration(updatedAt, DateTime.now())} konum alınamıyor';
+                          timeColor = appColors.warning;
+                        } else {
+                          timeIcon = Icons.schedule_rounded;
+                          timeText =
+                              'Son konum: ${_formatLastUpdated(updatedAt)}';
+                          timeColor = colorScheme.onSurfaceVariant;
+                        }
+
+                        return Row(
+                          children: [
+                            Icon(timeIcon, size: 13, color: timeColor),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                timeText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: timeColor,
+                                  fontWeight: isStale
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),

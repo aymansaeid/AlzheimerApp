@@ -63,6 +63,9 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
 
     switch (payload.actionType) {
       case NotificationActionType.safeZoneExit:
+      case NotificationActionType.safeZoneReturn:
+      case NotificationActionType.locationLost:
+      case NotificationActionType.locationRestored:
       case NotificationActionType.emergencySos:
         final mapBloc = context.read<TrackerMapBloc>();
         if (mapBloc.state.status == TrackerMapStatus.initial) {
@@ -143,6 +146,14 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
       return;
     }
 
+    if (payload.actionType == NotificationActionType.roleUpdated) {
+      final cnBloc = context.read<CareNetworkBloc>();
+      if (cnBloc.state is CareNetworkLoaded && payload.patientId != null) {
+        cnBloc.add(RefreshPatientTeam(payload.patientId!));
+      }
+      return;
+    }
+
     if (payload.actionType == NotificationActionType.careTeamRemoved) {
       final mapBloc = context.read<TrackerMapBloc>();
       if (mapBloc.state.status != TrackerMapStatus.initial) {
@@ -151,6 +162,21 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
 
       final removedPatientId = payload.patientId;
       if (removedPatientId == null || removedPatientId.isEmpty) return;
+
+      final cnBloc = context.read<CareNetworkBloc>();
+      final cnState = cnBloc.state;
+      if (cnState is CareNetworkLoaded) {
+        final remainingPatients = cnState.patients
+            .where((p) => p.patientId != removedPatientId)
+            .toList();
+        final authState = context.read<AuthBloc>().state;
+        final currentUserId = authState is AuthAuthenticated
+            ? authState.user.id
+            : '';
+        cnBloc.add(
+          FetchCareNetwork(currentUserId, patients: remainingPatients),
+        );
+      }
 
       final uri = appRouter.routerDelegate.currentConfiguration.uri;
       final queryPatientId = uri.queryParameters['patientId'];

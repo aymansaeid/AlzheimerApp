@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../../domain/entities/dashboard_summary.dart';
 
 abstract class DashboardEvent extends Equatable {
   const DashboardEvent();
@@ -67,7 +68,8 @@ class UpdateLocalPatientLocationTelemetry extends DashboardEvent {
   final String patientId;
   final double? latitude;
   final double? longitude;
-  final bool? isOutsideZone;
+  final PatientZoneStatus? zoneStatus;
+  final DateTime? lastSeenAt;
   final int? batteryLevel;
   final bool? isCharging;
 
@@ -75,7 +77,8 @@ class UpdateLocalPatientLocationTelemetry extends DashboardEvent {
     required this.patientId,
     this.latitude,
     this.longitude,
-    this.isOutsideZone,
+    this.zoneStatus,
+    this.lastSeenAt,
     this.batteryLevel,
     this.isCharging,
   });
@@ -85,7 +88,8 @@ class UpdateLocalPatientLocationTelemetry extends DashboardEvent {
     patientId,
     latitude,
     longitude,
-    isOutsideZone,
+    zoneStatus,
+    lastSeenAt,
     batteryLevel,
     isCharging,
   ];

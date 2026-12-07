@@ -211,7 +211,11 @@ class AlertListTile extends StatelessWidget {
   }
 
   String? _resolveNavigationHint(AlertEntity alert) {
-    if (alert.isSafeZoneAlert || alert.isEmergencyAlert) return 'Haritada gör';
+    if (alert.isSafeZoneAlert ||
+        alert.isEmergencyAlert ||
+        alert.isLocationLostAlert) {
+      return 'Haritada gör';
+    }
     if (alert.isMedicationAlert) return 'İlacı gör';
     return null;
   }
@@ -235,6 +239,12 @@ class AlertListTile extends StatelessWidget {
           icon: Icons.sos_rounded,
           color: theme.colorScheme.error,
           label: 'Acil Durum (SOS)',
+        );
+      case 5:
+        return _AlertVisual(
+          icon: Icons.location_disabled_rounded,
+          color: theme.appColors.warning,
+          label: 'Konum Alınamıyor',
         );
       default:
         return _AlertVisual(

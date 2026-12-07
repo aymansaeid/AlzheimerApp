@@ -78,12 +78,15 @@ class PatientHorizontalList extends StatelessWidget {
           final patient = patients[index];
           final isSelected = patient.id == selectedPatientId;
           final isOut = patient.isOutOfSafeZone;
+          final isStale = patient.isLocationStale();
           final battery = patient.batteryLevel;
           final isLowBattery = battery != null && battery < 20;
 
           final borderColor = isOut
               ? appColors.danger
-              : (isSelected ? appColors.info : colorScheme.surface);
+              : (isSelected
+                    ? appColors.info
+                    : (isStale ? appColors.warning : colorScheme.surface));
 
           final IconData batteryIcon;
           final Color batteryColor;
@@ -152,6 +155,23 @@ class PatientHorizontalList extends StatelessWidget {
                               Icons.warning_amber_rounded,
                               size: 14,
                               color: appColors.onDanger,
+                            ),
+                          ),
+                        )
+                      else if (isStale)
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              color: appColors.warning,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.location_disabled_rounded,
+                              size: 14,
+                              color: appColors.onWarning,
                             ),
                           ),
                         ),

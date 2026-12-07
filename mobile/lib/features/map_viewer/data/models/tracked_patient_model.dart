@@ -47,11 +47,16 @@ class TrackedPatientModel extends PatientEntity {
         updatedAt = DateTime.tryParse(tsRaw.toString())?.toLocal();
       }
 
-      final isInside = latestRaw['isInsideSafeZone'] as bool?;
-      if (isInside != null) {
-        isOut = !isInside;
-      } else if (latestRaw['isOutsideZone'] is bool) {
-        isOut = latestRaw['isOutsideZone'] as bool;
+      final zoneStatus = (latestRaw['zoneStatus'] as num?)?.toInt();
+      if (zoneStatus != null) {
+        isOut = zoneStatus == 2;
+      } else {
+        final isInside = latestRaw['isInsideSafeZone'] as bool?;
+        if (isInside != null) {
+          isOut = !isInside;
+        } else if (latestRaw['isOutsideZone'] is bool) {
+          isOut = latestRaw['isOutsideZone'] as bool;
+        }
       }
 
       batteryLevel = (latestRaw['batteryLevel'] as num?)?.toInt();
