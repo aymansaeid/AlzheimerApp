@@ -71,10 +71,8 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
     }
   }
 
-  void _populateFromMedicine(Medicine medicine) {
-    _existingMedication = medicine;
-    _nameController.text = medicine.name;
-    final parsedDosage = DosageSelector.parse(medicine.dosage);
+  void _applyDefaultDosage(String dosage) {
+    final parsedDosage = DosageSelector.parse(dosage);
     _dosageAmountController.text = parsedDosage.amount;
     _isCustomDosageUnit = parsedDosage.isCustomUnit;
     if (parsedDosage.isCustomUnit) {
@@ -84,6 +82,12 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
       _selectedDosageUnit = parsedDosage.unit;
       _customUnitController.clear();
     }
+  }
+
+  void _populateFromMedicine(Medicine medicine) {
+    _existingMedication = medicine;
+    _nameController.text = medicine.name;
+    _applyDefaultDosage(medicine.dosage);
     _instructionsController.text = medicine.instructions ?? '';
     _selectedDays = List<int>.from(medicine.daysOfWeek);
     _startDate = medicine.startDate;
@@ -367,9 +371,23 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                             entries: _timeEntries,
                             defaultDosage: _currentDefaultDosage,
                             onChanged: (entries) {
-                              setState(() {
-                                _timeEntries = entries;
-                              });
+                              if (entries.length == 1 &&
+                                  entries.first.customDosage != null) {
+                                _applyDefaultDosage(
+                                  entries.first.customDosage!,
+                                );
+                                setState(() {
+                                  _timeEntries = [
+                                    entries.first.copyWith(
+                                      clearCustomDosage: true,
+                                    ),
+                                  ];
+                                });
+                              } else {
+                                setState(() {
+                                  _timeEntries = entries;
+                                });
+                              }
                             },
                           ),
                           const SizedBox(height: 12),
