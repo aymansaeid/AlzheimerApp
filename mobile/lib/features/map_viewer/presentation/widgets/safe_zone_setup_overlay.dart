@@ -220,7 +220,7 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
                 ),
                 decoration: BoxDecoration(
                   color: colorScheme.surface.withValues(alpha: 0.96),
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: AppRadius.xxl,
                   boxShadow: [
                     BoxShadow(
                       color: appColors.softShadow,
@@ -298,17 +298,21 @@ class _SafeZoneSetupOverlayState extends State<SafeZoneSetupOverlay> {
               child: Row(
                 children: [
                   if (widget.hasExistingSafeZone) ...[
-                    OutlinedButton.icon(
-                      style: AppButtonStyles.compactOutlined(
-                        context,
-                        foregroundColor: appColors.danger,
-                        borderColor: appColors.danger.withValues(alpha: 0.5),
-                      ),
-                      onPressed: widget.onRemove,
-                      icon: const Icon(Icons.delete_outline, size: 18),
-                      label: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('Sil'),
+                    Tooltip(
+                      message: 'Güvenli Bölgeyi Sil',
+                      child: Semantics(
+                        button: true,
+                        label: 'Güvenli bölgeyi sil',
+                        child: OutlinedButton(
+                          style: AppButtonStyles.squareDestructiveOutlined(
+                            context,
+                          ),
+                          onPressed: widget.onRemove,
+                          child: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 22,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),

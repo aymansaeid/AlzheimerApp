@@ -25,20 +25,25 @@ class PatientHorizontalList extends StatelessWidget {
     return parts[0][0].toUpperCase();
   }
 
-  Widget _buildAvatar(BuildContext context, PatientEntity patient) {
+  Widget _buildAvatar(
+    BuildContext context,
+    PatientEntity patient, {
+    required bool isSelected,
+  }) {
     final theme = Theme.of(context);
-    final infoColor = theme.appColors.info;
+    final appColors = theme.appColors;
+    final infoColor = appColors.info;
     final trimmedUrl = patient.profilePhotoUrl?.trim();
     final hasImage = trimmedUrl != null && trimmedUrl.isNotEmpty;
     final fallback = CircleAvatar(
       radius: 22,
-      backgroundColor: infoColor.withValues(alpha: 0.15),
+      backgroundColor: isSelected
+          ? appColors.onInfo.withValues(alpha: 0.22)
+          : infoColor.withValues(alpha: 0.15),
       child: Text(
         _getInitials(patient.name),
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.bold,
-          fontSize: 14,
-          color: infoColor,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: isSelected ? appColors.onInfo : infoColor,
         ),
       ),
     );
@@ -140,7 +145,7 @@ class PatientHorizontalList extends StatelessWidget {
                 children: [
                   Stack(
                     children: [
-                      _buildAvatar(context, patient),
+                      _buildAvatar(context, patient, isSelected: isSelected),
                       if (isOut)
                         Positioned(
                           right: 0,
@@ -184,8 +189,8 @@ class PatientHorizontalList extends StatelessWidget {
                     children: [
                       Text(
                         patient.name,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontSize: 14,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
                           color: isSelected
                               ? appColors.onInfo
                               : colorScheme.onSurface,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../domain/entities/followed_patient.dart';
 
@@ -53,13 +54,13 @@ class PatientSelector extends StatelessWidget {
           return Material(
             color: bgColor,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: AppRadius.full,
               side: borderSide,
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => onPatientSelected(patient.patientId),
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: AppRadius.full,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
                 child: Row(

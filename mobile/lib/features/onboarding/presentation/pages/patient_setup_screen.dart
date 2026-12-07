@@ -75,9 +75,7 @@ class PatientSetupScreen extends StatelessWidget {
                         child: Center(
                           child: Text(
                             '👴',
-                            style: theme.textTheme.displayLarge?.copyWith(
-                              fontSize: 40,
-                            ),
+                            style: AppTextStyles.heroCode(context),
                           ),
                         ),
                       ),
@@ -105,7 +103,7 @@ class PatientSetupScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(24.0),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: AppRadius.xxl,
                         border: Border.all(
                           color: theme.colorScheme.outlineVariant,
                           width: 1,
@@ -141,7 +139,7 @@ class PatientSetupScreen extends StatelessWidget {
                                 color: theme.colorScheme.primary.withValues(
                                   alpha: 0.08,
                                 ),
-                                borderRadius: BorderRadius.circular(16),
+                                borderRadius: AppRadius.lg,
                                 border: Border.all(
                                   color: theme.colorScheme.primary.withValues(
                                     alpha: 0.3,

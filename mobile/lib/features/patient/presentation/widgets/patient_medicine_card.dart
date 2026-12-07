@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 
 class PatientMedicineCard extends StatelessWidget {
@@ -28,7 +29,7 @@ class PatientMedicineCard extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: theme.colorScheme.primary,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadius.md,
             ),
             child: Center(
               child: Text('💊', style: theme.textTheme.titleLarge),
@@ -58,7 +59,7 @@ class PatientMedicineCard extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.primary,
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: AppRadius.full,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -80,13 +81,7 @@ class PatientMedicineCard extends StatelessWidget {
                 )
               : ElevatedButton(
                   onPressed: () => onMedicineTaken(name),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    minimumSize: Size.zero,
-                  ),
+                  style: AppButtonStyles.compactElevated(context),
                   child: const Text('Aldım'),
                 ),
         ],

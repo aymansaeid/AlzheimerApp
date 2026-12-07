@@ -95,3 +95,13 @@ class UpdateLocalPatientLocationTelemetry extends DashboardEvent {
   ];
 }
 
+/// Enables or disables SignalR location hub subscription for the dashboard.
+class SetDashboardRealtimeActive extends DashboardEvent {
+  final bool isActive;
+
+  const SetDashboardRealtimeActive(this.isActive);
+
+  @override
+  List<Object?> get props => [isActive];
+}
+

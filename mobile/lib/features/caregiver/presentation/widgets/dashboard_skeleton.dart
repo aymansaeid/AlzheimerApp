@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/theme/app_theme.dart';
 
 class DashboardSkeleton extends StatefulWidget {
   const DashboardSkeleton({super.key});
@@ -39,23 +40,23 @@ class _DashboardSkeletonState extends State<DashboardSkeleton>
         children: [
           Row(
             children: [
-              _box(width: 120, height: 42, radius: 999, color: baseColor),
+              _box(width: 120, height: 42, radius: AppRadius.full, color: baseColor),
               const SizedBox(width: 8),
-              _box(width: 120, height: 42, radius: 999, color: baseColor),
+              _box(width: 120, height: 42, radius: AppRadius.full, color: baseColor),
             ],
           ),
           const SizedBox(height: 16),
           _box(
             width: double.infinity,
             height: 224,
-            radius: 20,
+            radius: AppRadius.xl,
             color: baseColor,
           ),
           const SizedBox(height: 16),
           _box(
             width: double.infinity,
             height: 168,
-            radius: 20,
+            radius: AppRadius.xl,
             color: baseColor,
           ),
         ],
@@ -66,7 +67,7 @@ class _DashboardSkeletonState extends State<DashboardSkeleton>
   Widget _box({
     required double width,
     required double height,
-    required double radius,
+    required BorderRadiusGeometry radius,
     required Color color,
   }) {
     return Container(
@@ -74,7 +75,7 @@ class _DashboardSkeletonState extends State<DashboardSkeleton>
       height: height,
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: radius,
       ),
     );
   }

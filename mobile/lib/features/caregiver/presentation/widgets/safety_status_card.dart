@@ -175,16 +175,14 @@ class _SafetyStatusCardState extends State<SafetyStatusCard> {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       color: colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: borderColor.withValues(alpha: 0.75),
-          width: 1.5,
-        ),
+      shape: AppCardStyles.surfaceShape(
+        context,
+        borderColor: borderColor.withValues(alpha: 0.75),
+        borderWidth: 1.5,
       ),
       child: InkWell(
         onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppRadius.xl,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -371,8 +369,8 @@ class _SafetyStatusCardState extends State<SafetyStatusCard> {
                     Marker(
                       point: center,
                       width: 52,
-                      height: 58,
-                      alignment: Alignment.topCenter,
+                      height: 50,
+                      alignment: Alignment.center,
                       child: _MiniMapPatientPin(
                         initials: _getInitials(widget.patientName),
                         photoUrl: widget.profilePhotoUrl,
@@ -412,7 +410,7 @@ class _SafetyStatusCardState extends State<SafetyStatusCard> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: badgeBgColor.withValues(alpha: 0.94),
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: AppRadius.full,
                 border: Border.all(color: accentColor.withValues(alpha: 0.45)),
                 boxShadow: [
                   BoxShadow(
@@ -445,7 +443,7 @@ class _SafetyStatusCardState extends State<SafetyStatusCard> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: colorScheme.surface.withValues(alpha: 0.92),
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: AppRadius.full,
                 boxShadow: [
                   BoxShadow(
                     color: appColors.softShadow,

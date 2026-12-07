@@ -53,7 +53,6 @@ class PatientQuickActionsBar extends StatelessWidget {
         _getInitials(selectedPatient.name),
         style: theme.textTheme.titleSmall?.copyWith(
           fontWeight: FontWeight.bold,
-          fontSize: 15,
           color: infoColor,
         ),
       ),
@@ -299,7 +298,7 @@ class PatientQuickActionsBar extends StatelessWidget {
                   if (index == zones.length) {
                     return InkWell(
                       onTap: onAddSafeZone,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: AppRadius.xl,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -309,7 +308,7 @@ class PatientQuickActionsBar extends StatelessWidget {
                           color: colorScheme.onInverseSurface.withValues(
                             alpha: 0.08,
                           ),
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: AppRadius.xl,
                           border: Border.all(
                             color: colorScheme.primary.withValues(alpha: 0.35),
                           ),
@@ -350,7 +349,7 @@ class PatientQuickActionsBar extends StatelessWidget {
 
                   return InkWell(
                     onTap: () => onFocusSafeZone(zone),
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: AppRadius.xl,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -360,7 +359,7 @@ class PatientQuickActionsBar extends StatelessWidget {
                         color: isFocused
                             ? zoneIconColor
                             : zoneIconColor.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: AppRadius.xl,
                         border: Border.all(
                           color: isFocused ? zoneIconColor : zoneBorderColor,
                         ),

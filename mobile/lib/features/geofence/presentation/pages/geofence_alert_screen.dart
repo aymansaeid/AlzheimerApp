@@ -157,7 +157,7 @@ class _GeofenceAlertScreenState extends State<GeofenceAlertScreen>
             child: Center(
               child: Text(
                 '📍',
-                style: theme.textTheme.displayLarge?.copyWith(fontSize: 36),
+                style: AppTextStyles.heroDisplay(context),
               ),
             ),
           ),
@@ -259,7 +259,7 @@ class _GeofenceAlertScreenState extends State<GeofenceAlertScreen>
       width: double.infinity,
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
       ),
       child: Center(
         child: Icon(

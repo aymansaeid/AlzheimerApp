@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../domain/entities/care_team_member.dart';
 
@@ -20,38 +21,47 @@ class TeamMemberListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final String formattedDate = DateFormat(
-      'dd.MM.yyyy',
-    ).format(member.joinedAt);
+    final colorScheme = theme.colorScheme;
+    final formattedDate = DateFormat('dd.MM.yyyy').format(member.joinedAt);
+    final isAdmin = member.role.toLowerCase() == 'admin';
+    final roleLabel = isAdmin ? 'Yönetici' : 'Takipçi';
+    final hasRelationship =
+        member.relationshipType != null &&
+        member.relationshipType!.trim().isNotEmpty;
 
     return Card(
       elevation: 0,
-      color: theme.colorScheme.surfaceContainerLow,
-      margin: const EdgeInsets.only(bottom: 8),
+      color: colorScheme.surfaceContainerLow,
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      shape: AppCardStyles.surfaceShape(context, borderRadius: AppRadius.lg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
+        borderRadius: AppRadius.lg,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.md,
+          ),
           child: Row(
             children: [
               AvatarCircle(
                 initials: member.fullName.isNotEmpty
                     ? member.fullName[0].toUpperCase()
                     : 'Ü',
-                size: 60,
+                size: AppSizes.avatarMd,
                 imageUrl: member.profilePhotoUrl,
-                backgroundColor: member.role == 'Admin'
-                    ? theme.colorScheme.secondaryContainer
-                    : theme.colorScheme.surfaceContainerHighest,
-                textStyle: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: member.role == 'Admin'
-                      ? theme.colorScheme.onSecondaryContainer
-                      : theme.colorScheme.onSurfaceVariant,
+                backgroundColor: isAdmin
+                    ? colorScheme.primaryContainer
+                    : colorScheme.surfaceContainerHighest,
+                textStyle: AppTextStyles.cardTitle(
+                  context,
+                  color: isAdmin
+                      ? colorScheme.onPrimaryContainer
+                      : colorScheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,55 +71,93 @@ class TeamMemberListItem extends StatelessWidget {
                         Expanded(
                           child: Text(
                             member.fullName,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.cardTitle(context),
                           ),
                         ),
                         if (isMe)
                           Container(
-                            margin: const EdgeInsets.only(left: 8),
+                            margin: const EdgeInsets.only(left: AppSpacing.sm),
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
+                              horizontal: AppSpacing.sm,
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.primary,
-                              borderRadius: BorderRadius.circular(8),
+                              color: colorScheme.primary,
+                              borderRadius: AppRadius.full,
                             ),
                             child: Text(
                               'Ben',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.onPrimary,
-                                fontWeight: FontWeight.bold,
+                              style: AppTextStyles.badgeLabel(
+                                context,
+                                color: colorScheme.onPrimary,
                               ),
                             ),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      member.role == 'Admin'
-                          ? 'Yönetici (Admin)'
-                          : 'Takipçi (Viewer)',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: member.role == 'Admin'
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurfaceVariant,
-                        fontWeight: member.role == 'Admin'
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                      ),
-                    ),
-                    Text(
-                      'Katılım: $formattedDate',
-                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 10),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isAdmin
+                                ? colorScheme.primary.withValues(alpha: 0.12)
+                                : colorScheme.surfaceContainerHighest,
+                            borderRadius: AppRadius.full,
+                          ),
+                          child: Text(
+                            roleLabel,
+                            style: AppTextStyles.badgeLabel(
+                              context,
+                              color: isAdmin
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        if (hasRelationship)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.secondaryContainer.withValues(
+                                alpha: 0.65,
+                              ),
+                              borderRadius: AppRadius.full,
+                            ),
+                            child: Text(
+                              member.relationshipType!.trim(),
+                              style: AppTextStyles.badgeLabel(
+                                context,
+                                color: colorScheme.onSecondaryContainer,
+                              ),
+                            ),
+                          ),
+                        Text(
+                          'Katılım: $formattedDate',
+                          style: AppTextStyles.metaCaption(context),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              const Icon(Icons.chevron_right),
+              const SizedBox(width: AppSpacing.sm),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: colorScheme.onSurfaceVariant,
+              ),
             ],
           ),
         ),

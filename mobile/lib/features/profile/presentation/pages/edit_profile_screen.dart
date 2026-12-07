@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_snack_bar.dart';
 import 'package:mobile/core/widgets/app_text_field.dart';
 import 'package:mobile/core/widgets/profile_picture_widget.dart';
@@ -297,11 +298,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               (profileState.isUpdatingProfile || isAvatarBusy)
                                   ? null
                                   : () => _onSave(context, user),
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
+                          style: AppButtonStyles.mediumElevated(
+                            context,
+                            borderRadius: AppRadius.lg,
                           ),
                           child: profileState.isUpdatingProfile
                               ? const SizedBox(

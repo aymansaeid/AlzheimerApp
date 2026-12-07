@@ -23,6 +23,60 @@ class MedicineLog extends Equatable {
     this.note,
   });
 
+  bool get isPending => status == 0;
+  bool get isTaken => status == 1;
+  bool get isMissed => status == 2;
+  bool get isDelayed => !isPending && !isTaken && !isMissed;
+  bool get isUnTaken => !isTaken;
+
+  bool get isTakenLate {
+    if (!isTaken || takenAt == null) return false;
+    final scheduledLocal = scheduledAt.toLocal();
+    final takenLocal = takenAt!.toLocal();
+    final scheduledMinute = DateTime(
+      scheduledLocal.year,
+      scheduledLocal.month,
+      scheduledLocal.day,
+      scheduledLocal.hour,
+      scheduledLocal.minute,
+    );
+    final takenMinute = DateTime(
+      takenLocal.year,
+      takenLocal.month,
+      takenLocal.day,
+      takenLocal.hour,
+      takenLocal.minute,
+    );
+    return takenMinute.isAfter(scheduledMinute);
+  }
+
+  String? get lateDurationText {
+    if (!isTakenLate || takenAt == null) return null;
+    final scheduledLocal = scheduledAt.toLocal();
+    final takenLocal = takenAt!.toLocal();
+    final scheduledMinute = DateTime(
+      scheduledLocal.year,
+      scheduledLocal.month,
+      scheduledLocal.day,
+      scheduledLocal.hour,
+      scheduledLocal.minute,
+    );
+    final takenMinute = DateTime(
+      takenLocal.year,
+      takenLocal.month,
+      takenLocal.day,
+      takenLocal.hour,
+      takenLocal.minute,
+    );
+    final diff = takenMinute.difference(scheduledMinute);
+    final hours = diff.inHours;
+    final minutes = diff.inMinutes % 60;
+    if (hours > 0) {
+      return minutes > 0 ? '$hours saat $minutes dk' : '$hours saat';
+    }
+    return '$minutes dk';
+  }
+
   MedicineLog copyWith({
     String? id,
     String? medicineId,

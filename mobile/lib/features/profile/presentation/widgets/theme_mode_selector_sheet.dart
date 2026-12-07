@@ -77,7 +77,8 @@ class ThemeModeSelectorSheet extends StatelessWidget {
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    style: TextButton.styleFrom(
+                    style: AppButtonStyles.subtleText(
+                      context,
                       foregroundColor: colorScheme.onSurfaceVariant,
                     ),
                     child: const Text('Kapat'),

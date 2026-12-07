@@ -7,6 +7,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 import '../../../../../../core/cache/app_audio_cache_manager.dart';
 import '../../../../../../core/di/injection.dart';
 import '../../../../../../core/services/feed_audio_coordinator.dart';
+import '../../../../../../core/theme/app_theme.dart';
 import '../../domain/entities/memory_content.dart';
 import 'post_header_widget.dart';
 
@@ -251,15 +252,20 @@ class _AudioPostCardState extends State<AudioPostCard> {
         }
       },
       child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        elevation: 0.5,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
+        elevation: 0,
+        shape: AppCardStyles.surfaceShape(context),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             PostHeaderWidget(
               userName: displayName,
               userProfilePhotoUrl: widget.memory.uploaderProfilePhotoUrl,
+              relationship: widget.memory.relationship,
               createdAt: createdAt,
               canDelete: widget.canDelete,
               onDelete: widget.onDelete,
@@ -288,7 +294,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
                             Row(
                               children: [
                                 CircleAvatar(
-                                  radius: 22,
+                                  radius: AppSizes.audioPlayButtonRadius,
                                   backgroundColor: Theme.of(
                                     context,
                                   ).colorScheme.primaryContainer,
@@ -420,10 +426,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
                                         : _lastDisplayedPosition;
                                     return Text(
                                       '${_formatDuration(displayedDuration)} / ${_formatDuration(total)}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(fontSize: 11),
+                                      style: AppTextStyles.metaCaption(context),
                                     );
                                   },
                                 ),
@@ -459,7 +462,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
         Row(
           children: [
             CircleAvatar(
-              radius: 22,
+              radius: AppSizes.audioPlayButtonRadius,
               backgroundColor: theme.colorScheme.primaryContainer,
               child: _isPlayPending
                   ? SizedBox(
@@ -536,7 +539,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
             alignment: Alignment.centerRight,
             child: Text(
               '${_formatDuration(displayedDuration)} / ${_formatDuration(total)}',
-              style: theme.textTheme.labelSmall?.copyWith(fontSize: 11),
+              style: AppTextStyles.metaCaption(context),
             ),
           ),
         ),

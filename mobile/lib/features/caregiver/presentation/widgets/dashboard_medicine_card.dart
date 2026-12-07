@@ -38,12 +38,7 @@ class DashboardMedicineCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       elevation: 0,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
-        ),
-      ),
+      shape: AppCardStyles.surfaceShape(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -65,56 +60,18 @@ class DashboardMedicineCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          'Bugünkü İlaçlar',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      if (total > 0) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: (isCompleted
-                                    ? appColors.success
-                                    : colorScheme.primary)
-                                .withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            '$taken / $total',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: isCompleted
-                                  ? appColors.success
-                                  : colorScheme.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
+                  child: Text(
+                    'Bugünkü İlaçlar',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 TextButton(
                   onPressed: onViewAllTap,
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
+                  style: AppButtonStyles.compactText(context),
                   child: const Text('Tümünü Gör'),
                 ),
               ],
@@ -123,7 +80,7 @@ class DashboardMedicineCard extends StatelessWidget {
               const SizedBox(height: 12),
               InkWell(
                 onTap: onViewAllTap,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadius.md,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Row(
@@ -150,9 +107,32 @@ class DashboardMedicineCard extends StatelessWidget {
               const SizedBox(height: 14),
               Row(
                 children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: (isCompleted
+                              ? appColors.success
+                              : colorScheme.primary)
+                          .withValues(alpha: 0.12),
+                      borderRadius: AppRadius.full,
+                    ),
+                    child: Text(
+                      '$taken / $total',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: isCompleted
+                            ? appColors.success
+                            : colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: AppRadius.full,
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 8,
@@ -233,15 +213,18 @@ class DashboardMedicineCard extends StatelessWidget {
         ? '${med.dosage} • ${med.instructions!.trim()}'
         : med.dosage;
 
-    final (statusLabel, statusColor) = switch (med.status) {
-      1 => ('Alındı', appColors.success),
-      2 => ('Kaçırıldı', colorScheme.error),
-      _ => ('Bekliyor', colorScheme.primary),
-    };
+    final (statusLabel, statusColor) = med.isTakenLate
+        ? ('Geç alındı', appColors.warning)
+        : switch (med.status) {
+            1 => ('Alındı', appColors.success),
+            2 => ('Kaçırıldı', colorScheme.error),
+            3 => ('Gecikti', appColors.warning),
+            _ => ('Bekliyor', colorScheme.primary),
+          };
 
     return InkWell(
       onTap: () => onMedicationTap(med),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppRadius.md,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         child: Row(
@@ -250,7 +233,7 @@ class DashboardMedicineCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
               decoration: BoxDecoration(
                 color: colorScheme.primaryContainer.withValues(alpha: 0.65),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: AppRadius.sm,
               ),
               child: Text(
                 timeLabel,
@@ -290,7 +273,7 @@ class DashboardMedicineCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: statusColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: AppRadius.full,
               ),
               child: Text(
                 statusLabel,

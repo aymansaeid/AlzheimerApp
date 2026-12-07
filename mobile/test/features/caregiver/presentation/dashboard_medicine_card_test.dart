@@ -112,4 +112,47 @@ void main() {
     expect(find.text('%100'), findsOneWidget);
     expect(find.text('Bugünkü tüm ilaçlar alındı.'), findsOneWidget);
   });
+
+  testWidgets('places taken/total pill in progress row so Bugünkü İlaçlar keeps full header space', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 360,
+              child: DashboardMedicineCard(
+                taken: 2,
+                total: 5,
+                upcomingMeds: [doseMorning],
+                onViewAllTap: () {},
+                onMedicationTap: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    final headerRow = find.ancestor(
+      of: find.text('Bugünkü İlaçlar'),
+      matching: find.byType(Row),
+    );
+    final progressRow = find.ancestor(
+      of: find.byType(LinearProgressIndicator),
+      matching: find.byType(Row),
+    );
+
+    expect(
+      find.descendant(of: headerRow, matching: find.text('2 / 5')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: progressRow, matching: find.text('2 / 5')),
+      findsOneWidget,
+    );
+  });
 }

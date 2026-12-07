@@ -6,6 +6,7 @@ import '../../../../../../core/widgets/avatar_circle.dart';
 class PostHeaderWidget extends StatelessWidget {
   final String userName;
   final String? userProfilePhotoUrl;
+  final String? relationship;
   final DateTime createdAt;
   final bool canDelete;
   final bool canUpdate;
@@ -17,6 +18,7 @@ class PostHeaderWidget extends StatelessWidget {
     super.key,
     required this.userName,
     this.userProfilePhotoUrl,
+    this.relationship,
     required this.createdAt,
     this.canDelete = false,
     this.canUpdate = false,
@@ -62,8 +64,17 @@ class PostHeaderWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final trimmedRelationship = relationship?.trim() ?? '';
+    final showRelationship =
+        trimmedRelationship.isNotEmpty &&
+        trimmedRelationship.toLowerCase() != userName.trim().toLowerCase();
+
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -76,29 +87,53 @@ class PostHeaderWidget extends StatelessWidget {
                     initials: userName.isNotEmpty
                         ? userName[0].toUpperCase()
                         : '?',
-                    size: 44,
+                    size: AppSizes.avatarMd,
                     imageUrl: userProfilePhotoUrl,
-                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                    textStyle: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    backgroundColor: colorScheme.surfaceContainerHighest,
+                    textStyle: AppTextStyles.cardTitle(context),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          userName,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            fontSize: 14,
-                          ),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                userName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall,
+                              ),
+                            ),
+                            if (showRelationship) ...[
+                              const SizedBox(width: AppSpacing.sm),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.primaryContainer
+                                      .withValues(alpha: 0.65),
+                                  borderRadius: AppRadius.full,
+                                ),
+                                child: Text(
+                                  trimmedRelationship,
+                                  style: AppTextStyles.badgeLabel(
+                                    context,
+                                    color: colorScheme.onPrimaryContainer,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           _formatTime(createdAt),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontSize: 11,
-                          ),
+                          style: AppTextStyles.metaCaption(context),
                         ),
                       ],
                     ),
@@ -203,16 +238,7 @@ class _PostActionMenuState extends State<_PostActionMenu> {
                                       const SizedBox(width: 12),
                                       Text(
                                         'Düzenle',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.copyWith(
-                                              color: Theme.of(
-                                                context,
-                                              ).colorScheme.onSurface,
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 15,
-                                            ),
+                                        style: AppTextStyles.menuItem(context),
                                       ),
                                     ],
                                   ),
@@ -250,16 +276,12 @@ class _PostActionMenuState extends State<_PostActionMenu> {
                                       const SizedBox(width: 12),
                                       Text(
                                         'Sil',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.copyWith(
-                                              color: Theme.of(
-                                                context,
-                                              ).colorScheme.error,
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 15,
-                                            ),
+                                        style: AppTextStyles.menuItem(
+                                          context,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.error,
+                                        ),
                                       ),
                                     ],
                                   ),

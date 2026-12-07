@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
@@ -111,7 +112,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
 
                     if (isSwitchingPatient) ...[
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: AppRadius.xs,
                         child: const LinearProgressIndicator(minHeight: 3),
                       ),
                       const SizedBox(height: 10),
@@ -264,7 +265,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
         Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppRadius.md,
             onTap: () => _openNotifications(context, state),
             child: Stack(
               children: [
@@ -273,7 +274,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                   height: 48,
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppRadius.md,
                   ),
                   child: Icon(
                     Icons.notifications_outlined,
@@ -292,9 +293,8 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                       ),
                       child: Text(
                         '$alertCount',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                        style: AppTextStyles.microBadge(
+                          context,
                           color: theme.colorScheme.onError,
                         ),
                       ),
@@ -378,12 +378,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
   Widget _buildNoPatientsFallback(ThemeData theme) {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(
-          color: theme.colorScheme.outline.withValues(alpha: 0.1),
-        ),
-      ),
+      shape: AppCardStyles.surfaceShape(context, borderRadius: AppRadius.xxl),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
         child: Center(
@@ -424,15 +419,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                 onPressed: () {
                   context.go('/caregiver_setup');
                 },
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
+                style: AppButtonStyles.mediumElevated(context),
                 icon: const Icon(Icons.person_add_rounded),
                 label: const Text('Hasta İlişkisi Ekle'),
               ),

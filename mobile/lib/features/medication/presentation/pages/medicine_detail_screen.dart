@@ -206,51 +206,70 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             // Large Pill Icon
-                            Container(
-                              width: 120,
-                              height: 120,
-                              decoration: BoxDecoration(
-                                color: medication.status == 2
-                                    ? Theme.of(context).appColors.dangerContainer
-                                    : Theme.of(context).colorScheme.surface,
-                                shape: BoxShape.circle,
-                                border: medication.status == 2
-                                    ? Border.all(
-                                        color: Theme.of(
-                                          context,
-                                        ).appColors.dangerBorder,
-                                        width: 2,
-                                      )
-                                    : Border.all(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.outlineVariant,
+                            Builder(
+                              builder: (context) {
+                                final theme = Theme.of(context);
+                                final appColors = theme.appColors;
+                                final isMissed = medication!.isMissed;
+                                final isWarningState =
+                                    medication.isDelayed ||
+                                    medication.isTakenLate;
+
+                                return Container(
+                                  width: 120,
+                                  height: 120,
+                                  decoration: BoxDecoration(
+                                    color: isMissed
+                                        ? appColors.dangerContainer
+                                        : isWarningState
+                                        ? appColors.warningContainer
+                                        : theme.colorScheme.surface,
+                                    shape: BoxShape.circle,
+                                    border: isMissed
+                                        ? Border.all(
+                                            color: appColors.dangerBorder,
+                                            width: 2,
+                                          )
+                                        : isWarningState
+                                        ? Border.all(
+                                            color: appColors.warningBorder,
+                                            width: 2,
+                                          )
+                                        : Border.all(
+                                            color: theme
+                                                .colorScheme
+                                                .outlineVariant,
+                                          ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: appColors.softShadow,
+                                        blurRadius: 15,
+                                        spreadRadius: 2,
                                       ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Theme.of(context).appColors.softShadow,
-                                    blurRadius: 15,
-                                    spreadRadius: 2,
+                                    ],
                                   ),
-                                ],
-                              ),
-                              child: Icon(
-                                medication.status == 2
-                                    ? Icons.warning_amber_rounded
-                                    : Icons.medication,
-                                size: 64,
-                                color: medication.status == 2
-                                    ? Theme.of(context).appColors.danger
-                                    : Theme.of(context).colorScheme.primary,
-                              ),
+                                  child: Icon(
+                                    isMissed
+                                        ? Icons.warning_amber_rounded
+                                        : isWarningState
+                                        ? Icons.schedule_rounded
+                                        : Icons.medication,
+                                    size: 64,
+                                    color: isMissed
+                                        ? appColors.danger
+                                        : isWarningState
+                                        ? appColors.warning
+                                        : theme.colorScheme.primary,
+                                  ),
+                                );
+                              },
                             ),
                             const SizedBox(height: 12),
 
                             // Name
                             Text(
                               matchedMedicine?.name ?? medication.medicineName,
-                              style: Theme.of(context).textTheme.displaySmall
-                                  ?.copyWith(fontSize: 28),
+                              style: AppTextStyles.detailHeroTitle(context),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 24),

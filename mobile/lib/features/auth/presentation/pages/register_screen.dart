@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/services/permission_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/image_preview_dialog.dart';
@@ -420,7 +421,7 @@ class _RoleCard extends StatelessWidget {
           color: isSelected
               ? theme.colorScheme.primaryContainer
               : theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadius.lg,
           border: Border.all(
             color: isSelected
                 ? theme.colorScheme.primary
@@ -430,7 +431,7 @@ class _RoleCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Text(icon, style: theme.textTheme.displayLarge?.copyWith(fontSize: 36)),
+            Text(icon, style: AppTextStyles.heroDisplay(context)),
             const SizedBox(height: 6),
             Text(
               title,

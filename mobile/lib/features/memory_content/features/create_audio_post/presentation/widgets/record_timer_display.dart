@@ -41,8 +41,7 @@ class RecordTimerDisplay extends StatelessWidget {
             ],
             Text(
               _format(duration),
-              style: theme.textTheme.displayLarge?.copyWith(
-                fontSize: 44,
+              style: AppTextStyles.timerDisplay(context)?.copyWith(
                 fontWeight: FontWeight.w300,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../domain/entities/care_team_member.dart';
 import '../../../caregiver/domain/entities/followed_patient.dart';
@@ -27,52 +28,68 @@ class PatientSectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return Card(
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 24),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: theme.colorScheme.outline.withValues(alpha: 0.1),
-        ),
-      ),
+      margin: const EdgeInsets.only(bottom: AppSpacing.xxl),
+      shape: AppCardStyles.surfaceShape(context),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Patient Header
             Row(
               children: [
                 AvatarCircle(
                   initials: patient.fullName.isNotEmpty
                       ? patient.fullName[0].toUpperCase()
                       : 'H',
-                  size: 64,
+                  size: AppSizes.avatarLg,
                   imageUrl: patient.profilePhotoUrl,
-                  backgroundColor: theme.colorScheme.primaryContainer,
-                  textStyle: theme.textTheme.headlineLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.onPrimaryContainer,
+                  backgroundColor: colorScheme.primaryContainer,
+                  textStyle: AppTextStyles.cardTitle(
+                    context,
+                    color: colorScheme.onPrimaryContainer,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         patient.fullName,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: AppTextStyles.cardTitle(context),
                       ),
-                      Text(
-                        'Hasta',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Row(
+                        children: [
+                          Text(
+                            'Hasta',
+                            style: AppTextStyles.cardSubtitle(context),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer.withValues(
+                                alpha: 0.65,
+                              ),
+                              borderRadius: AppRadius.full,
+                            ),
+                            child: Text(
+                              '${team.length} üye',
+                              style: AppTextStyles.badgeLabel(
+                                context,
+                                color: colorScheme.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -85,16 +102,13 @@ class PatientSectionCard extends StatelessWidget {
                   ),
               ],
             ),
-            const Divider(height: 24),
-            // Team Members List
+            const Divider(height: AppSpacing.xxl),
             if (team.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                 child: Text(
                   'Bu hastanın henüz takip ekibi bulunmuyor.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  style: AppTextStyles.cardSubtitle(context),
                 ),
               )
             else
@@ -117,20 +131,12 @@ class PatientSectionCard extends StatelessWidget {
                   );
                 },
               ),
-            // Leave Button (Visible only to Viewers under each patient card, hidden for Admins)
             if (!isAdmin) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               SizedBox(
                 width: double.infinity,
-                height: 52,
                 child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error,
-                    side: BorderSide(color: theme.colorScheme.error),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
+                  style: AppButtonStyles.destructiveOutlined(context),
                   onPressed: onLeavePressed,
                   icon: const Icon(Icons.exit_to_app),
                   label: const Text('Takımdan Ayrıl'),

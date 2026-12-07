@@ -26,16 +26,15 @@ class LatestAlertBanner extends StatelessWidget {
         visual.color.withValues(alpha: 0.08),
         theme.colorScheme.surface,
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: visual.color.withValues(alpha: 0.45),
-          width: 1.2,
-        ),
+      shape: AppCardStyles.surfaceShape(
+        context,
+        borderColor: visual.color.withValues(alpha: 0.45),
+        borderWidth: 1.2,
+        borderRadius: AppRadius.lg,
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
@@ -45,7 +44,7 @@ class LatestAlertBanner extends StatelessWidget {
                 height: 40,
                 decoration: BoxDecoration(
                   color: visual.color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: AppRadius.md,
                 ),
                 child: Icon(
                   visual.icon,

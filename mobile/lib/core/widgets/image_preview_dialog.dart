@@ -234,9 +234,9 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog>
                       if (_isZoomed)
                         Material(
                           color: appColors.overlaySurface,
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: AppRadius.xxl,
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: AppRadius.xxl,
                             onTap: _resetZoom,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(

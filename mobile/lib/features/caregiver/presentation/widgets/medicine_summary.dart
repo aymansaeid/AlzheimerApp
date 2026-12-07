@@ -15,12 +15,7 @@ class MedicineSummary extends StatelessWidget {
     if (medicines.isEmpty) {
       return Card(
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: theme.colorScheme.outline.withValues(alpha: 0.1),
-          ),
-        ),
+        shape: AppCardStyles.surfaceShape(context, borderRadius: AppRadius.lg),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
           child: Center(
@@ -67,9 +62,7 @@ class MedicineSummary extends StatelessWidget {
         return Card(
           elevation: 2,
           margin: const EdgeInsets.only(bottom: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          shape: AppCardStyles.surfaceShape(context, borderRadius: AppRadius.lg),
           child: InkWell(
             onTap: () {
               context.pushNamed(
@@ -81,7 +74,7 @@ class MedicineSummary extends StatelessWidget {
                 },
               );
             },
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppRadius.lg,
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Row(
@@ -107,10 +100,7 @@ class MedicineSummary extends StatelessWidget {
                       children: [
                         Text(
                           med.name,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
+                          style: AppTextStyles.cardTitle(context),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -154,12 +144,11 @@ class MedicineSummary extends StatelessWidget {
                           const SizedBox(width: 4),
                           Text(
                             med.isActive ? 'Aktif' : 'Durduruldu',
-                            style: theme.textTheme.bodySmall?.copyWith(
+                            style: AppTextStyles.compactBadge(
+                              context,
                               color: med.isActive
                                   ? theme.appColors.success
                                   : theme.colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11,
                             ),
                           ),
                         ],

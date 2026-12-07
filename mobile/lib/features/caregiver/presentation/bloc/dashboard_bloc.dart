@@ -34,6 +34,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
   // Track the target patient ID currently being loaded
   String? _currentlyLoadingPatientId;
   DateTime? _lastFetchedAt;
+  bool _isRealtimeActive = true;
   StreamSubscription? _networkSubscription;
   StreamSubscription? _adminTransferredSubscription;
   StreamSubscription? _inviteSubscription;
@@ -64,6 +65,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     on<UpdateLocalPatientLocationTelemetry>(
       _onUpdateLocalPatientLocationTelemetry,
     );
+    on<SetDashboardRealtimeActive>(_onSetDashboardRealtimeActive);
 
     _networkSubscription = careNetworkRepository.onNetworkChanged.listen((_) {
       add(const LoadDashboard(null));
@@ -143,11 +145,22 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
   }
 
   void _connectLocationHubSafely(List<FollowedPatient> patients) {
+    if (!_isRealtimeActive) return;
     final ids = patients.map((p) => p.patientId).where((id) => id.isNotEmpty);
     if (ids.isEmpty) return;
     unawaited(
       locationHubDataSource.connectAndSubscribe(ids).catchError((_) {}),
     );
+  }
+
+  void _onSetDashboardRealtimeActive(
+    SetDashboardRealtimeActive event,
+    Emitter<DashboardState> emit,
+  ) {
+    _isRealtimeActive = event.isActive;
+    if (_isRealtimeActive && state is DashboardLoaded) {
+      _connectLocationHubSafely((state as DashboardLoaded).patients);
+    }
   }
 
   void _onLocationHubPayload(Map<String, dynamic> payload) {

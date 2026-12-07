@@ -19,11 +19,13 @@ class MapStatusAlertItem {
   });
 }
 
-class MapStatusAlertBanner extends StatelessWidget {
+class MapStatusAlertBanner extends StatefulWidget {
   final List<PatientEntity> patients;
   final PatientEntity? selectedPatient;
   final ValueChanged<PatientEntity>? onAlertTap;
   final DateTime? now;
+  final int initialPage;
+  final ValueChanged<int>? onPageChanged;
 
   const MapStatusAlertBanner({
     super.key,
@@ -31,6 +33,8 @@ class MapStatusAlertBanner extends StatelessWidget {
     this.selectedPatient,
     this.onAlertTap,
     this.now,
+    this.initialPage = 0,
+    this.onPageChanged,
   });
 
   static String formatStaleDuration(DateTime lastUpdatedAt, DateTime now) {
@@ -54,76 +58,187 @@ class MapStatusAlertBanner extends StatelessWidget {
     }
 
     final effectiveNow = now ?? DateTime.now();
+    final alerts = <MapStatusAlertItem>[];
 
-    final outsidePatients = patients.where((p) => p.isOutOfSafeZone).toList();
-    if (outsidePatients.isNotEmpty) {
-      return [
-        MapStatusAlertItem(
-          severity: MapStatusAlertSeverity.danger,
-          icon: Icons.warning_amber_rounded,
-          message: outsidePatients.length == 1
-              ? '${outsidePatients.first.name} güvenli bölge dışında!'
-              : '${outsidePatients.length} hastanız güvenli bölge dışında!',
-          targetPatient: outsidePatients.first,
-        ),
-      ];
+    for (final patient in patients) {
+      if (patient.isOutOfSafeZone) {
+        alerts.add(
+          MapStatusAlertItem(
+            severity: MapStatusAlertSeverity.danger,
+            icon: Icons.warning_amber_rounded,
+            message: '${patient.name} güvenli bölge dışında!',
+            targetPatient: patient,
+          ),
+        );
+      }
     }
 
-    final stalePatients = patients
-        .where((p) => p.isLocationStale(effectiveNow))
-        .toList();
-    if (stalePatients.isNotEmpty) {
-      final message = stalePatients.length == 1
-          ? '${stalePatients.first.name} • ${formatStaleDuration(stalePatients.first.lastUpdatedAt!, effectiveNow)} konum alınamıyor'
-          : '${stalePatients.length} hastadan 1 saatten uzun süredir konum alınamıyor';
-      return [
-        MapStatusAlertItem(
-          severity: MapStatusAlertSeverity.warning,
-          icon: Icons.location_disabled_rounded,
-          message: message,
-          targetPatient: stalePatients.first,
-        ),
-      ];
+    for (final patient in patients) {
+      if (patient.isLocationStale(effectiveNow)) {
+        final durationText = formatStaleDuration(
+          patient.lastUpdatedAt!,
+          effectiveNow,
+        );
+        alerts.add(
+          MapStatusAlertItem(
+            severity: MapStatusAlertSeverity.warning,
+            icon: Icons.location_disabled_rounded,
+            message: '${patient.name} • $durationText konum alınamıyor',
+            targetPatient: patient,
+          ),
+        );
+      }
     }
 
-    final missingZonePatients = patients.where((p) => !p.hasSafeZones).toList();
-    if (missingZonePatients.isNotEmpty) {
-      return [
-        MapStatusAlertItem(
-          severity: MapStatusAlertSeverity.warning,
-          icon: Icons.warning_amber_rounded,
-          message: missingZonePatients.length == 1
-              ? '${missingZonePatients.first.name} için güvenli bölge tanımlanmamış'
-              : '${missingZonePatients.length} hastanız için güvenli bölge eksik',
-          targetPatient: missingZonePatients.first,
-        ),
-      ];
+    for (final patient in patients) {
+      if (!patient.hasSafeZones) {
+        alerts.add(
+          MapStatusAlertItem(
+            severity: MapStatusAlertSeverity.warning,
+            icon: Icons.warning_amber_rounded,
+            message: '${patient.name} için güvenli bölge tanımlanmamış',
+            targetPatient: patient,
+          ),
+        );
+      }
     }
 
-    return const <MapStatusAlertItem>[];
+    return alerts;
+  }
+
+  @override
+  State<MapStatusAlertBanner> createState() => _MapStatusAlertBannerState();
+}
+
+class _MapStatusAlertBannerState extends State<MapStatusAlertBanner> {
+  late final PageController _pageController;
+  int _currentPage = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final alerts = MapStatusAlertBanner.resolveAlerts(
+      patients: widget.patients,
+      selectedPatient: widget.selectedPatient,
+      now: widget.now,
+    );
+    _currentPage =
+        (widget.initialPage >= 0 && widget.initialPage < alerts.length)
+        ? widget.initialPage
+        : 0;
+    _pageController = PageController(initialPage: _currentPage);
+  }
+
+  @override
+  void didUpdateWidget(covariant MapStatusAlertBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final alerts = MapStatusAlertBanner.resolveAlerts(
+      patients: widget.patients,
+      selectedPatient: widget.selectedPatient,
+      now: widget.now,
+    );
+    if (alerts.isEmpty) {
+      if (_currentPage != 0) {
+        _currentPage = 0;
+        widget.onPageChanged?.call(0);
+      }
+    } else if (_currentPage >= alerts.length) {
+      _currentPage = 0;
+      widget.onPageChanged?.call(0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pageController.hasClients) {
+          _pageController.jumpToPage(0);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final alerts = resolveAlerts(
-      patients: patients,
-      selectedPatient: selectedPatient,
-      now: now,
+    final alerts = MapStatusAlertBanner.resolveAlerts(
+      patients: widget.patients,
+      selectedPatient: widget.selectedPatient,
+      now: widget.now,
     );
     if (alerts.isEmpty) {
       return const SizedBox.shrink();
     }
 
+    final safePage = _currentPage.clamp(0, alerts.length - 1);
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final appColors = theme.appColors;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (int i = 0; i < alerts.length; i++) ...[
-          if (i > 0) const SizedBox(height: 6),
-          _buildCard(context, theme, appColors, alerts[i]),
-        ],
+        SizedBox(
+          height: 46,
+          child: PageView.builder(
+            controller: _pageController,
+            itemCount: alerts.length,
+            onPageChanged: (index) {
+              setState(() => _currentPage = index);
+              widget.onPageChanged?.call(index);
+            },
+            itemBuilder: (context, index) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 1),
+              child: _buildCard(context, theme, appColors, alerts[index]),
+            ),
+          ),
+        ),
+        if (alerts.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(alerts.length, (index) {
+                final isActive = index == safePage;
+                final activeColor =
+                    alerts[index].severity == MapStatusAlertSeverity.danger
+                    ? appColors.danger
+                    : appColors.warning;
+
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (_pageController.hasClients) {
+                      _pageController.animateToPage(
+                        index,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 3,
+                      vertical: 2,
+                    ),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: isActive ? 16 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: isActive
+                            ? activeColor
+                            : colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.35,
+                              ),
+                        borderRadius: AppRadius.full,
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
       ],
     );
   }
@@ -146,8 +261,7 @@ class MapStatusAlertBanner extends StatelessWidget {
         ? appColors.onDangerContainer
         : appColors.onWarningContainer;
 
-    final canTap = onAlertTap != null && item.targetPatient != null;
-    final showChevron = selectedPatient == null && canTap;
+    final canTap = widget.onAlertTap != null && item.targetPatient != null;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -168,24 +282,26 @@ class MapStatusAlertBanner extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: canTap ? () => onAlertTap!(item.targetPatient!) : null,
+          onTap: canTap ? () => widget.onAlertTap!(item.targetPatient!) : null,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
             child: Row(
               children: [
                 Icon(item.icon, color: iconColor, size: 20),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     item.message,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: textColor,
-                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.badgeLabel(context, color: textColor),
                   ),
                 ),
-                if (showChevron) ...[
-                  const SizedBox(width: 4),
+                if (canTap) ...[
+                  const SizedBox(width: AppSpacing.xs),
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 18,

@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../domain/entities/followed_patient.dart';
 import '../bloc/dashboard_bloc.dart';
@@ -61,7 +62,7 @@ class ActivePatientSwitcherChip extends StatelessWidget {
           child: Material(
             color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: AppRadius.full,
               side: BorderSide(
                 color: colorScheme.outlineVariant.withValues(alpha: 0.6),
               ),
@@ -74,7 +75,7 @@ class ActivePatientSwitcherChip extends StatelessWidget {
                 patients,
                 activePatient.patientId,
               ),
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: AppRadius.full,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(6, 5, 8, 5),
                 child: Row(
@@ -87,9 +88,8 @@ class ActivePatientSwitcherChip extends StatelessWidget {
                       backgroundColor: colorScheme.primary.withValues(
                         alpha: 0.14,
                       ),
-                      textStyle: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
+                      textStyle: AppTextStyles.microBadge(
+                        context,
                         color: colorScheme.primary,
                       ),
                     ),
@@ -149,7 +149,7 @@ class ActivePatientSwitcherChip extends StatelessWidget {
                   height: 4,
                   decoration: BoxDecoration(
                     color: colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: AppRadius.full,
                   ),
                 ),
               ),
@@ -168,7 +168,7 @@ class ActivePatientSwitcherChip extends StatelessWidget {
                 final isSelected = patient.patientId == activePatientId;
                 return ListTile(
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: AppRadius.lg,
                   ),
                   selected: isSelected,
                   selectedTileColor: colorScheme.primaryContainer.withValues(
@@ -189,12 +189,16 @@ class ActivePatientSwitcherChip extends StatelessWidget {
                   title: Text(
                     patient.fullName,
                     style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.w500,
+                      fontWeight: isSelected
+                          ? FontWeight.bold
+                          : FontWeight.w500,
                     ),
                   ),
                   trailing: isSelected
-                      ? Icon(Icons.check_circle_rounded, color: colorScheme.primary)
+                      ? Icon(
+                          Icons.check_circle_rounded,
+                          color: colorScheme.primary,
+                        )
                       : null,
                   onTap: () {
                     Navigator.of(sheetContext).pop();

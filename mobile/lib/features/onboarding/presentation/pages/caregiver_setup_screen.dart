@@ -91,9 +91,7 @@ class _CaregiverSetupScreenState extends State<CaregiverSetupScreen> {
                         child: Center(
                           child: Text(
                             '👩‍⚕️',
-                            style: theme.textTheme.displayLarge?.copyWith(
-                              fontSize: 40,
-                            ),
+                            style: AppTextStyles.heroCode(context),
                           ),
                         ),
                       ),

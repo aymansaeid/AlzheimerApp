@@ -140,7 +140,7 @@ class TimesSelector extends StatelessWidget {
                               onChanged(newList);
                             }
                           },
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: AppRadius.sm,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 4,
@@ -167,7 +167,7 @@ class TimesSelector extends StatelessWidget {
                         const Spacer(),
                         InkWell(
                           onTap: () => _openDosageOverrideSheet(context, index),
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: AppRadius.xl,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
@@ -179,7 +179,7 @@ class TimesSelector extends StatelessWidget {
                                   : Theme.of(
                                       context,
                                     ).colorScheme.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: AppRadius.xl,
                               border: Border.all(
                                 color: isCustomized
                                     ? primaryColor

@@ -428,9 +428,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
             Text(
               'Henüz paylaşılmış bir anı yok.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: 15,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w500,
               ),
             ),
           ],
