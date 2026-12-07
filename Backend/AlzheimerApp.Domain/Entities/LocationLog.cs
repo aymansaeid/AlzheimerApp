@@ -1,4 +1,6 @@
-﻿namespace AlzheimerApp.Domain.Entities;
+﻿using AlzheimerApp.Domain.Enums;
+
+namespace AlzheimerApp.Domain.Entities;
 
 public class LocationLog
 {
@@ -11,7 +13,11 @@ public class LocationLog
     public double Longitude { get; set; }
     public float AccuracyMeters { get; set; }
     public DateTime RecordedAt { get; set; } = DateTime.UtcNow;
-    public bool IsOutsideZone { get; set; }
+
+    /// <summary>Safe zone status when this location was recorded: 0 = no safe zone, 1 = inside, 2 = outside.</summary>
+    public SafeZoneStatus ZoneStatus { get; set; }
+
+    /// <summary>A safe zone push (exit, still outside, back inside) was sent for this location.</summary>
     public bool AlertSent { get; set; }
 
     /// <summary>Phone battery level (0–100) when the location was recorded. Null for old clients.</summary>

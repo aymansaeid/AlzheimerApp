@@ -86,6 +86,10 @@ public class MedicineLogsController : ControllerBase
             await _logService.UpdateLogStatusAsync(id, request);
             return NoContent();
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { Error = ex.Message });
+        }
         catch (Exception ex)
         {
             return NotFound(new { Error = ex.Message });

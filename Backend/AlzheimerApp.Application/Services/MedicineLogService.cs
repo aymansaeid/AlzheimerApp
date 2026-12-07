@@ -81,7 +81,8 @@ public class MedicineLogService : IMedicineLogService
                 MedicineName = l.Medicine?.Name ?? "Unknown Medicine",
                 Dosage = l.Dosage ?? l.Medicine?.Dosage ?? "",
                 Instructions = l.Medicine?.Instructions,
-                Status = l.Status,
+                // Pending whose time has passed is shown as Overdue (3): "Gecikti", still takeable.
+                Status = l.Status == MedicineStatus.Pending && l.ScheduledAt <= now ? MedicineStatus.Overdue : l.Status,
                 ScheduledAt = l.ScheduledAt,
                 TakenAt = l.TakenAt,
                 Note = l.Note
@@ -90,6 +91,11 @@ public class MedicineLogService : IMedicineLogService
 
     public async Task UpdateLogStatusAsync(Guid logId, UpdateLogStatusRequest request)
     {
+
+        // The app may only mark a dose taken (1) or undo it (0). Missed / Overdue are set by the system.
+        if (request.Status is not (MedicineStatus.Pending or MedicineStatus.Taken))
+            throw new ArgumentException("status must be 0 (undo) or 1 (taken).");
+
         var log = await _logRepository.GetByIdAsync(logId);
         if (log == null) throw new Exception("Medicine log not found.");
 

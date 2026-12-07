@@ -91,9 +91,6 @@ namespace AlzheimerApp.Infrastructure.Migrations
                     b.Property<bool?>("IsCharging")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("IsOutsideZone")
-                        .HasColumnType("boolean");
-
                     b.Property<double>("Latitude")
                         .HasColumnType("double precision");
 
@@ -105,6 +102,9 @@ namespace AlzheimerApp.Infrastructure.Migrations
 
                     b.Property<DateTime>("RecordedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ZoneStatus")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 

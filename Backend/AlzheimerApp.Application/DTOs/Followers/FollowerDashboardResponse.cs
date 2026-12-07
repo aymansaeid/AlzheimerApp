@@ -1,5 +1,6 @@
 ﻿using AlzheimerApp.Application.DTOs.Alerts;
 using AlzheimerApp.Application.DTOs.MedicineLogs;
+using AlzheimerApp.Domain.Enums;
 
 namespace AlzheimerApp.Application.DTOs.Followers;
 
@@ -15,7 +16,11 @@ public class FollowerDashboardResponse
     // Real-time Status
     public double? LastLatitude { get; set; }
     public double? LastLongitude { get; set; }
-    public bool IsCurrentlyOutside { get; set; }
+    /// <summary>
+    /// 0 = no active safe zone ("Güvenli bölge tanımlı değil"), 1 = inside, 2 = outside.
+    /// Null only when the patient has safe zones but has never sent a location.
+    /// </summary>
+    public SafeZoneStatus? ZoneStatus { get; set; }
     public DateTime? LastSeenAt { get; set; }
     public int? BatteryLevel { get; set; }
     public bool? IsCharging { get; set; }

@@ -115,7 +115,8 @@ public class LocationController : ControllerBase
     /// * **Subscribe:** call hub method `SubscribeToPatientTracking(patientId)` after connecting. Only the patient,
     ///   linked care team members and admins are allowed; others get a `HubException`.
     /// * **Listener Event:** `ReceiveLocationUpdate` with payload
-    ///   `{ patientId, latitude, longitude, recordedAt, isOutsideZone, batteryLevel, isCharging }`.
+    ///   `{ patientId, latitude, longitude, recordedAt, zoneStatus, batteryLevel, isCharging }`
+    ///   (`zoneStatus`: 0 = no safe zone, 1 = inside, 2 = outside)
     ///
     /// Sample Request:
     ///
@@ -162,7 +163,7 @@ public class LocationController : ControllerBase
                 locationLog.Latitude,
                 locationLog.Longitude,
                 locationLog.RecordedAt,
-                locationLog.IsOutsideZone,
+                locationLog.ZoneStatus,
                 locationLog.BatteryLevel,
                 locationLog.IsCharging
             });

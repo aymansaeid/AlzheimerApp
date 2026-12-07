@@ -1,13 +1,26 @@
-﻿using AlzheimerApp.Application.DTOs.Locations;
+﻿using AlzheimerApp.Application.Common;
+using AlzheimerApp.Application.DTOs.Locations;
+using AlzheimerApp.Application.DTOs.SafeZones;
 using AlzheimerApp.Application.Interfaces.Repositories;
 using AlzheimerApp.Application.Interfaces.Services;
 using AlzheimerApp.Domain.Entities;
 using AlzheimerApp.Domain.Enums;
-using AlzheimerApp.Application.DTOs.SafeZones;
+using System.Globalization;
+
 namespace AlzheimerApp.Application.Services;
 
 public class LocationService : ILocationService
 {
+    // FCM data "type" values of safe zone pushes (care team).
+    public const string PushTypeSafeZoneExit = "SAFEZONE_EXIT";     // left the safe zone (+ "still outside" reminders)
+    public const string PushTypeSafeZoneReturn = "SAFEZONE_RETURN"; // back inside after an exit
+
+    /// <summary>While the patient stays outside, the care team is reminded this often...</summary>
+    private static readonly TimeSpan StillOutsideReminderInterval = TimeSpan.FromMinutes(15);
+
+    /// <summary>...at most this many times (first hour). After that the map/dashboard still shows "outside".</summary>
+    private const int MaxStillOutsideReminders = 4;
+
     private readonly ILocationLogRepository _locationRepository;
     private readonly ISafeZoneRepository _safeZoneRepository;
     private readonly IPatientFollowerRepository _followerRepository;
@@ -40,76 +53,29 @@ public class LocationService : ILocationService
         if (request.BatteryLevel is < 0 or > 100)
             throw new ArgumentException("Battery level must be between 0 and 100.");
 
+        var now = DateTime.UtcNow;
+
+        // 1. Where is the patient now? (Every location is checked: a few zones + Haversine is microseconds.)
         var activeSafeZones = await _safeZoneRepository.GetActiveSafeZonesByPatientIdAsync(patientId);
-        bool isCurrentlyOutside = false;
-        bool alertSent = false;
+        var status = SafeZoneGeometry.StatusOf(request.Latitude, request.Longitude, activeSafeZones, request.AccuracyMeters);
 
-        // 1. Yeni konum güvenli bölgelerin içinde mi kontrol et
-        if (activeSafeZones.Any())
-        {
-            isCurrentlyOutside = true; // Başlangıçta dışarıda varsayalım
-            foreach (var zone in activeSafeZones)
-            {
-                double distanceToCenter = CalculateDistanceMeters(request.Latitude, request.Longitude, zone.CenterLat, zone.CenterLng);
-                if (distanceToCenter <= zone.RadiusMeters)
-                {
-                    isCurrentlyOutside = false; // Bir tane bile güvenli bölgedeyse güvendedir!
-                    break;
-                }
-            }
-        }
-
-        // 2. SPAM ENGELLEYİCİ MANTIK
-        // Hastanın veritabanındaki en son kaydedilen konumunu getir
+        // 2. Notifications only when something CHANGES, never on every location:
+        //    inside -> outside        : "left the safe zone" (+ notification center record)
+        //    still outside            : reminder every 15 min, max 4 times
+        //    outside -> inside        : "back inside"
         var lastLocation = await _locationRepository.GetLastLocationByPatientIdAsync(patientId);
+        var previous = lastLocation?.ZoneStatus ?? SafeZoneStatus.NoSafeZone;
 
-        // Eğer hastanın önceki konumu zaten "Dışarıda" ise, tekrar bildirim atmamıza gerek yok (wasOutside = true)
-        bool wasAlreadyOutside = lastLocation != null && lastLocation.IsOutsideZone;
-
-        // THE ALARM TRIGGER LOGIC
-        // SADECE VE SADECE şu an dışarıdaysa VE daha önce içerideyken YENİ dışarı çıkmışsa alarm ver!
-        if (isCurrentlyOutside && !wasAlreadyOutside)
+        bool alertSent = status switch
         {
-            var patient = await _userRepository.GetByIdAsync(patientId);
-            string patientName = patient?.FullName ?? "Hasta";
-            string zoneName = activeSafeZones.Count == 1 ? activeSafeZones[0].Name : "Güvenli Alan";
-            string alertMessage = $"{patientName} güvenli bölgenin ({zoneName}) dışına çıktı!";
-
-            var alertHistory = new AlertHistory
-            {
-                PatientId = patientId,
-                AlertType = AlertType.SafeZoneBreach,
-                Message = alertMessage,
-                IsRead = false,
-                SentAt = DateTime.UtcNow
-            };
-            await _alertRepository.AddAsync(alertHistory);
-
-            var followers = await _followerRepository.GetFollowersByPatientIdAsync(patientId);
-            var tokens = followers
-                .Where(f => f.Follower != null && !string.IsNullOrEmpty(f.Follower.FcmToken))
-                .Select(f => f.Follower!.FcmToken!)
-                .ToList();
-
-            if (tokens.Any())
-            {
-                alertSent = await _notificationService.SendMulticastAsync(
-                    tokens,
-                    "⚠️ Güvenli bölge ihlali!",
-                    alertMessage,
-                    new Dictionary<string, string>
-                    {
-                        // notification_service.dart switches on "type"
-                        ["type"] = "SAFEZONE_EXIT",
-                        ["alertType"] = AlertType.SafeZoneBreach.ToString(),
-                        ["patientId"] = patientId.ToString(),
-                        ["patientName"] = patientName,
-                        ["zoneName"] = zoneName,
-                        ["latitude"] = request.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        ["longitude"] = request.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    });
-            }
-        }
+            SafeZoneStatus.Outside when previous != SafeZoneStatus.Outside =>
+                await NotifyExitAsync(patientId, request, activeSafeZones, now),
+            SafeZoneStatus.Outside when lastLocation != null =>
+                await NotifyStillOutsideIfDueAsync(patientId, request, lastLocation.RecordedAt, now),
+            SafeZoneStatus.Inside when previous == SafeZoneStatus.Outside =>
+                await NotifyReturnAsync(patientId, request, activeSafeZones),
+            _ => false
+        };
 
         // 3. Konumu her halükarda logla (Harita çizimi için bu şart)
         var locationLog = new LocationLog
@@ -118,15 +84,15 @@ public class LocationService : ILocationService
             Latitude = request.Latitude,
             Longitude = request.Longitude,
             AccuracyMeters = request.AccuracyMeters,
-            RecordedAt = DateTime.UtcNow,
-            IsOutsideZone = isCurrentlyOutside, // Güncel durumu kaydet
+            RecordedAt = now,
+            ZoneStatus = status,
             AlertSent = alertSent,
             BatteryLevel = request.BatteryLevel,
             IsCharging = request.IsCharging
         };
 
         var saved = await _locationRepository.AddAsync(locationLog);
-        return MapToResponse(saved, profilePhotoUrl: null);
+        return MapToResponse(saved, profilePhotoUrl: null, saved.ZoneStatus);
     }
 
     public async Task<bool> CanTrackPatientAsync(Guid userId, bool isSystemAdmin, Guid patientId)
@@ -141,8 +107,12 @@ public class LocationService : ILocationService
 
         if (lastLocation == null) return null;
 
+        // Checked against the CURRENT zones, so a zone added/removed since the last GPS update shows right away.
+        var zones = await _safeZoneRepository.GetActiveSafeZonesByPatientIdAsync(patientId);
+        var status = SafeZoneGeometry.StatusOf(lastLocation.Latitude, lastLocation.Longitude, zones, lastLocation.AccuracyMeters);
+
         var profilePhotoUrl = await _userRepository.GetProfilePhotoUrlAsync(patientId);
-        return MapToResponse(lastLocation, profilePhotoUrl);
+        return MapToResponse(lastLocation, profilePhotoUrl, status);
     }
 
     public async Task<List<LocationLogResponse>> GetLocationHistoryAsync(Guid patientId, DateTime startTime, DateTime endTime)
@@ -153,7 +123,8 @@ public class LocationService : ILocationService
         // One lookup for the whole history instead of one per point.
         var profilePhotoUrl = await _userRepository.GetProfilePhotoUrlAsync(patientId);
 
-        return history.Select(l => MapToResponse(l, profilePhotoUrl)).ToList();
+        // History shows the status AT THAT TIME.
+        return history.Select(l => MapToResponse(l, profilePhotoUrl, l.ZoneStatus)).ToList();
     }
 
     public async Task<List<PatientLatestLocationResponse>> GetLatestLocationsForCareTeamAsync(Guid requesterId, bool isSystemAdmin, CancellationToken cancellationToken = default)
@@ -169,12 +140,113 @@ public class LocationService : ILocationService
 
         foreach (var patient in patients)
         {
-            patient.SafeZones = zonesByPatient[patient.PatientId].Select(SafeZoneResponse.FromEntity).ToList();
+            var patientZones = zonesByPatient[patient.PatientId].ToList();
+            patient.SafeZones = patientZones.Select(SafeZoneResponse.FromEntity).ToList();
+
+            if (patient.LatestLocation is { } loc)
+            {
+                loc.ZoneStatus = SafeZoneGeometry.StatusOf(loc.Latitude, loc.Longitude, patientZones, loc.AccuracyMeters);
+            }
         }
 
         return patients;
     }
-    private static LocationLogResponse MapToResponse(LocationLog log, string? profilePhotoUrl) => new()
+
+    // ------------------------------------------------------------------ safe zone notifications
+
+    private async Task<bool> NotifyExitAsync(Guid patientId, LocationRequest request, List<SafeZone> zones, DateTime now)
+    {
+        var patientName = await PatientNameAsync(patientId);
+        string zoneName = zones.Count == 1 ? zones[0].Name : "Güvenli Alan";
+        string message = $"{patientName} güvenli bölgenin ({zoneName}) dışına çıktı!";
+
+        // The exit is recorded in the notification center; its time is also the start of the reminder clock.
+        await _alertRepository.AddAsync(new AlertHistory
+        {
+            PatientId = patientId,
+            AlertType = AlertType.SafeZoneBreach,
+            Message = message,
+            SentAt = now
+        });
+
+        return await SendToCareTeamAsync(patientId, "⚠️ Güvenli bölge ihlali!", message, new Dictionary<string, string>
+        {
+            ["type"] = PushTypeSafeZoneExit,
+            ["alertType"] = AlertType.SafeZoneBreach.ToString(),
+            ["patientId"] = patientId.ToString(),
+            ["patientName"] = patientName,
+            ["zoneName"] = zoneName,
+            ["isReminder"] = "false",
+            ["latitude"] = Coordinate(request.Latitude),
+            ["longitude"] = Coordinate(request.Longitude)
+        });
+    }
+
+    /// <summary>
+    /// Reminder at 15, 30, 45 and 60 minutes after the exit, whatever the GPS interval is:
+    /// sent when this location is the first one past the next 15-minute mark.
+    /// </summary>
+    private async Task<bool> NotifyStillOutsideIfDueAsync(Guid patientId, LocationRequest request, DateTime previousRecordedAt, DateTime now)
+    {
+        var exit = await _alertRepository.GetLatestByTypeAsync(patientId, AlertType.SafeZoneBreach);
+        if (exit == null || exit.SentAt > previousRecordedAt) return false;
+
+        int previousMark = (int)((previousRecordedAt - exit.SentAt) / StillOutsideReminderInterval);
+        int currentMark = (int)((now - exit.SentAt) / StillOutsideReminderInterval);
+        if (currentMark <= previousMark || currentMark < 1 || currentMark > MaxStillOutsideReminders) return false;
+
+        var patientName = await PatientNameAsync(patientId);
+        int minutesOutside = (int)(now - exit.SentAt).TotalMinutes;
+        string message = $"{patientName} {minutesOutside} dakikadır güvenli bölgenin dışında.";
+
+        return await SendToCareTeamAsync(patientId, "⚠️ Hâlâ güvenli bölge dışında", message, new Dictionary<string, string>
+        {
+            ["type"] = PushTypeSafeZoneExit,
+            ["alertType"] = AlertType.SafeZoneBreach.ToString(),
+            ["patientId"] = patientId.ToString(),
+            ["patientName"] = patientName,
+            ["isReminder"] = "true",
+            ["minutesOutside"] = minutesOutside.ToString(CultureInfo.InvariantCulture),
+            ["latitude"] = Coordinate(request.Latitude),
+            ["longitude"] = Coordinate(request.Longitude)
+        });
+    }
+
+    private async Task<bool> NotifyReturnAsync(Guid patientId, LocationRequest request, List<SafeZone> zones)
+    {
+        var patientName = await PatientNameAsync(patientId);
+        var zone = SafeZoneGeometry.ContainingZone(request.Latitude, request.Longitude, zones, request.AccuracyMeters);
+        string zoneName = zone?.Name ?? "Güvenli Alan";
+        string message = $"{patientName} güvenli bölgeye ({zoneName}) geri döndü.";
+
+        return await SendToCareTeamAsync(patientId, "✅ Güvenli bölgeye döndü", message, new Dictionary<string, string>
+        {
+            ["type"] = PushTypeSafeZoneReturn,
+            ["patientId"] = patientId.ToString(),
+            ["patientName"] = patientName,
+            ["zoneName"] = zoneName,
+            ["latitude"] = Coordinate(request.Latitude),
+            ["longitude"] = Coordinate(request.Longitude)
+        });
+    }
+
+    private async Task<bool> SendToCareTeamAsync(Guid patientId, string title, string body, Dictionary<string, string> data)
+    {
+        var followers = await _followerRepository.GetFollowersByPatientIdAsync(patientId);
+        var tokens = followers
+            .Where(f => f.Follower != null && !string.IsNullOrEmpty(f.Follower.FcmToken))
+            .Select(f => f.Follower!.FcmToken!)
+            .ToList();
+
+        return tokens.Count > 0 && await _notificationService.SendMulticastAsync(tokens, title, body, data);
+    }
+
+    private async Task<string> PatientNameAsync(Guid patientId) =>
+        (await _userRepository.GetByIdAsync(patientId))?.FullName ?? "Hasta";
+
+    private static string Coordinate(double value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static LocationLogResponse MapToResponse(LocationLog log, string? profilePhotoUrl, SafeZoneStatus zoneStatus) => new()
     {
         PatientId = log.PatientId,
         ProfilePhotoUrl = profilePhotoUrl,
@@ -182,25 +254,8 @@ public class LocationService : ILocationService
         Longitude = log.Longitude,
         AccuracyMeters = log.AccuracyMeters,
         RecordedAt = log.RecordedAt,
-        IsOutsideZone = log.IsOutsideZone,
+        ZoneStatus = zoneStatus,
         BatteryLevel = log.BatteryLevel,
         IsCharging = log.IsCharging
     };
-
-    private double CalculateDistanceMeters(double lat1, double lon1, double lat2, double lon2)
-    {
-        var R = 6371e3;
-        var phi1 = lat1 * Math.PI / 180;
-        var phi2 = lat2 * Math.PI / 180;
-        var deltaPhi = (lat2 - lat1) * Math.PI / 180;
-        var deltaLambda = (lon2 - lon1) * Math.PI / 180;
-
-        var a = Math.Sin(deltaPhi / 2) * Math.Sin(deltaPhi / 2) +
-                Math.Cos(phi1) * Math.Cos(phi2) *
-                Math.Sin(deltaLambda / 2) * Math.Sin(deltaLambda / 2);
-
-        var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
-
-        return R * c;
-    }
 }

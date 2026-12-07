@@ -84,9 +84,12 @@ public class LocationLogRepository : ILocationLogRepository
                 Longitude = u.LocationLogs
                     .OrderByDescending(l => l.RecordedAt).ThenByDescending(l => l.Id)
                     .Select(l => (double?)l.Longitude).FirstOrDefault(),
-                IsOutsideZone = u.LocationLogs
+                AccuracyMeters = u.LocationLogs
                     .OrderByDescending(l => l.RecordedAt).ThenByDescending(l => l.Id)
-                    .Select(l => (bool?)l.IsOutsideZone).FirstOrDefault(),
+                    .Select(l => (float?)l.AccuracyMeters).FirstOrDefault(),
+                ZoneStatus = u.LocationLogs
+                    .OrderByDescending(l => l.RecordedAt).ThenByDescending(l => l.Id)
+                    .Select(l => (SafeZoneStatus?)l.ZoneStatus).FirstOrDefault(),
                 BatteryLevel = u.LocationLogs
                     .OrderByDescending(l => l.RecordedAt).ThenByDescending(l => l.Id)
                     .Select(l => l.BatteryLevel).FirstOrDefault(),
@@ -110,7 +113,8 @@ public class LocationLogRepository : ILocationLogRepository
                      Latitude = r.Latitude ?? 0,
                      Longitude = r.Longitude ?? 0,
                      Timestamp = r.Timestamp.Value,
-                     IsInsideSafeZone = !(r.IsOutsideZone ?? false),
+                     AccuracyMeters = r.AccuracyMeters ?? 0,
+                     ZoneStatus = r.ZoneStatus ?? SafeZoneStatus.NoSafeZone, // the service re-checks it against current zones
                      BatteryLevel = r.BatteryLevel,
                      IsCharging = r.IsCharging
                  }

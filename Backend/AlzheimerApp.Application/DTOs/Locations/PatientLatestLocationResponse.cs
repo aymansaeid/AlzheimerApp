@@ -1,5 +1,6 @@
 ﻿namespace AlzheimerApp.Application.DTOs.Locations;
 
+using AlzheimerApp.Domain.Enums;
 using AlzheimerApp.Application.DTOs.SafeZones;
 
 /// <summary>
@@ -34,11 +35,14 @@ public class LatestLocationResponse
     /// <summary>When the location was recorded (UTC, ISO 8601).</summary>
     public DateTime Timestamp { get; set; }
 
+    /// <summary>GPS accuracy of this location in meters (radius of the uncertainty circle).</summary>
+    public double AccuracyMeters { get; set; }
+
     /// <summary>
-    /// <c>false</c> if the patient was outside every active safe zone when this location was recorded.
-    /// Patients with no active safe zone are always reported as <c>true</c>.
+    /// 0 = the patient has no active safe zone, 1 = inside a safe zone, 2 = outside every safe zone.
+    /// Checked against the CURRENT safe zones, so adding/removing a zone is reflected right away.
     /// </summary>
-    public bool IsInsideSafeZone { get; set; }
+    public SafeZoneStatus ZoneStatus { get; set; }
 
     /// <summary>Phone battery level (0–100) at that moment, or null if the app did not send it.</summary>
     public int? BatteryLevel { get; set; }

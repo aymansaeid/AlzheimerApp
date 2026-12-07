@@ -5,6 +5,7 @@ using AlzheimerApp.Application.Interfaces.Repositories;
 using AlzheimerApp.Application.Interfaces.Services;
 using AlzheimerApp.Domain.Entities;
 using AlzheimerApp.Domain.Enums;
+using AlzheimerApp.Application.Common;
 
 namespace AlzheimerApp.Application.Services;
 
@@ -17,6 +18,7 @@ public class PatientFollowerService : IPatientFollowerService
     private readonly IAlertHistoryRepository _alertRepository;
     private readonly IMedicineLogService _medicineLogService;
     private readonly INotificationService _notificationService;
+    private readonly ISafeZoneRepository _safeZoneRepository;
 
     // FCM data "type" values for care team changes. The app only needs to re-fetch /api/Follower/my-patients.
     public const string PushTypeRoleUpdated = "ROLE_UPDATED";
@@ -30,7 +32,8 @@ public class PatientFollowerService : IPatientFollowerService
             ILocationLogRepository locationRepository,
             IAlertHistoryRepository alertRepository,
             IMedicineLogService medicineLogService,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            ISafeZoneRepository safeZoneRepository)
     {
         _followerRepository = followerRepository;
         _inviteRepository = inviteRepository;
@@ -39,6 +42,7 @@ public class PatientFollowerService : IPatientFollowerService
         _alertRepository = alertRepository;
         _medicineLogService = medicineLogService;
         _notificationService = notificationService;
+        _safeZoneRepository = safeZoneRepository;
     }
 
     /// <summary>Best-effort push to one user; a notification failure never fails the team operation.</summary>
@@ -231,6 +235,13 @@ public class PatientFollowerService : IPatientFollowerService
         if (patient == null) throw new Exception("Patient not found.");
 
         var lastLocation = await _locationRepository.GetLatestLocationAsync(patientId);
+
+        // Safe zone status against the CURRENT zones: 0 = none defined, 1 = inside, 2 = outside.
+        var activeZones = await _safeZoneRepository.GetActiveSafeZonesByPatientIdAsync(patientId);
+        SafeZoneStatus? zoneStatus = activeZones.Count == 0 ? SafeZoneStatus.NoSafeZone
+            : lastLocation == null ? null
+            : SafeZoneGeometry.StatusOf(lastLocation.Latitude, lastLocation.Longitude, activeZones, lastLocation.AccuracyMeters);
+
         var alerts = await _alertRepository.GetPatientAlertsAsync(patientId, visibleToUserId: followerId); // newest first, without ones this user deleted
         var readIds = await _alertRepository.GetReadAlertIdsAsync(patientId, followerId); // read state is per user
         var unreadCount = alerts.Count(a => !readIds.Contains(a.Id));
@@ -248,7 +259,7 @@ public class PatientFollowerService : IPatientFollowerService
             Permissions = PatientPermissions.ForFollower(relationship.IsPrimary),
             LastLatitude = lastLocation?.Latitude,
             LastLongitude = lastLocation?.Longitude,
-            IsCurrentlyOutside = lastLocation?.IsOutsideZone ?? false,
+            ZoneStatus = zoneStatus,
             LastSeenAt = lastLocation?.RecordedAt,
             BatteryLevel = lastLocation?.BatteryLevel,
             IsCharging = lastLocation?.IsCharging,
@@ -264,7 +275,8 @@ public class PatientFollowerService : IPatientFollowerService
             } : null,
             TotalMedsToday = todayLogs.Count,
             MedsTakenToday = todayLogs.Count(l => l.Status == MedicineStatus.Taken),
-            UpcomingMeds = todayLogs.Where(l => l.Status == MedicineStatus.Pending).ToList()
+            // Not taken yet: still to come (Pending) or time passed but still takeable (Overdue).
+            UpcomingMeds = todayLogs.Where(l => l.Status is MedicineStatus.Pending or MedicineStatus.Overdue).ToList()
         };
     }
 
