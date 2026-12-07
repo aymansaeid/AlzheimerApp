@@ -113,10 +113,11 @@ class DashboardMedicineCard extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: (isCompleted
-                              ? appColors.success
-                              : colorScheme.primary)
-                          .withValues(alpha: 0.12),
+                      color:
+                          (isCompleted
+                                  ? appColors.success
+                                  : colorScheme.primary)
+                              .withValues(alpha: 0.12),
                       borderRadius: AppRadius.full,
                     ),
                     child: Text(
@@ -139,9 +140,7 @@ class DashboardMedicineCard extends StatelessWidget {
                         backgroundColor: colorScheme.primaryContainer
                             .withValues(alpha: 0.6),
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          isCompleted
-                              ? appColors.success
-                              : colorScheme.primary,
+                          isCompleted ? appColors.success : colorScheme.primary,
                         ),
                       ),
                     ),
@@ -250,8 +249,7 @@ class DashboardMedicineCard extends StatelessWidget {
                 children: [
                   Text(
                     med.medicineName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.start,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
