@@ -7,7 +7,7 @@ namespace AlzheimerApp.Infrastructure.Migrations
     /// <inheritdoc />
     public partial class LocationZoneStatus : Migration
     {
-        /// <inheritdoc />
+        /// <inheritdoc />//
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<int>(
