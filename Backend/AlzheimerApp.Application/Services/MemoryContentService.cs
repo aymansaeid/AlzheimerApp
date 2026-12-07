@@ -29,7 +29,7 @@ public class MemoryContentService : IMemoryContentService
             PatientId = request.PatientId,
             UploadedBy = uploaderId,
             ContentType = request.ContentType,
-            Title = Clean(request.Title) ?? personName ?? DefaultTitle(request.ContentType),
+            Title = Clean(request.Title),
             Description = Clean(request.Description),
             FileUrl = Clean(request.FileUrl),
             PersonName = personName,
@@ -111,8 +111,7 @@ public class MemoryContentService : IMemoryContentService
             content.ContentType = request.ContentType.Value;
         }
         if (request.PersonName != null) content.PersonName = Clean(request.PersonName);
-        if (request.Title != null) content.Title = Clean(request.Title) ?? content.PersonName ?? DefaultTitle(content.ContentType);
-        if (request.Description != null) content.Description = Clean(request.Description);
+        if (request.Title != null) content.Title = Clean(request.Title); // "" clears the title        if (request.Description != null) content.Description = Clean(request.Description);
         if (request.FileUrl != null) content.FileUrl = Clean(request.FileUrl);
         if (request.Relationship != null) content.Relationship = Clean(request.Relationship);
         if (request.IsActive.HasValue) content.IsActive = request.IsActive.Value;

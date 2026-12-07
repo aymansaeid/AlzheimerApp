@@ -13,7 +13,7 @@ public class MemoryContent
     public User? Uploader { get; set; }
 
     public MemoryContentType ContentType { get; set; }
-    public string Title { get; set; } = string.Empty;
+    public string? Title { get; set; }
     public string? Description { get; set; }
     public string? FileUrl { get; set; }
     public string? PersonName { get; set; }
