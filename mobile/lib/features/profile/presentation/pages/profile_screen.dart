@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/core/theme/theme_cubit.dart';
+import 'package:mobile/core/widgets/app_snack_bar.dart';
 import 'package:mobile/core/widgets/profile_picture_widget.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_event.dart';
@@ -12,6 +14,7 @@ import '../bloc/profile_state.dart';
 import '../widgets/profile_action_buttons.dart';
 import '../widgets/profile_avatar_handler.dart';
 import '../widgets/profile_info_card.dart';
+import '../widgets/theme_mode_selector_sheet.dart';
 import 'edit_profile_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -55,8 +58,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
         appBar: AppBar(
           title: const Text('Profil'),
           centerTitle: true,
-          backgroundColor: theme.colorScheme.surface,
-          surfaceTintColor: Colors.transparent,
+          actions: [
+            BlocBuilder<ThemeCubit, ThemeMode>(
+              builder: (context, themeMode) {
+                final icon = switch (themeMode) {
+                  ThemeMode.light => Icons.light_mode_rounded,
+                  ThemeMode.dark => Icons.dark_mode_rounded,
+                  ThemeMode.system => Icons.brightness_auto_rounded,
+                };
+                return IconButton(
+                  tooltip: 'Tema Ayarı',
+                  icon: Icon(icon),
+                  onPressed: () => showThemeModeSelectorSheet(context),
+                );
+              },
+            ),
+            const SizedBox(width: 4),
+          ],
         ),
         body: BlocBuilder<AuthBloc, AuthState>(
           buildWhen: (previous, current) =>
@@ -72,32 +90,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
               final user = authState.user;
               final initials = _getInitials(user.fullName);
               final hasPhoto =
-                  user.avatarUrl != null && user.avatarUrl!.isNotEmpty;
+                  user.profilePhotoUrl != null &&
+                  user.profilePhotoUrl!.isNotEmpty;
 
               return BlocConsumer<ProfileBloc, ProfileState>(
                 listener: (context, profileState) {
-                  if (profileState.updatedAvatarUrl != null) {
+                  if (profileState.updatedProfilePhotoUrl != null) {
                     context.read<AuthBloc>().add(
-                      AuthUserAvatarUpdated(
-                        profileState.updatedAvatarUrl,
+                      AuthProfilePhotoUpdated(
+                        profileState.updatedProfilePhotoUrl,
                       ),
                     );
                   } else if (profileState.avatarRemoved) {
                     context.read<AuthBloc>().add(
-                      const AuthUserAvatarUpdated(null),
+                      const AuthProfilePhotoUpdated(null),
                     );
                   }
 
                   if (profileState.errorMessage != null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          profileState.errorMessage!,
-                          style: TextStyle(color: theme.colorScheme.onError),
-                        ),
-                        backgroundColor: theme.colorScheme.error,
-                      ),
-                    );
+                    AppSnackBar.showError(context, profileState.errorMessage!);
                   }
 
                   if (profileState.permissionDeniedType != null) {
@@ -119,7 +130,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(height: 24),
                         Center(
                           child: ProfilePictureWidget(
-                            imageUrl: user.avatarUrl,
+                            imageUrl: user.profilePhotoUrl,
                             initials: initials,
                             size: 110,
                             showAddBadge: !hasPhoto,
@@ -127,7 +138,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             onTap: () => handleProfileAvatarTap(
                               context,
                               userId: user.id,
-                              currentAvatarUrl: user.avatarUrl,
+                              currentProfilePhotoUrl: user.profilePhotoUrl,
                             ),
                           ),
                         ),
@@ -175,7 +186,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ProfileActionButtons(
                           isLoggingOut: authState.isLoggingOut,
                           onEditProfile: () {
-                            Navigator.of(context)
+                            Navigator.of(context, rootNavigator: true)
                                 .push<bool>(
                                   MaterialPageRoute<bool>(
                                     builder: (_) => const EditProfileScreen(),

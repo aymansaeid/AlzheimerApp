@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/widgets/avatar_circle.dart';
+import '../../../../core/widgets/image_preview_dialog.dart';
 import '../../domain/entities/care_team_member.dart';
 
 class UserDetailCard extends StatelessWidget {
@@ -26,22 +27,40 @@ class UserDetailCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final photoUrl = user.profilePhotoUrl?.trim() ?? '';
+    final hasPhoto = photoUrl.isNotEmpty;
+
+    final avatar = AvatarCircle(
+      initials: _getInitials(user.fullName),
+      size: 136,
+      imageUrl: user.profilePhotoUrl,
+      backgroundColor: theme.colorScheme.surfaceContainerHighest,
+      textStyle: theme.textTheme.displayLarge?.copyWith(
+        fontSize: 44,
+        fontWeight: FontWeight.bold,
+        color: theme.colorScheme.primary,
+      ),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         const SizedBox(height: 32),
-        AvatarCircle(
-          initials: _getInitials(user.fullName),
-          size: 136,
-          imageUrl: user.avatarUrl,
-          backgroundColor: theme.colorScheme.surfaceContainerHighest,
-          textStyle: TextStyle(
-            fontSize: 44,
-            fontWeight: FontWeight.bold,
-            color: theme.colorScheme.primary,
-          ),
-        ),
+        if (hasPhoto)
+          Semantics(
+            button: true,
+            label: 'Profil fotoğrafını büyüt',
+            child: GestureDetector(
+              onTap: () => ImagePreviewDialog.show(
+                context,
+                imageSource: photoUrl,
+                isLocalFile: false,
+              ),
+              child: avatar,
+            ),
+          )
+        else
+          avatar,
         const SizedBox(height: 24),
         Text(
           user.fullName,
@@ -93,9 +112,7 @@ class UserDetailCard extends StatelessWidget {
             ),
           ),
         ],
-        if (!isPatientView &&
-            user.email != null &&
-            user.email!.isNotEmpty) ...[
+        if (!isPatientView && user.email != null && user.email!.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(
             "E-posta: ${user.email}",

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
@@ -8,34 +8,38 @@ class SplashScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 100,
-              height: 100,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                shape: BoxShape.circle,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final bottomOffset = (constraints.maxHeight * 0.24).clamp(
+            120.0,
+            260.0,
+          );
+
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                'assets/splash/splash_screen_full.png',
+                fit: BoxFit.cover,
               ),
-              child: const Center(
-                child: Text('🧠', style: TextStyle(fontSize: 50)),
+              Positioned(
+                bottom: bottomOffset,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'AlzCare',
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: 48),
-            const CircularProgressIndicator(),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }

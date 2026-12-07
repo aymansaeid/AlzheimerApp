@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile/core/di/injection.dart';
 import 'package:mobile/core/services/permission_service.dart';
+import 'package:mobile/core/widgets/image_preview_dialog.dart';
 import 'package:mobile/core/widgets/profile_picture_options_sheet.dart';
 
 import '../bloc/profile_bloc.dart';
@@ -13,9 +14,10 @@ import '../bloc/profile_event.dart';
 Future<void> handleProfileAvatarTap(
   BuildContext context, {
   required String userId,
-  required String? currentAvatarUrl,
+  required String? currentProfilePhotoUrl,
 }) async {
-  final hasPhoto = currentAvatarUrl != null && currentAvatarUrl.isNotEmpty;
+  final hasPhoto =
+      currentProfilePhotoUrl != null && currentProfilePhotoUrl.isNotEmpty;
   final action = await showProfilePictureOptionsSheet(
     context,
     hasPhoto: hasPhoto,
@@ -25,12 +27,21 @@ Future<void> handleProfileAvatarTap(
   final profileBloc = context.read<ProfileBloc>();
 
   switch (action) {
+    case ProfilePictureAction.view:
+      if (hasPhoto) {
+        await ImagePreviewDialog.show(
+          context,
+          imageSource: currentProfilePhotoUrl,
+          isLocalFile: false,
+        );
+      }
+      break;
     case ProfilePictureAction.camera:
       profileBloc.add(
         ProfilePicturePickRequested(
           source: ImageSource.camera,
           userId: userId,
-          currentAvatarUrl: currentAvatarUrl,
+          currentProfilePhotoUrl: currentProfilePhotoUrl,
         ),
       );
       break;
@@ -39,14 +50,16 @@ Future<void> handleProfileAvatarTap(
         ProfilePicturePickRequested(
           source: ImageSource.gallery,
           userId: userId,
-          currentAvatarUrl: currentAvatarUrl,
+          currentProfilePhotoUrl: currentProfilePhotoUrl,
         ),
       );
       break;
     case ProfilePictureAction.remove:
       if (hasPhoto) {
         profileBloc.add(
-          ProfilePictureRemoveRequested(currentAvatarUrl: currentAvatarUrl),
+          ProfilePictureRemoveRequested(
+            currentProfilePhotoUrl: currentProfilePhotoUrl,
+          ),
         );
       }
       break;

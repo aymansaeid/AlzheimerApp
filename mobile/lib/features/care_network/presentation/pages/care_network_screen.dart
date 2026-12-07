@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/widgets/app_error_view.dart';
+import 'package:mobile/core/widgets/app_snack_bar.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../bloc/care_network_bloc.dart';
@@ -135,30 +137,18 @@ class CareNetworkView extends StatelessWidget {
               }
             }
           } else if (state is CareNetworkActionSuccess) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: Colors.green,
-              ),
-            );
+            AppSnackBar.showSuccess(context, state.message);
           } else if (state is CareNetworkJoinSuccess) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Yeni hastaya başarıyla bağlandınız.'),
-                backgroundColor: Colors.green,
-              ),
+            AppSnackBar.showSuccess(
+              context,
+              'Yeni hastaya başarıyla bağlandınız.',
             );
           } else if (state is CareNetworkEmpty) {
             context.read<DashboardBloc>().add(ResetDashboard());
             context.read<MedicineBloc>().add(ResetMedications());
             context.goNamed('caregiver_setup');
           } else if (state is CareNetworkError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: Colors.orange.shade800,
-              ),
-            );
+            AppSnackBar.showError(context, state.message);
           }
         },
         child: BlocBuilder<CareNetworkBloc, CareNetworkState>(
@@ -176,34 +166,25 @@ class CareNetworkView extends StatelessWidget {
                   currentUserId: currentUserId,
                 );
               }
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('Hata: ${state.message}', textAlign: TextAlign.center),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () {
-                        final dbState = context.read<DashboardBloc>().state;
-                        List<FollowedPatient> dbPatients = [];
-                        if (dbState is DashboardLoaded) {
-                          dbPatients = dbState.patients;
-                        } else if (dbState is DashboardLoading) {
-                          dbPatients = dbState.patients ?? [];
-                        } else if (dbState is DashboardError) {
-                          dbPatients = dbState.patients ?? [];
-                        }
-                        context.read<CareNetworkBloc>().add(
-                          FetchCareNetwork(
-                            currentUserId ?? '',
-                            patients: dbPatients,
-                          ),
-                        );
-                      },
-                      child: const Text('Tekrar Dene'),
+              return AppErrorView(
+                message: state.message,
+                onRetry: () {
+                  final dbState = context.read<DashboardBloc>().state;
+                  List<FollowedPatient> dbPatients = [];
+                  if (dbState is DashboardLoaded) {
+                    dbPatients = dbState.patients;
+                  } else if (dbState is DashboardLoading) {
+                    dbPatients = dbState.patients ?? [];
+                  } else if (dbState is DashboardError) {
+                    dbPatients = dbState.patients ?? [];
+                  }
+                  context.read<CareNetworkBloc>().add(
+                    FetchCareNetwork(
+                      currentUserId ?? '',
+                      patients: dbPatients,
                     ),
-                  ],
-                ),
+                  );
+                },
               );
             } else if (state is CareNetworkLoaded) {
               if (state.patients.isEmpty) {
@@ -390,10 +371,9 @@ class CareNetworkView extends StatelessWidget {
                                     Clipboard.setData(
                                       ClipboardData(text: state.generatedCode!),
                                     );
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Davet kodu kopyalandı!'),
-                                      ),
+                                    AppSnackBar.showInfo(
+                                      context,
+                                      'Davet kodu kopyalandı!',
                                     );
                                   },
                                   icon: const Icon(Icons.copy),
@@ -406,21 +386,11 @@ class CareNetworkView extends StatelessWidget {
                       );
                     }
                   } else if (state is CareNetworkError) {
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.error, color: Colors.red, size: 48),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Hata oluştu: ${state.message}',
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 24),
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text('Kapat'),
-                        ),
-                      ],
+                    return AppErrorView(
+                      message: state.message,
+                      padding: EdgeInsets.zero,
+                      onRetry: () => Navigator.pop(context),
+                      retryLabel: 'Kapat',
                     );
                   }
 
@@ -498,9 +468,6 @@ class CareNetworkView extends StatelessWidget {
           builder: (context, setState) {
             final theme = Theme.of(context);
             return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
               title: const Text('Yeni Hastaya Bağlan'),
               content: Form(
                 key: formKey,
@@ -532,13 +499,10 @@ class CareNetworkView extends StatelessWidget {
                             ),
                           ),
                         ],
-                        decoration: InputDecoration(
+                        decoration: const InputDecoration(
                           labelText: 'Davet Kodu',
                           counterText: '',
-                          prefixIcon: const Icon(Icons.vpn_key),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
+                          prefixIcon: Icon(Icons.vpn_key),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().length != 6) {
@@ -563,12 +527,9 @@ class CareNetworkView extends StatelessWidget {
                             });
                           }
                         },
-                        decoration: InputDecoration(
+                        decoration: const InputDecoration(
                           labelText: 'Yakınlık Derecesi',
-                          prefixIcon: const Icon(Icons.people),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
+                          prefixIcon: Icon(Icons.people),
                         ),
                       ),
                     ],

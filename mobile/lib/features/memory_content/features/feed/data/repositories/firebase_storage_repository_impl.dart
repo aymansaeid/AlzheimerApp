@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 
 import '../../domain/repositories/file_storage_repository.dart';
 
@@ -45,10 +45,12 @@ class FirebaseStorageRepositoryImpl implements FileStorageRepository {
       final downloadUrl = await uploadTask.ref.getDownloadURL();
 
       return downloadUrl;
-    } on FirebaseException catch (e) {
-      throw Exception('Firebase yükleme hatası: ${e.message}');
-    } catch (e) {
-      throw Exception('Bilinmeyen bir hata oluştu: $e');
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'FirebaseStorageRepositoryImpl.uploadFile',
+        stackTrace: stack,
+      );
     }
   }
 
@@ -58,12 +60,12 @@ class FirebaseStorageRepositoryImpl implements FileStorageRepository {
     try {
       final ref = _firebaseStorage.refFromURL(fileUrl);
       await ref.delete();
-    } on FirebaseException catch (e) {
-      debugPrint('FirebaseStorage silme hatası ($fileUrl): [${e.code}] ${e.message}');
-      throw Exception('Firebase silme hatası: ${e.message}');
-    } catch (e) {
-      debugPrint('FirebaseStorage silme hatası ($fileUrl): $e');
-      throw Exception('Dosya silinirken bilinmeyen bir hata oluştu: $e');
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'FirebaseStorageRepositoryImpl.deleteFile',
+        stackTrace: stack,
+      );
     }
   }
 }

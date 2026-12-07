@@ -44,6 +44,12 @@ class AuthInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
     final path = err.requestOptions.path.toLowerCase();
+    final isAuthRequest =
+        path.contains('/api/auth/login') || path.contains('/api/auth/register');
+    if (isAuthRequest) {
+      return handler.next(err);
+    }
+
     final isRefreshRequest = path.contains(_refreshPath.toLowerCase());
 
     // 1. KRİTİK KURAL: 401 alan istek refresh isteğinin kendisi ise döngüyü kır

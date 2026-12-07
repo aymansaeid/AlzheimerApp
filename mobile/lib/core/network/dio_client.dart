@@ -3,6 +3,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:injectable/injectable.dart';
 
 import 'interceptors/auth_interceptor.dart';
+import 'interceptors/connectivity_interceptor.dart';
 import 'interceptors/logging_interceptor.dart';
 
 @lazySingleton
@@ -12,6 +13,7 @@ class DioClient {
   DioClient(
     this._dio,
     AuthInterceptor authInterceptor,
+    ConnectivityInterceptor? connectivityInterceptor,
     LoggingInterceptor loggingInterceptor,
   ) {
     _dio.options = BaseOptions(
@@ -22,7 +24,11 @@ class DioClient {
       contentType: 'application/json',
     );
 
-    _dio.interceptors.addAll([authInterceptor, loggingInterceptor]);
+    _dio.interceptors.addAll([
+      authInterceptor,
+      ?connectivityInterceptor,
+      loggingInterceptor,
+    ]);
   }
 
   Dio get dio => _dio;
@@ -42,6 +48,8 @@ class DioClient {
         cancelToken: cancelToken,
         onReceiveProgress: onReceiveProgress,
       );
+    } on DioException {
+      rethrow;
     } catch (e) {
       throw DioException(
         message: e.toString(),
@@ -73,6 +81,8 @@ class DioClient {
         onSendProgress: onSendProgress,
         onReceiveProgress: onReceiveProgress,
       );
+    } on DioException {
+      rethrow;
     } catch (e) {
       throw DioException(
         message: e.toString(),
@@ -104,6 +114,8 @@ class DioClient {
         onSendProgress: onSendProgress,
         onReceiveProgress: onReceiveProgress,
       );
+    } on DioException {
+      rethrow;
     } catch (e) {
       throw DioException(
         message: e.toString(),
@@ -131,6 +143,8 @@ class DioClient {
         options: options,
         cancelToken: cancelToken,
       );
+    } on DioException {
+      rethrow;
     } catch (e) {
       throw DioException(
         message: e.toString(),

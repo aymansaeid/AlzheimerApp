@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/widgets/app_snack_bar.dart';
 import '../../domain/entities/medicine.dart';
 import '../bloc/medicine_bloc.dart';
 import '../bloc/medicine_event.dart';
@@ -34,18 +35,33 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
 
   String _selectedDosageUnit = DosageSelector.defaultUnit;
   bool _isCustomDosageUnit = false;
-  List<TimeOfDay> _selectedTimes = [const TimeOfDay(hour: 8, minute: 0)];
+  List<TimeDosageEntry> _timeEntries = [
+    const TimeDosageEntry(time: TimeOfDay(hour: 8, minute: 0)),
+  ];
   List<int> _selectedDays = [1, 2, 3, 4, 5, 6, 7];
   DateTime _startDate = DateTime.now();
   DateTime? _endDate;
   Medicine? _existingMedication;
 
+  String get _currentDefaultDosage => DosageSelector.format(
+    amount: _dosageAmountController.text,
+    unit: _isCustomDosageUnit
+        ? _customUnitController.text
+        : _selectedDosageUnit,
+  );
+
+  void _onDosageTextChanged() {
+    setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController();
-    _dosageAmountController = TextEditingController();
-    _customUnitController = TextEditingController();
+    _dosageAmountController = TextEditingController()
+      ..addListener(_onDosageTextChanged);
+    _customUnitController = TextEditingController()
+      ..addListener(_onDosageTextChanged);
     _instructionsController = TextEditingController();
 
     if (widget.medicationId != null && widget.medicationId!.isNotEmpty) {
@@ -73,32 +89,56 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
     _startDate = medicine.startDate;
     _endDate = medicine.endDate;
 
-    final parsedTimes = <TimeOfDay>[];
-    for (final rawTime in medicine.scheduleTimes) {
+    final parsedEntries = <TimeDosageEntry>[];
+    final defaultDose = medicine.dosage.trim();
+
+    void addTimeEntry(String rawTime, String? slotDosage) {
       final parts = rawTime.trim().split(':');
-      if (parts.length >= 2) {
-        final hour = int.tryParse(parts[0]);
-        final minute = int.tryParse(parts[1]);
-        if (hour != null &&
-            minute != null &&
-            hour >= 0 &&
-            hour <= 23 &&
-            minute >= 0 &&
-            minute <= 59) {
-          parsedTimes.add(TimeOfDay(hour: hour, minute: minute));
-        }
+      if (parts.length < 2) return;
+      final hour = int.tryParse(parts[0]);
+      final minute = int.tryParse(parts[1]);
+      if (hour == null ||
+          minute == null ||
+          hour < 0 ||
+          hour > 23 ||
+          minute < 0 ||
+          minute > 59) {
+        return;
+      }
+      final trimmedSlot = slotDosage?.trim() ?? '';
+      final isDifferent = trimmedSlot.isNotEmpty && trimmedSlot != defaultDose;
+      parsedEntries.add(
+        TimeDosageEntry(
+          time: TimeOfDay(hour: hour, minute: minute),
+          customDosage: isDifferent ? trimmedSlot : null,
+        ),
+      );
+    }
+
+    if (medicine.schedules.isNotEmpty) {
+      for (final schedule in medicine.schedules) {
+        addTimeEntry(schedule.time, schedule.dosage);
+      }
+    } else {
+      for (final rawTime in medicine.scheduleTimes) {
+        addTimeEntry(rawTime, null);
       }
     }
-    _selectedTimes = parsedTimes.isNotEmpty
-        ? parsedTimes
-        : [const TimeOfDay(hour: 8, minute: 0)];
+
+    _timeEntries = parsedEntries.isNotEmpty
+        ? parsedEntries
+        : [const TimeDosageEntry(time: TimeOfDay(hour: 8, minute: 0))];
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _dosageAmountController.dispose();
-    _customUnitController.dispose();
+    _dosageAmountController
+      ..removeListener(_onDosageTextChanged)
+      ..dispose();
+    _customUnitController
+      ..removeListener(_onDosageTextChanged)
+      ..dispose();
     _instructionsController.dispose();
     super.dispose();
   }
@@ -109,23 +149,17 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
   void _saveForm() {
     if (_formKey.currentState!.validate()) {
       if (_selectedDays.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Lütfen en az bir gün seçin')),
-        );
+        AppSnackBar.showError(context, 'Lütfen en az bir gün seçin');
         return;
       }
 
-      if (_selectedTimes.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Lütfen en az bir saat ekleyin')),
-        );
+      if (_timeEntries.isEmpty) {
+        AppSnackBar.showError(context, 'Lütfen en az bir saat ekleyin');
         return;
       }
 
-      if (_selectedTimes.length > 12) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Günde en fazla 12 saat eklenebilir')),
-        );
+      if (_timeEntries.length > 12) {
+        AppSnackBar.showError(context, 'Günde en fazla 12 saat eklenebilir');
         return;
       }
 
@@ -141,24 +175,36 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
           _endDate!.day,
         );
         if (endOnly.isBefore(startOnly)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Bitiş tarihi başlangıç tarihinden önce olamaz'),
-            ),
+          AppSnackBar.showError(
+            context,
+            'Bitiş tarihi başlangıç tarihinden önce olamaz',
           );
           return;
         }
       }
 
-      final formattedTimes = _selectedTimes.map(_toApiTime).toSet().toList()
-        ..sort();
       final trimmedName = _nameController.text.trim();
-      final trimmedDosage = DosageSelector.format(
-        amount: _dosageAmountController.text,
-        unit: _isCustomDosageUnit
-            ? _customUnitController.text
-            : _selectedDosageUnit,
-      );
+      final trimmedDosage = _currentDefaultDosage;
+      final Map<String, TimeDosageEntry> uniqueByTime = {};
+      for (final entry in _timeEntries) {
+        final apiTime = _toApiTime(entry.time);
+        if (uniqueByTime.containsKey(apiTime)) {
+          AppSnackBar.showError(
+            context,
+            'Aynı saat birden fazla kez eklenemez. Lütfen saatleri kontrol edin.',
+          );
+          return;
+        }
+        uniqueByTime[apiTime] = entry;
+      }
+      final formattedTimes = uniqueByTime.keys.toList()..sort();
+      final schedules = formattedTimes.map((timeKey) {
+        final custom = uniqueByTime[timeKey]?.customDosage?.trim();
+        final effective = (custom != null && custom.isNotEmpty)
+            ? custom
+            : trimmedDosage;
+        return MedicineSchedule(time: timeKey, dosage: effective);
+      }).toList();
       final rawInstructions = _instructionsController.text.trim();
       final String? trimmedInstructions = rawInstructions.isEmpty
           ? null
@@ -171,6 +217,7 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
           instructions: trimmedInstructions,
           clearInstructions: trimmedInstructions == null,
           scheduleTimes: formattedTimes,
+          schedules: schedules,
           daysOfWeek: _selectedDays,
           startDate: _startDate,
           endDate: _endDate,
@@ -185,6 +232,7 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
           dosage: trimmedDosage,
           instructions: trimmedInstructions,
           scheduleTimes: formattedTimes,
+          schedules: schedules,
           daysOfWeek: _selectedDays,
           startDate: _startDate,
           endDate: _endDate,
@@ -206,9 +254,7 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
             _populateFromMedicine(state.medicine);
           });
         } else if (state is MedicineError) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.message)));
+          AppSnackBar.showError(context, state.message);
         } else if (state is MedicineOperationSuccess) {
           if (context.mounted && context.canPop()) {
             context.pop(true);
@@ -225,7 +271,6 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
         return Scaffold(
           appBar: AppBar(
             title: Text(isEditing ? 'İlacı Düzenle' : 'Yeni İlaç Ekle'),
-            backgroundColor: Colors.transparent,
             elevation: 0,
           ),
           body: SafeArea(
@@ -247,13 +292,10 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                                 : null,
                           ),
                           const SizedBox(height: 12),
-                          const Text(
-                            'Dozaj',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
-                            ),
+                          Text(
+                            'Varsayılan Dozaj',
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 12),
                           DosageSelector(
@@ -281,13 +323,10 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                           ),
                           const SizedBox(height: 12),
                           // Days Picker
-                          const Text(
+                          Text(
                             'Hangi Günler?',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
-                            ),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 8),
                           DaysSelector(
@@ -318,20 +357,18 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                           const SizedBox(height: 12),
 
                           // Time Picker
-                          const Text(
+                          Text(
                             'İlaç Saati',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
-                            ),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 8),
                           TimesSelector(
-                            selectedTimes: _selectedTimes,
-                            onChanged: (times) {
+                            entries: _timeEntries,
+                            defaultDosage: _currentDefaultDosage,
+                            onChanged: (entries) {
                               setState(() {
-                                _selectedTimes = times;
+                                _timeEntries = entries;
                               });
                             },
                           ),
@@ -343,32 +380,18 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
                             height: 60,
                             child: ElevatedButton(
                               onPressed: isSaving ? null : _saveForm,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Theme.of(
-                                  context,
-                                ).colorScheme.primary,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                elevation: 2,
-                              ),
                               child: isSaving
-                                  ? const SizedBox(
+                                  ? SizedBox(
                                       height: 24,
                                       width: 24,
                                       child: CircularProgressIndicator(
-                                        color: Colors.white,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onPrimary,
                                         strokeWidth: 2,
                                       ),
                                     )
-                                  : Text(
-                                      isEditing ? 'Güncelle' : 'Kaydet',
-                                      style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                      ),
-                                    ),
+                                  : Text(isEditing ? 'Güncelle' : 'Kaydet'),
                             ),
                           ),
                         ],
@@ -394,24 +417,7 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
       maxLines: maxLines,
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon, color: Theme.of(context).colorScheme.primary),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: Theme.of(context).colorScheme.primary,
-            width: 2,
-          ),
-        ),
-        filled: true,
-        fillColor: Colors.white,
+        prefixIcon: Icon(icon),
       ),
     );
   }

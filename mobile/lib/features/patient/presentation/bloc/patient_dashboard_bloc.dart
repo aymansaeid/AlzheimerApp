@@ -37,7 +37,7 @@ class PatientDashboardBloc
       (failure) => emit(PatientDashboardError(failure.message)),
       (dashboardData) {
         for (final lo in dashboardData.lovedOnes) {
-          AppImageCacheManager.trackAvatarUrl(
+          AppImageCacheManager.trackProfilePhotoUrl(
             lo.followerId,
             lo.profilePhotoUrl,
           );
@@ -60,7 +60,7 @@ class PatientDashboardBloc
           (failure) => emit(PatientDashboardError(failure.message)),
           (dashboardData) {
             for (final lo in dashboardData.lovedOnes) {
-              AppImageCacheManager.trackAvatarUrl(
+              AppImageCacheManager.trackProfilePhotoUrl(
                 lo.followerId,
                 lo.profilePhotoUrl,
               );
@@ -95,8 +95,9 @@ class PatientDashboardBloc
     );
 
     final latestState = state;
-    final baseState =
-        latestState is PatientDashboardLoaded ? latestState : currentState;
+    final baseState = latestState is PatientDashboardLoaded
+        ? latestState
+        : currentState;
 
     result.fold(
       (failure) => emit(

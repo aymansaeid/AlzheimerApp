@@ -6,8 +6,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
 import '../../../../core/cache/app_audio_cache_manager.dart';
 import '../../../../core/cache/app_image_cache_manager.dart';
+import '../../../../core/errors/error_handler.dart';
 import '../../../../core/errors/failures.dart';
-import '../../../../core/errors/exceptions.dart';
 import '../../../notifications/data/datasources/notification_remote_data_source.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -48,10 +48,11 @@ class AuthRepositoryImpl implements AuthRepository {
           } else {
             await secureStorage.delete(key: 'user_phone');
           }
-          if (user.avatarUrl != null && user.avatarUrl!.isNotEmpty) {
+          if (user.profilePhotoUrl != null &&
+              user.profilePhotoUrl!.isNotEmpty) {
             await secureStorage.write(
               key: 'user_avatar_url',
-              value: user.avatarUrl,
+              value: user.profilePhotoUrl,
             );
           } else {
             await secureStorage.delete(key: 'user_avatar_url');
@@ -64,10 +65,14 @@ class AuthRepositoryImpl implements AuthRepository {
       unawaited(_syncFcmToken());
 
       return Right(user);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AuthRepositoryImpl.login',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -78,7 +83,7 @@ class AuthRepositoryImpl implements AuthRepository {
     String fullName,
     String phone,
     int role, {
-    String? avatarUrl,
+    String? profilePhotoUrl,
   }) async {
     try {
       final data = await remoteDataSource.register(
@@ -87,7 +92,7 @@ class AuthRepositoryImpl implements AuthRepository {
         password: password,
         role: role,
         phone: phone,
-        avatarUrl: avatarUrl,
+        profilePhotoUrl: profilePhotoUrl,
       );
 
       // Automatically log in the user using the credentials they just signed up with
@@ -101,17 +106,21 @@ class AuthRepositoryImpl implements AuthRepository {
         userJson['fullName'] = fullName;
         userJson['email'] = email;
         userJson['id'] = data['userId'] ?? data['id'] ?? '';
-        if (avatarUrl != null && avatarUrl.isNotEmpty) {
-          userJson['avatarUrl'] = avatarUrl;
+        if (profilePhotoUrl != null && profilePhotoUrl.isNotEmpty) {
+          userJson['profilePhotoUrl'] = profilePhotoUrl;
         }
 
         final user = UserModel.fromJson(userJson);
         return Right(user);
       }, (user) => Right(user));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AuthRepositoryImpl.register',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -127,7 +136,9 @@ class AuthRepositoryImpl implements AuthRepository {
       );
     } catch (e) {
       debugPrint('CheckAuthStatus: Exception while reading secure storage: $e');
-      return Left(CacheFailure('Yerel Depolama Hatası: ${e.toString()}'));
+      return const Left(
+        CacheFailure('Yerel depolama okunurken bir hata oluştu.'),
+      );
     }
 
     // If there is no token, return a AuthFailure indicating that the user is not authenticated
@@ -156,8 +167,9 @@ class AuthRepositoryImpl implements AuthRepository {
 
       final payload = JwtDecoder.decode(token);
 
-      final rawRole =
-          (payload[roleClaimKey] ?? 'Patient').toString().toLowerCase();
+      final rawRole = (payload[roleClaimKey] ?? 'Patient')
+          .toString()
+          .toLowerCase();
       String mappedRole = 'patient';
       if (rawRole == 'follower' || rawRole == 'caregiver' || rawRole == '1') {
         mappedRole = 'caregiver';
@@ -168,20 +180,19 @@ class AuthRepositoryImpl implements AuthRepository {
       }
 
       final storedPhone = await secureStorage.read(key: 'user_phone');
-      final storedAvatarUrl = await secureStorage.read(key: 'user_avatar_url');
+      final storedProfilePhotoUrl = await secureStorage.read(key: 'user_avatar_url');
       final payloadPhone =
           payload['phone'] ?? payload['phoneNumber'] ?? payload['phone_number'];
-      final resolvedPhone =
-          (storedPhone != null && storedPhone.isNotEmpty)
-              ? storedPhone
-              : payloadPhone?.toString();
+      final resolvedPhone = (storedPhone != null && storedPhone.isNotEmpty)
+          ? storedPhone
+          : payloadPhone?.toString();
 
       final user = UserModel(
         id: payload['sub'] ?? '',
         email: payload['email'] ?? '',
         fullName: payload['FullName'] ?? '',
         phone: resolvedPhone,
-        avatarUrl: storedAvatarUrl,
+        profilePhotoUrl: storedProfilePhotoUrl,
         role: mappedRole,
         isActive: true,
         createdAt: DateTime.now(),
@@ -208,7 +219,8 @@ class AuthRepositoryImpl implements AuthRepository {
       await AppAudioCacheManager.clearAll();
       return const Right(null);
     } catch (e) {
-      return Left(CacheFailure('Çıkış yapılamadı: ${e.toString()}'));
+      debugPrint('Logout: Exception while clearing session: $e');
+      return const Left(CacheFailure('Çıkış yapılırken bir hata oluştu.'));
     }
   }
 
@@ -229,10 +241,14 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await remoteDataSource.updateFcmToken(fcmToken);
       return const Right(null);
-    } on ServerException catch (e) {
-      return Future.value(Left(ServerFailure(e.message)));
-    } catch (e) {
-      return Future.value(Left(ServerFailure(e.toString())));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AuthRepositoryImpl.updateFcmToken',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 

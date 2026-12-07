@@ -277,8 +277,12 @@ class MedicineBloc extends Bloc<MedicineEvent, MedicineState> {
         Medicine? selectedMedicineDetails;
 
         if (currentState is MedicineLoaded) {
-          medicines = currentState.medicines;
-          allMedicines = currentState.allMedicines;
+          medicines = currentState.medicines
+              .where((m) => m.medicineId != event.id && m.id != event.id)
+              .toList();
+          allMedicines = currentState.allMedicines
+              .where((m) => m.id != event.id)
+              .toList();
           selectedDate = currentState.selectedDate;
           patientId = currentState.patientId;
           selectedMedicineDetails = currentState.selectedMedicineDetails;
@@ -300,6 +304,7 @@ class MedicineBloc extends Bloc<MedicineEvent, MedicineState> {
               _currentPatientId!,
               _currentSelectedDate,
               loadMedicinesList: true,
+              silent: true,
             ),
           );
         }
@@ -393,10 +398,5 @@ class MedicineBloc extends Bloc<MedicineEvent, MedicineState> {
     );
   }
 
-  String _mapFailureToMessage(Failure failure) {
-    if (failure is ServerFailure) {
-      return failure.message;
-    }
-    return 'Unexpected error occurred';
-  }
+  String _mapFailureToMessage(Failure failure) => failure.message;
 }

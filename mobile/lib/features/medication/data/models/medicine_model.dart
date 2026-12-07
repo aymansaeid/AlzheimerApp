@@ -8,6 +8,7 @@ class MedicineModel extends Medicine {
     required super.dosage,
     super.instructions,
     required super.scheduleTimes,
+    super.schedules = const [],
     required super.daysOfWeek,
     required super.startDate,
     super.endDate,
@@ -22,6 +23,7 @@ class MedicineModel extends Medicine {
       dosage: entity.dosage,
       instructions: entity.instructions,
       scheduleTimes: entity.scheduleTimes,
+      schedules: entity.schedules,
       daysOfWeek: entity.daysOfWeek,
       startDate: entity.startDate,
       endDate: entity.endDate,
@@ -68,13 +70,30 @@ class MedicineModel extends Medicine {
               .toList()
         : [];
 
+    final rawSchedules = json['schedules'];
+    final List<MedicineSchedule> parsedSchedules = rawSchedules is List
+        ? rawSchedules
+              .whereType<Map>()
+              .map((item) {
+                final time = _normalizeTime((item['time'] ?? '').toString());
+                final itemDosage = (item['dosage'] ?? '').toString().trim();
+                if (time.isEmpty) return null;
+                return MedicineSchedule(time: time, dosage: itemDosage);
+              })
+              .whereType<MedicineSchedule>()
+              .toList()
+        : <MedicineSchedule>[];
+
     final rawTimes = json['scheduleTimes'] ?? json['schedule_times'];
-    final List<String> parsedTimes = rawTimes is List
+    final List<String> rawParsedTimes = rawTimes is List
         ? rawTimes
               .map((e) => _normalizeTime(e.toString()))
               .where((e) => e.isNotEmpty)
               .toList()
         : <String>[];
+    final List<String> parsedTimes = rawParsedTimes.isNotEmpty
+        ? rawParsedTimes
+        : parsedSchedules.map((s) => s.time).toList();
 
     final rawInstructions = json['instructions']?.toString().trim();
     final String? parsedInstructions =
@@ -89,6 +108,7 @@ class MedicineModel extends Medicine {
       dosage: (json['dosage'] ?? '').toString(),
       instructions: parsedInstructions,
       scheduleTimes: parsedTimes,
+      schedules: parsedSchedules,
       daysOfWeek: parsedDays,
       startDate: parsedStart,
       endDate: parsedEnd,
@@ -100,6 +120,29 @@ class MedicineModel extends Medicine {
       .map(_normalizeTime)
       .where((e) => e.isNotEmpty)
       .toList();
+
+  List<Map<String, dynamic>> get _normalizedSchedulesJson {
+    final defaultDose = dosage.trim();
+    final source = schedules.isNotEmpty
+        ? schedules
+        : _normalizedTimes
+              .map((t) => MedicineSchedule(time: t, dosage: defaultDose))
+              .toList();
+
+    return source
+        .map((s) {
+          final normalizedTime = _normalizeTime(s.time);
+          if (normalizedTime.isEmpty) return null;
+          final slotDosage = s.dosage.trim();
+          final isCustom = slotDosage.isNotEmpty && slotDosage != defaultDose;
+          return <String, dynamic>{
+            'time': normalizedTime,
+            if (isCustom) 'dosage': slotDosage,
+          };
+        })
+        .whereType<Map<String, dynamic>>()
+        .toList();
+  }
 
   String get _apiDaysOfWeek =>
       daysOfWeek.map((day) => day == 7 ? 0 : day).join(',');
@@ -124,12 +167,16 @@ class MedicineModel extends Medicine {
   }
 
   Map<String, dynamic> toCreateJson() {
+    final schedulesJson = _normalizedSchedulesJson;
     return {
       'patientId': patientId,
       'name': name,
       'dosage': dosage,
       'instructions': _normalizedInstructions,
-      'scheduleTimes': _normalizedTimes,
+      if (schedulesJson.isNotEmpty)
+        'schedules': schedulesJson
+      else
+        'scheduleTimes': _normalizedTimes,
       'daysOfWeek': _apiDaysOfWeek,
       'startDate': _startUtcIso,
       'endDate': _endUtcIso,
@@ -137,11 +184,15 @@ class MedicineModel extends Medicine {
   }
 
   Map<String, dynamic> toUpdateJson() {
+    final schedulesJson = _normalizedSchedulesJson;
     return {
       'name': name,
       'dosage': dosage,
       'instructions': _normalizedInstructions,
-      'scheduleTimes': _normalizedTimes,
+      if (schedulesJson.isNotEmpty)
+        'schedules': schedulesJson
+      else
+        'scheduleTimes': _normalizedTimes,
       'daysOfWeek': _apiDaysOfWeek,
       'startDate': _startUtcIso,
       'endDate': _endUtcIso,
@@ -150,13 +201,17 @@ class MedicineModel extends Medicine {
   }
 
   Map<String, dynamic> toJson() {
+    final schedulesJson = _normalizedSchedulesJson;
     return {
       if (id.isNotEmpty && !id.startsWith('temp_') && id.length >= 5) 'id': id,
       'patientId': patientId,
       'name': name,
       'dosage': dosage,
       'instructions': _normalizedInstructions,
-      'scheduleTimes': _normalizedTimes,
+      if (schedulesJson.isNotEmpty)
+        'schedules': schedulesJson
+      else
+        'scheduleTimes': _normalizedTimes,
       'daysOfWeek': _apiDaysOfWeek,
       'startDate': _startUtcIso,
       'endDate': _endUtcIso,
@@ -173,6 +228,7 @@ class MedicineModel extends Medicine {
     String? instructions,
     bool clearInstructions = false,
     List<String>? scheduleTimes,
+    List<MedicineSchedule>? schedules,
     List<int>? daysOfWeek,
     DateTime? startDate,
     DateTime? endDate,
@@ -188,6 +244,7 @@ class MedicineModel extends Medicine {
           ? null
           : (instructions ?? this.instructions),
       scheduleTimes: scheduleTimes ?? this.scheduleTimes,
+      schedules: schedules ?? this.schedules,
       daysOfWeek: daysOfWeek ?? this.daysOfWeek,
       startDate: startDate ?? this.startDate,
       endDate: clearEndDate ? null : (endDate ?? this.endDate),

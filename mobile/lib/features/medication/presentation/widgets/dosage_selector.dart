@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 
 class DosageUnitOption {
   final String label;
@@ -206,11 +207,10 @@ class _DosageSelectorState extends State<DosageSelector> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      showDragHandle: true,
       builder: (sheetContext) {
+        final sheetTheme = Theme.of(sheetContext);
+        final sheetColorScheme = sheetTheme.colorScheme;
         return SafeArea(
           child: DraggableScrollableSheet(
             initialChildSize: 0.65,
@@ -220,25 +220,14 @@ class _DosageSelectorState extends State<DosageSelector> {
             builder: (context, scrollController) {
               return Column(
                 children: [
-                  const SizedBox(height: 12),
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
                     child: Row(
                       children: [
                         Text(
                           'Ölçü Birimi Seçin',
-                          style: TextStyle(
-                            fontSize: 18,
+                          style: sheetTheme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: Colors.black87,
                           ),
                         ),
                       ],
@@ -261,34 +250,31 @@ class _DosageSelectorState extends State<DosageSelector> {
                               decoration: BoxDecoration(
                                 color: isSelected
                                     ? primaryColor.withValues(alpha: 0.12)
-                                    : Colors.grey.shade100,
-                                borderRadius: BorderRadius.circular(12),
+                                    : sheetColorScheme.surfaceContainerLow,
+                                borderRadius: AppRadius.md,
                               ),
                               child: Icon(
                                 option.icon,
                                 color: isSelected
                                     ? primaryColor
-                                    : Colors.black54,
+                                    : sheetColorScheme.onSurfaceVariant,
                               ),
                             ),
                             title: Text(
                               option.label,
-                              style: TextStyle(
+                              style: sheetTheme.textTheme.bodyMedium?.copyWith(
                                 fontWeight: isSelected
                                     ? FontWeight.bold
                                     : FontWeight.w500,
                                 color: isSelected
                                     ? primaryColor
-                                    : Colors.black87,
+                                    : sheetColorScheme.onSurface,
                               ),
                             ),
                             subtitle: option.description != null
                                 ? Text(
                                     option.description!,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Colors.grey.shade600,
-                                    ),
+                                    style: sheetTheme.textTheme.bodySmall,
                                   )
                                 : null,
                             trailing: isSelected
@@ -309,33 +295,30 @@ class _DosageSelectorState extends State<DosageSelector> {
                             decoration: BoxDecoration(
                               color: widget.isCustomUnit
                                   ? primaryColor.withValues(alpha: 0.12)
-                                  : Colors.grey.shade100,
-                              borderRadius: BorderRadius.circular(12),
+                                  : sheetColorScheme.surfaceContainerLow,
+                              borderRadius: AppRadius.md,
                             ),
                             child: Icon(
                               Icons.edit_outlined,
                               color: widget.isCustomUnit
                                   ? primaryColor
-                                  : Colors.black54,
+                                  : sheetColorScheme.onSurfaceVariant,
                             ),
                           ),
                           title: Text(
                             'Diğer (Elle gir)',
-                            style: TextStyle(
+                            style: sheetTheme.textTheme.bodyMedium?.copyWith(
                               fontWeight: widget.isCustomUnit
                                   ? FontWeight.bold
                                   : FontWeight.w500,
                               color: widget.isCustomUnit
                                   ? primaryColor
-                                  : Colors.black87,
+                                  : sheetColorScheme.onSurface,
                             ),
                           ),
                           subtitle: Text(
                             'Listede olmayan bir ölçü yazın',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey.shade600,
-                            ),
+                            style: sheetTheme.textTheme.bodySmall,
                           ),
                           trailing: widget.isCustomUnit
                               ? Icon(Icons.check_circle, color: primaryColor)
@@ -389,24 +372,10 @@ class _DosageSelectorState extends State<DosageSelector> {
                   }
                   return null;
                 },
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'Miktar',
                   hintText: 'Örn: 1',
-                  prefixIcon: Icon(Icons.science, color: primaryColor),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: primaryColor, width: 2),
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
+                  prefixIcon: Icon(Icons.science),
                 ),
               ),
             ),
@@ -415,43 +384,22 @@ class _DosageSelectorState extends State<DosageSelector> {
               flex: 3,
               child: InkWell(
                 onTap: _openUnitPicker,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppRadius.lg,
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: 'Birim',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 16,
+                    suffixIcon: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: primaryColor,
                     ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          displayUnit,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            color: Colors.black87,
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        color: primaryColor,
-                      ),
-                    ],
+                  child: Text(
+                    displayUnit,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                   ),
                 ),
               ),
@@ -466,11 +414,6 @@ class _DosageSelectorState extends State<DosageSelector> {
             return ActionChip(
               label: Text(preset),
               visualDensity: VisualDensity.compact,
-              backgroundColor: Colors.white,
-              side: BorderSide(color: Colors.grey.shade300),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
               onPressed: () {
                 widget.amountController.text = preset;
                 widget.amountController.selection = TextSelection.fromPosition(
@@ -491,23 +434,9 @@ class _DosageSelectorState extends State<DosageSelector> {
               }
               return null;
             },
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               labelText: 'Özel Birim (Örn: Ampul, Şase)',
-              prefixIcon: Icon(Icons.edit_outlined, color: primaryColor),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: primaryColor, width: 2),
-              ),
-              filled: true,
-              fillColor: Colors.white,
+              prefixIcon: Icon(Icons.edit_outlined),
             ),
           ),
         ],

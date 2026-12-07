@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/services/permission_service.dart';
+import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/widgets/image_preview_dialog.dart';
 import '../../../../core/widgets/profile_picture_options_sheet.dart';
 import '../../../../core/widgets/profile_picture_widget.dart';
 import '../bloc/auth_bloc.dart';
@@ -54,9 +56,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
       context,
       hasPhoto: hasPhoto,
     );
-    if (action == null) return;
+    if (action == null || !context.mounted) return;
 
     switch (action) {
+      case ProfilePictureAction.view:
+        final avatarFile = cubit.state.selectedAvatarFile;
+        if (avatarFile != null) {
+          await ImagePreviewDialog.show(
+            context,
+            imageSource: avatarFile.path,
+            isLocalFile: true,
+          );
+        }
+        break;
       case ProfilePictureAction.camera:
         await cubit.pickAvatar(ImageSource.camera);
         break;
@@ -76,25 +88,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
   ) async {
     if (!_formKey.currentState!.validate()) return;
 
-    String? avatarUrl;
+    String? profilePhotoUrl;
     if (registerState.selectedAvatarFile != null) {
-      avatarUrl = await registerCubit.uploadAvatarIfSelected();
-      if (avatarUrl == null) {
+      profilePhotoUrl = await registerCubit.uploadAvatarIfSelected();
+      if (profilePhotoUrl == null) {
         return;
       }
     }
 
     if (!context.mounted) return;
     context.read<AuthBloc>().add(
-          AuthRegisterRequested(
-            fullName: _fullNameController.text,
-            email: _emailController.text,
-            password: _passwordController.text,
-            phone: _phoneController.text,
-            role: registerState.selectedRole == 'patient' ? 0 : 1,
-            avatarUrl: avatarUrl,
-          ),
-        );
+      AuthRegisterRequested(
+        fullName: _fullNameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+        phone: _phoneController.text,
+        role: registerState.selectedRole == 'patient' ? 0 : 1,
+        profilePhotoUrl: profilePhotoUrl,
+      ),
+    );
   }
 
   void _showPermissionDialog(BuildContext context, String type) {
@@ -149,30 +161,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
               }
             }
           } else if (state is AuthError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  state.message,
-                  style: TextStyle(color: theme.colorScheme.onError),
-                ),
-                backgroundColor: theme.colorScheme.error,
-              ),
-            );
+            AppSnackBar.showError(context, state.message);
           }
         },
         builder: (context, authState) {
           return BlocConsumer<RegisterCubit, RegisterState>(
             listener: (context, registerState) {
               if (registerState.errorMessage != null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      registerState.errorMessage!,
-                      style: TextStyle(color: theme.colorScheme.onError),
-                    ),
-                    backgroundColor: theme.colorScheme.error,
-                  ),
-                );
+                AppSnackBar.showError(context, registerState.errorMessage!);
               }
               if (registerState.permissionDeniedType != null) {
                 _showPermissionDialog(
@@ -197,151 +193,156 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   onBack: () => _goToLogin(context),
                   isBackEnabled: !isBusy,
                   child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 8),
-                      Center(
-                        child: Column(
-                          children: [
-                            ProfilePictureWidget(
-                              imageFile: registerState.selectedAvatarFile,
-                              size: 100,
-                              showAddBadge:
-                                  registerState.selectedAvatarFile == null,
-                              isLoading: registerState.isLoading,
-                              onTap: () => _onAvatarTap(
-                                context,
-                                registerCubit,
-                                registerState.selectedAvatarFile != null,
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 8),
+                        Center(
+                          child: Column(
+                            children: [
+                              ProfilePictureWidget(
+                                imageFile: registerState.selectedAvatarFile,
+                                size: 100,
+                                showAddBadge:
+                                    registerState.selectedAvatarFile == null,
+                                isLoading: registerState.isLoading,
+                                onTap: () => _onAvatarTap(
+                                  context,
+                                  registerCubit,
+                                  registerState.selectedAvatarFile != null,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              registerState.selectedAvatarFile == null
-                                  ? 'Profil Fotoğrafı Ekle (İsteğe Bağlı)'
-                                  : 'Fotoğrafı Değiştir',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w500,
+                              const SizedBox(height: 8),
+                              Text(
+                                registerState.selectedAvatarFile == null
+                                    ? 'Profil Fotoğrafı Ekle (İsteğe Bağlı)'
+                                    : 'Fotoğrafı Değiştir',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      AppTextField(
-                        label: 'Ad Soyad',
-                        icon: Icons.person_outline,
-                        controller: _fullNameController,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Lütfen ad ve soyadınızı giriniz';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      AppTextField(
-                        label: 'E-posta',
-                        icon: Icons.email_outlined,
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Bu alan boş bırakılamaz';
-                          }
-                          if (!RegExp(
-                            r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
-                          ).hasMatch(value)) {
-                            return 'Geçerli bir e-posta adresi giriniz';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      AppTextField(
-                        label: 'Şifre',
-                        icon: Icons.lock_outline,
-                        controller: _passwordController,
-                        obscureText: true,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Şifre alanı boş bırakılamaz';
-                          }
-                          if (value.length < 6) {
-                            return 'Şifre en az 6 karakter olmalıdır';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      AppTextField(
-                        label: 'Telefon',
-                        icon: Icons.phone_outlined,
-                        controller: _phoneController,
-                        keyboardType: TextInputType.phone,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Telefon alanı boş bırakılamaz';
-                          }
-                          if (!RegExp(r'^(?:\+90|0)?\d{10}$').hasMatch(value)) {
-                            return 'Geçerli bir Türkiye telefon numarası giriniz';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      _buildRoleSelector(
-                        theme,
-                        registerState.selectedRole,
-                        registerCubit,
-                      ),
-                      const SizedBox(height: 32),
-                      ElevatedButton(
-                        onPressed: isBusy
-                            ? null
-                            : () => _onSubmit(
+                        const SizedBox(height: 20),
+                        AppTextField(
+                          label: 'Ad Soyad',
+                          icon: Icons.person_outline,
+                          controller: _fullNameController,
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Lütfen ad ve soyadınızı giriniz';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        AppTextField(
+                          label: 'E-posta',
+                          icon: Icons.email_outlined,
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Bu alan boş bırakılamaz';
+                            }
+                            if (!RegExp(
+                              r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
+                            ).hasMatch(value)) {
+                              return 'Geçerli bir e-posta adresi giriniz';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        AppTextField(
+                          label: 'Şifre',
+                          icon: Icons.lock_outline,
+                          controller: _passwordController,
+                          obscureText: true,
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Şifre alanı boş bırakılamaz';
+                            }
+                            if (value.length < 6) {
+                              return 'Şifre en az 6 karakter olmalıdır';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        AppTextField(
+                          label: 'Telefon',
+                          icon: Icons.phone_outlined,
+                          controller: _phoneController,
+                          keyboardType: TextInputType.phone,
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Telefon alanı boş bırakılamaz';
+                            }
+                            if (!RegExp(
+                              r'^(?:\+90|0)?\d{10}$',
+                            ).hasMatch(value)) {
+                              return 'Geçerli bir Türkiye telefon numarası giriniz';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        _buildRoleSelector(
+                          theme,
+                          registerState.selectedRole,
+                          registerCubit,
+                        ),
+                        const SizedBox(height: 32),
+                        ElevatedButton(
+                          onPressed: isBusy
+                              ? null
+                              : () => _onSubmit(
                                   context,
                                   registerCubit,
                                   registerState,
                                 ),
-                        child: isBusy
-                            ? const SizedBox(
-                                width: 24,
-                                height: 24,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('Kayıt Ol'),
-                      ),
-                      const SizedBox(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Zaten hesabınız var mı?',
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: isBusy ? null : () => _goToLogin(context),
-                            child: Text(
-                              'Giriş Yap',
+                          child: isBusy
+                              ? const SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Kayıt Ol'),
+                        ),
+                        const SizedBox(height: 24),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Zaten hesabınız var mı?',
                               style: theme.textTheme.bodyLarge?.copyWith(
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                            TextButton(
+                              onPressed: isBusy
+                                  ? null
+                                  : () => _goToLogin(context),
+                              child: Text(
+                                'Giriş Yap',
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
               );
             },
           );
@@ -429,7 +430,7 @@ class _RoleCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Text(icon, style: const TextStyle(fontSize: 36)),
+            Text(icon, style: theme.textTheme.displayLarge?.copyWith(fontSize: 36)),
             const SizedBox(height: 6),
             Text(
               title,

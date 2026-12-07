@@ -13,13 +13,12 @@ class FollowedPatientModel extends FollowedPatient {
     return FollowedPatientModel(
       patientId: (json['patientId'] ?? json['patient_id'] ?? '').toString(),
       fullName: (json['fullName'] ?? json['full_name'] ?? '').toString(),
-      isPrimaryAdmin: json['isPrimaryAdmin'] ?? json['is_primary_admin'] ?? false,
-      joinedAt: DateTime.parse((json['joinedAt'] ?? json['joined_at']).toString()),
-      profilePhotoUrl: (json['profilePhotoUrl'] ??
-              json['profile_photo_url'] ??
-              json['avatarUrl'] ??
-              json['avatar_url'])
-          ?.toString(),
+      isPrimaryAdmin:
+          json['isPrimaryAdmin'] ?? json['is_primary_admin'] ?? false,
+      joinedAt: DateTime.parse(
+        (json['joinedAt'] ?? json['joined_at']).toString(),
+      ),
+      profilePhotoUrl: (json['profilePhotoUrl'])?.toString(),
     );
   }
 

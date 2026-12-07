@@ -1,7 +1,8 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
 import 'app_cached_image.dart';
 
 /// Shared circular profile picture widget used across auth and profile screens.
@@ -86,15 +87,15 @@ class ProfilePictureWidget extends StatelessWidget {
                 height: size,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.black.withValues(alpha: 0.45),
+                  color: theme.appColors.overlaySurface,
                 ),
-                child: const Center(
+                child: Center(
                   child: SizedBox(
                     width: 28,
                     height: 28,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.5,
-                      color: Colors.white,
+                      color: theme.appColors.onOverlay,
                     ),
                   ),
                 ),
@@ -115,7 +116,7 @@ class ProfilePictureWidget extends StatelessWidget {
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.15),
+                        color: theme.appColors.softShadow,
                         blurRadius: 4,
                         offset: const Offset(0, 2),
                       ),

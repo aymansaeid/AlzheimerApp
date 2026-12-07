@@ -5,7 +5,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:mobile/core/cache/app_image_cache_manager.dart';
 import 'package:mobile/core/di/injection.dart';
-import 'package:mobile/core/errors/exceptions.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 import 'package:mobile/core/errors/failures.dart';
 import 'package:mobile/features/auth/data/models/refresh_token_response.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_bloc.dart';
@@ -38,8 +38,9 @@ class ProfileRepositoryImpl implements ProfileRepository {
       if (user.email != null || user.fullName != null) {
         final currentToken = await _secureStorage.read(key: 'jwt_token');
         if (currentToken != null && currentToken.isNotEmpty) {
-          final refreshResult =
-              await _remoteDataSource.refreshMyToken(currentToken);
+          final refreshResult = await _remoteDataSource.refreshMyToken(
+            currentToken,
+          );
           if (refreshResult != null) {
             await syncRefreshedSession(
               response: refreshResult,
@@ -60,10 +61,14 @@ class ProfileRepositoryImpl implements ProfileRepository {
       }
 
       return Right(updatedUser);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'ProfileRepositoryImpl.updateProfile',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -96,29 +101,37 @@ class ProfileRepositoryImpl implements ProfileRepository {
       }
 
       return Right(downloadUrl);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'ProfileRepositoryImpl.addProfilePicture',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
   @override
   Future<Either<Failure, void>> removeProfilePicture(
-    String currentAvatarUrl,
+    String currentProfilePhotoUrl,
   ) async {
     try {
-      await _fileStorageRepository.deleteFile(currentAvatarUrl);
+      await _fileStorageRepository.deleteFile(currentProfilePhotoUrl);
       await _remoteDataSource.updateProfile(
         const ProfileUpdateEntity(profilePhotoUrl: ''),
       );
       await _secureStorage.delete(key: 'user_avatar_url');
-      await AppImageCacheManager.evictUrl(currentAvatarUrl);
+      await AppImageCacheManager.evictUrl(currentProfilePhotoUrl);
       return const Right(null);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'ProfileRepositoryImpl.removeProfilePicture',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 }

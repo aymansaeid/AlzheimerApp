@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../domain/entities/care_team_member.dart';
 import '../../../caregiver/domain/entities/followed_patient.dart';
@@ -52,8 +52,7 @@ class PatientSectionCard extends StatelessWidget {
                   size: 64,
                   imageUrl: patient.profilePhotoUrl,
                   backgroundColor: theme.colorScheme.primaryContainer,
-                  textStyle: TextStyle(
-                    fontSize: 24,
+                  textStyle: theme.textTheme.headlineLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: theme.colorScheme.onPrimaryContainer,
                   ),

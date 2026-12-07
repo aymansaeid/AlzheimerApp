@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
+import '../../../../core/errors/error_handler.dart';
 import '../../../../core/errors/failures.dart';
 import '../../domain/entities/care_team_member.dart';
 import '../../domain/repositories/care_network_repository.dart';
@@ -25,8 +26,14 @@ class CareNetworkRepositoryImpl implements CareNetworkRepository {
     try {
       final team = await remoteDataSource.getCareTeam(patientId);
       return Right(team);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'CareNetworkRepositoryImpl.getCareTeam',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -35,8 +42,14 @@ class CareNetworkRepositoryImpl implements CareNetworkRepository {
     try {
       final code = await remoteDataSource.generateInvite(patientId);
       return Right(code);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'CareNetworkRepositoryImpl.generateInvite',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -45,8 +58,14 @@ class CareNetworkRepositoryImpl implements CareNetworkRepository {
     try {
       await remoteDataSource.removeTeamMember(patientId, followerId);
       return const Right(null);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'CareNetworkRepositoryImpl.removeTeamMember',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -56,8 +75,14 @@ class CareNetworkRepositoryImpl implements CareNetworkRepository {
       await remoteDataSource.leaveTeam(patientId);
       _onNetworkChangedController.add(null);
       return const Right(null);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'CareNetworkRepositoryImpl.leaveTeam',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -67,8 +92,14 @@ class CareNetworkRepositoryImpl implements CareNetworkRepository {
       await remoteDataSource.transferAdminRights(patientId, newAdminId);
       _onAdminTransferredController.add(patientId);
       return const Right(null);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'CareNetworkRepositoryImpl.transferAdminRights',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 }

@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/widgets/section_title.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
@@ -31,9 +33,6 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 0,
-      ),
       body: SafeArea(
         child: BlocConsumer<DashboardBloc, DashboardState>(
           listener: (context, state) {
@@ -284,7 +283,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                       ),
                       child: Text(
                         '$alertCount',
-                        style: TextStyle(
+                        style: theme.textTheme.labelSmall?.copyWith(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                           color: theme.colorScheme.onError,
@@ -440,7 +439,9 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                   minHeight: 12,
                   backgroundColor: theme.colorScheme.primaryContainer,
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    progress == 1.0 ? Colors.green : theme.colorScheme.primary,
+                    progress == 1.0
+                        ? theme.appColors.success
+                        : theme.colorScheme.primary,
                   ),
                 ),
               ),
@@ -448,16 +449,16 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
               if (progress == 1.0)
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.check_circle_outline_rounded,
-                      color: Colors.green,
+                      color: theme.appColors.success,
                       size: 16,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       'Harika! Bugünkü tüm ilaçlar alındı.',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.green,
+                        color: theme.appColors.success,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -539,36 +540,14 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
   }
 
   Widget _buildErrorView(ThemeData theme, String errorMessage) {
-    return Padding(
+    return AppErrorView(
+      message: errorMessage,
       padding: const EdgeInsets.symmetric(vertical: 60.0),
-      child: Center(
-        child: Column(
-          children: [
-            Icon(
-              Icons.error_outline_rounded,
-              size: 48,
-              color: theme.colorScheme.error,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              errorMessage,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.error,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () {
-                context.read<DashboardBloc>().add(
-                  LoadDashboard(_selectedPatientId),
-                );
-              },
-              child: const Text('Tekrar Dene'),
-            ),
-          ],
-        ),
-      ),
+      onRetry: () {
+        context.read<DashboardBloc>().add(
+          LoadDashboard(_selectedPatientId),
+        );
+      },
     );
   }
 }

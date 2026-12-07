@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/features/auth/domain/entities/user.dart';
 
@@ -32,8 +32,9 @@ class ProfileInfoCard extends StatelessWidget {
               _ProfileInfoTile(
                 icon: Icons.person_outline_rounded,
                 title: 'Kullanıcı Rolü',
-                subtitle:
-                    user.role == 'patient' ? 'Hasta Hesabı' : 'Takipçi Hesabı',
+                subtitle: user.role == 'patient'
+                    ? 'Hasta Hesabı'
+                    : 'Takipçi Hesabı',
               ),
               const Divider(height: 1, indent: 56),
               _ProfileInfoTile(

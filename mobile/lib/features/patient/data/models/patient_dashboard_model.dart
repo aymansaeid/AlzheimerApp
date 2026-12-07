@@ -11,29 +11,29 @@ class PatientDashboardModel extends PatientDashboard {
   });
 
   factory PatientDashboardModel.fromJson(Map<String, dynamic> json) {
-    final todayMedicinesJson = json['todayMedicines'] ?? json['today_medicines'];
+    final todayMedicinesJson =
+        json['todayMedicines'] ?? json['today_medicines'];
     final lovedOnesJson = json['lovedOnes'] ?? json['loved_ones'];
 
     final medicinesList = todayMedicinesJson is List
         ? todayMedicinesJson
-            .map((e) => MedicineLogModel.fromJson(e as Map<String, dynamic>))
-            .toList()
+              .map((e) => MedicineLogModel.fromJson(e as Map<String, dynamic>))
+              .toList()
         : <MedicineLogModel>[];
 
     final lovedOnesList = lovedOnesJson is List
         ? lovedOnesJson
-            .map((e) => DashboardLovedOneModel.fromJson(e as Map<String, dynamic>))
-            .toList()
+              .map(
+                (e) =>
+                    DashboardLovedOneModel.fromJson(e as Map<String, dynamic>),
+              )
+              .toList()
         : <DashboardLovedOneModel>[];
 
     return PatientDashboardModel(
-      patientName: (json['patientName'] ?? json['patient_name'] ?? '').toString(),
-      profilePhotoUrl: (json['profilePhotoUrl'] ??
-              json['profile_photo_url'] ??
-              json['patientProfilePhotoUrl'] ??
-              json['avatarUrl'] ??
-              json['avatar_url'])
-          ?.toString(),
+      patientName: (json['patientName'] ?? json['patient_name'] ?? '')
+          .toString(),
+      profilePhotoUrl: (json['profilePhotoUrl'])?.toString(),
       todayMedicines: medicinesList,
       lovedOnes: lovedOnesList,
     );
@@ -44,7 +44,9 @@ class PatientDashboardModel extends PatientDashboard {
       'patientName': patientName,
       'profilePhotoUrl': profilePhotoUrl,
       'todayMedicines': todayMedicines.map((e) => e.toJson()).toList(),
-      'lovedOnes': lovedOnes.map((e) => (e as DashboardLovedOneModel).toJson()).toList(),
+      'lovedOnes': lovedOnes
+          .map((e) => (e as DashboardLovedOneModel).toJson())
+          .toList(),
     };
   }
 }

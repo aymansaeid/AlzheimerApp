@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/core/widgets/app_snack_bar.dart';
 import 'package:mobile/core/widgets/app_text_field.dart';
 import 'package:mobile/core/widgets/profile_picture_widget.dart';
 import 'package:mobile/features/auth/domain/entities/user.dart';
@@ -72,6 +73,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   void _onSave(BuildContext context, User user) {
+    final profileState = context.read<ProfileBloc>().state;
+    if (profileState.isAvatarLoading || profileState.isUpdatingProfile) return;
+
     if (!_formKey.currentState!.validate()) return;
 
     final newFullName = _fullNameController.text.trim();
@@ -89,9 +93,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         !emailChanged &&
         !phoneChanged &&
         !passwordChanged) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Herhangi bir değişiklik yapılmadı.')),
-      );
+      AppSnackBar.showInfo(context, 'Herhangi bir değişiklik yapılmadı.');
       return;
     }
 
@@ -116,79 +118,81 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     return BlocProvider(
       create: (_) => getIt<ProfileBloc>(),
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Profili Düzenle'),
-          centerTitle: true,
-          backgroundColor: theme.colorScheme.surface,
-          surfaceTintColor: Colors.transparent,
-        ),
-        body: BlocBuilder<AuthBloc, AuthState>(
-          builder: (context, authState) {
-            if (authState is! AuthAuthenticated) {
-              return const Center(
-                child: Text('Kullanıcı bilgisi bulunamadı.'),
-              );
-            }
+      child: BlocConsumer<ProfileBloc, ProfileState>(
+        listener: (context, profileState) {
+          if (profileState.updatedProfilePhotoUrl != null) {
+            context.read<AuthBloc>().add(
+              AuthProfilePhotoUpdated(
+                profileState.updatedProfilePhotoUrl,
+              ),
+            );
+          } else if (profileState.avatarRemoved) {
+            context.read<AuthBloc>().add(
+              const AuthProfilePhotoUpdated(null),
+            );
+          }
 
-            final user = authState.user;
+          if (profileState.updatedProfile != null) {
+            final updated = profileState.updatedProfile!;
+            context.read<AuthBloc>().add(
+              AuthUserProfileUpdated(
+                fullName: updated.fullName,
+                email: updated.email,
+                phone: updated.phone,
+              ),
+            );
+            AppSnackBar.showSuccess(
+              context,
+              'Profil bilgileri güncellendi.',
+            );
+            Navigator.of(context).pop(true);
+          }
 
-            return BlocConsumer<ProfileBloc, ProfileState>(
-              listener: (context, profileState) {
-                if (profileState.updatedAvatarUrl != null) {
-                  context.read<AuthBloc>().add(
-                    AuthUserAvatarUpdated(profileState.updatedAvatarUrl),
-                  );
-                } else if (profileState.avatarRemoved) {
-                  context.read<AuthBloc>().add(
-                    const AuthUserAvatarUpdated(null),
-                  );
-                }
+          if (profileState.errorMessage != null) {
+            AppSnackBar.showError(context, profileState.errorMessage!);
+          }
 
-                if (profileState.updatedProfile != null) {
-                  final updated = profileState.updatedProfile!;
-                  context.read<AuthBloc>().add(
-                    AuthUserProfileUpdated(
-                      fullName: updated.fullName,
-                      email: updated.email,
-                      phone: updated.phone,
-                    ),
-                  );
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Profil bilgileri güncellendi.'),
-                    ),
-                  );
-                  Navigator.of(context).pop(true);
-                }
+          if (profileState.permissionDeniedType != null) {
+            showProfilePermissionDialog(
+              context,
+              profileState.permissionDeniedType!,
+            );
+            context.read<ProfileBloc>().add(
+              const ProfilePermissionWarningCleared(),
+            );
+          }
+        },
+        builder: (context, profileState) {
+          final isAvatarBusy = profileState.isAvatarLoading;
 
-                if (profileState.errorMessage != null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        profileState.errorMessage!,
-                        style: TextStyle(color: theme.colorScheme.onError),
-                      ),
-                      backgroundColor: theme.colorScheme.error,
-                    ),
-                  );
-                }
+          return PopScope(
+            canPop: !isAvatarBusy,
+            child: Scaffold(
+              appBar: AppBar(
+                leading: IconButton(
+                  icon: const BackButtonIcon(),
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: isAvatarBusy
+                      ? null
+                      : () => Navigator.of(context).maybePop(),
+                ),
+                title: const Text('Profili Düzenle'),
+                centerTitle: true,
+              ),
+              body: BlocBuilder<AuthBloc, AuthState>(
+                builder: (context, authState) {
+                  if (authState is! AuthAuthenticated) {
+                    return const Center(
+                      child: Text('Kullanıcı bilgisi bulunamadı.'),
+                    );
+                  }
 
-                if (profileState.permissionDeniedType != null) {
-                  showProfilePermissionDialog(
-                    context,
-                    profileState.permissionDeniedType!,
-                  );
-                  context.read<ProfileBloc>().add(
-                    const ProfilePermissionWarningCleared(),
-                  );
-                }
-              },
-              builder: (context, profileState) {
-                final hasPhoto =
-                    user.avatarUrl != null && user.avatarUrl!.isNotEmpty;
+                  final user = authState.user;
+                  final hasPhoto =
+                      user.profilePhotoUrl != null &&
+                      user.profilePhotoUrl!.isNotEmpty;
 
-                return SingleChildScrollView(
+                  return SingleChildScrollView(
                   padding: const EdgeInsets.all(24),
                   child: Form(
                     key: _formKey,
@@ -197,7 +201,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       children: [
                         Center(
                           child: ProfilePictureWidget(
-                            imageUrl: user.avatarUrl,
+                            imageUrl: user.profilePhotoUrl,
                             initials: _getInitials(user.fullName),
                             size: 110,
                             showAddBadge: !hasPhoto,
@@ -205,7 +209,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             onTap: () => handleProfileAvatarTap(
                               context,
                               userId: user.id,
-                              currentAvatarUrl: user.avatarUrl,
+                              currentProfilePhotoUrl: user.profilePhotoUrl,
                             ),
                           ),
                         ),
@@ -289,9 +293,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ),
                         const SizedBox(height: 32),
                         ElevatedButton(
-                          onPressed: profileState.isUpdatingProfile
-                              ? null
-                              : () => _onSave(context, user),
+                          onPressed:
+                              (profileState.isUpdatingProfile || isAvatarBusy)
+                                  ? null
+                                  : () => _onSave(context, user),
                           style: ElevatedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(
@@ -312,10 +317,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                   ),
                 );
-              },
-            );
-          },
-        ),
+                },
+              ),
+            ),
+          );
+        },
       ),
     );
   }

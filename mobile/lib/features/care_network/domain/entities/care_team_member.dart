@@ -7,7 +7,7 @@ class CareTeamMember extends Equatable {
   final DateTime joinedAt;
   final String? email;
   final String? phoneNumber;
-  final String? avatarUrl;
+  final String? profilePhotoUrl;
   final String? relationshipType;
 
   const CareTeamMember({
@@ -17,7 +17,7 @@ class CareTeamMember extends Equatable {
     required this.joinedAt,
     this.email,
     this.phoneNumber,
-    this.avatarUrl,
+    this.profilePhotoUrl,
     this.relationshipType,
   });
 
@@ -29,7 +29,7 @@ class CareTeamMember extends Equatable {
     joinedAt,
     email,
     phoneNumber,
-    avatarUrl,
+    profilePhotoUrl,
     relationshipType,
   ];
 }

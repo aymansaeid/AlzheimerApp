@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_event.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
@@ -32,13 +34,9 @@ class PatientSetupScreen extends StatelessWidget {
           if (state is PatientSetupHasAdminInitial) {
             context.goNamed('patient_home');
           } else if (state is PatientSetupHasAdminRefreshed) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Takipçiniz başarıyla bağlandı! Ana sayfaya yönlendiriliyorsunuz...',
-                ),
-                backgroundColor: Colors.green,
-              ),
+            AppSnackBar.showSuccess(
+              context,
+              'Takipçiniz başarıyla bağlandı! Ana sayfaya yönlendiriliyorsunuz...',
             );
             Future.delayed(const Duration(seconds: 1), () {
               if (context.mounted) {
@@ -46,12 +44,7 @@ class PatientSetupScreen extends StatelessWidget {
               }
             });
           } else if (state is PatientSetupError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: theme.colorScheme.error,
-              ),
-            );
+            AppSnackBar.showError(context, state.message);
           }
         },
         builder: (context, state) {
@@ -79,8 +72,13 @@ class PatientSetupScreen extends StatelessWidget {
                           color: theme.colorScheme.primaryContainer,
                           shape: BoxShape.circle,
                         ),
-                        child: const Center(
-                          child: Text('👴', style: TextStyle(fontSize: 40)),
+                        child: Center(
+                          child: Text(
+                            '👴',
+                            style: theme.textTheme.displayLarge?.copyWith(
+                              fontSize: 40,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -128,13 +126,10 @@ class PatientSetupScreen extends StatelessWidget {
                               Clipboard.setData(
                                 ClipboardData(text: invite.inviteCode),
                               );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Davet kodu panoya kopyalandı!',
-                                  ),
-                                  duration: Duration(seconds: 2),
-                                ),
+                              AppSnackBar.showInfo(
+                                context,
+                                'Davet kodu panoya kopyalandı!',
+                                duration: const Duration(seconds: 2),
                               );
                             },
                             child: Container(
@@ -194,37 +189,17 @@ class PatientSetupScreen extends StatelessWidget {
                           RefreshAdminStatus(patientId),
                         );
                       },
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
                       icon: const Icon(Icons.refresh),
-                      label: const Text(
-                        'Bağlandım / Kontrol Et',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      label: const Text('Bağlandım / Kontrol Et'),
                     ),
-                    SizedBox(height: 16),
+                    const SizedBox(height: 16),
                     ElevatedButton.icon(
                       onPressed: () {
                         context.read<AuthBloc>().add(
                           AuthLogoutRequested(),
                         );
                       },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.colorScheme.error,
-                        foregroundColor: theme.colorScheme.onError,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        elevation: 0,
-                      ),
+                      style: AppButtonStyles.destructiveElevated(context),
                       icon: const Icon(Icons.logout_rounded),
                       label: const Text('Çıkış Yap'),
                     ),

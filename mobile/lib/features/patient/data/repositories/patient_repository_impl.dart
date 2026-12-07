@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:injectable/injectable.dart';
-import 'package:mobile/core/errors/exceptions.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 import 'package:mobile/core/errors/failures.dart';
 import '../../domain/entities/patient_dashboard.dart';
 import '../../domain/repositories/patient_repository.dart';
@@ -17,10 +17,14 @@ class PatientRepositoryImpl implements PatientRepository {
     try {
       final model = await remoteDataSource.getPatientDashboard();
       return Right(model);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'PatientRepositoryImpl.getPatientDashboard',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 }

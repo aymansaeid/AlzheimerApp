@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:dartz/dartz.dart';
 import 'package:injectable/injectable.dart';
-import '../../../../core/errors/exceptions.dart';
+import '../../../../core/errors/error_handler.dart';
 import '../../../../core/errors/failures.dart';
 import '../../domain/entities/alert_entity.dart';
 import '../../domain/repositories/alert_repository.dart';
@@ -25,10 +25,14 @@ class AlertRepositoryImpl implements AlertRepository {
     try {
       final alerts = await remoteDataSource.getPatientAlerts(patientId);
       return Right(alerts);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AlertRepositoryImpl.getPatientAlerts',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -38,10 +42,14 @@ class AlertRepositoryImpl implements AlertRepository {
       await remoteDataSource.markAlertAsRead(alertId);
       _alertsChangedController.add(alertId);
       return const Right(unit);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AlertRepositoryImpl.markAlertAsRead',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -51,10 +59,14 @@ class AlertRepositoryImpl implements AlertRepository {
       final marked = await remoteDataSource.markAllAlertsAsRead(patientId);
       _alertsChangedController.add('bulk');
       return Right(marked);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AlertRepositoryImpl.markAllAlertsAsRead',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -64,10 +76,14 @@ class AlertRepositoryImpl implements AlertRepository {
       await remoteDataSource.deleteAlert(alertId);
       _alertsChangedController.add('deleted:$alertId');
       return const Right(unit);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AlertRepositoryImpl.deleteAlert',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -77,10 +93,14 @@ class AlertRepositoryImpl implements AlertRepository {
       final deleted = await remoteDataSource.deleteAllAlerts(patientId);
       _alertsChangedController.add('deleted_all');
       return Right(deleted);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AlertRepositoryImpl.deleteAllAlerts',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -97,10 +117,14 @@ class AlertRepositoryImpl implements AlertRepository {
         message: message,
       );
       return const Right(unit);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AlertRepositoryImpl.triggerEmergencyAlert',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 }

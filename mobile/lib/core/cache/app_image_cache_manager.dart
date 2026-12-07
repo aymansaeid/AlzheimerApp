@@ -26,21 +26,21 @@ class AppImageCacheManager extends CacheManager with ImageCacheManager {
 
   static final AppImageCacheManager instance = AppImageCacheManager._();
 
-  static final Map<String, String> _knownAvatarUrls = {};
+  static final Map<String, String> _knownProfilePhotoUrls = {};
 
   /// Tracks the latest avatar URL seen for [ownerId]. When an existing user's
-  /// avatar URL changes or is removed, immediately evicts the obsolete URL
+  /// profile photo URL changes or is removed, immediately evicts the obsolete URL
   /// from disk and memory cache and returns it (mainly for testing).
-  static String? trackAvatarUrl(
+  static String? trackProfilePhotoUrl(
     String? ownerId,
-    String? avatarUrl, {
+    String? profilePhotoUrl, {
     @visibleForTesting bool triggerEvict = true,
   }) {
     final id = ownerId?.trim();
     if (id == null || id.isEmpty) return null;
 
-    final nextUrl = avatarUrl?.trim() ?? '';
-    final previousUrl = _knownAvatarUrls[id];
+    final nextUrl = profilePhotoUrl?.trim() ?? '';
+    final previousUrl = _knownProfilePhotoUrls[id];
     String? evicted;
 
     if (previousUrl != null &&
@@ -53,16 +53,16 @@ class AppImageCacheManager extends CacheManager with ImageCacheManager {
     }
 
     if (nextUrl.isEmpty) {
-      _knownAvatarUrls.remove(id);
+      _knownProfilePhotoUrls.remove(id);
     } else {
-      _knownAvatarUrls[id] = nextUrl;
+      _knownProfilePhotoUrls[id] = nextUrl;
     }
 
     return evicted;
   }
 
   @visibleForTesting
-  static void resetTrackedAvatars() => _knownAvatarUrls.clear();
+  static void resetTrackedProfilePhotos() => _knownProfilePhotoUrls.clear();
 
   /// Evicts a single image [url] from both disk cache and Flutter's memory cache.
   static Future<void> evictUrl(String? url) async {
@@ -81,7 +81,7 @@ class AppImageCacheManager extends CacheManager with ImageCacheManager {
 
   /// Clears all cached images from disk and Flutter's in-memory image cache.
   static Future<void> clearAll() async {
-    _knownAvatarUrls.clear();
+    _knownProfilePhotoUrls.clear();
     try {
       await instance.emptyCache();
     } catch (_) {

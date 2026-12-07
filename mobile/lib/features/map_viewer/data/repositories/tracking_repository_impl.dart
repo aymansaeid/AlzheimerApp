@@ -5,7 +5,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:injectable/injectable.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:mobile/core/errors/exceptions.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 import 'package:mobile/core/errors/failures.dart';
 
 import '../../../location_tracking/data/services/location_permission_service.dart';
@@ -81,10 +81,14 @@ class TrackingRepositoryImpl implements ITrackingRepository {
       }
 
       return Right(List.unmodifiable(_patients));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'TrackingRepositoryImpl.loadInitialPatientsAndConnectHub',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -226,10 +230,14 @@ class TrackingRepositoryImpl implements ITrackingRepository {
 
       _patientsController.add(List.unmodifiable(_patients));
       return const Right(null);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'TrackingRepositoryImpl.setSafeZone',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -260,10 +268,14 @@ class TrackingRepositoryImpl implements ITrackingRepository {
 
       _patientsController.add(List.unmodifiable(_patients));
       return const Right(null);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'TrackingRepositoryImpl.removeSafeZone',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 

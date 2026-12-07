@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/entities/onboarding_slide.dart';
@@ -16,6 +16,10 @@ class OnboardingSlideContent extends StatelessWidget {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
     final colorScheme = theme.colorScheme;
+    final accentColor = switch (slide.accent) {
+      OnboardingAccent.primary => colorScheme.primary,
+      OnboardingAccent.error => colorScheme.error,
+    };
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(
@@ -31,17 +35,19 @@ class OnboardingSlideContent extends StatelessWidget {
             width: 96,
             height: 96,
             decoration: BoxDecoration(
-              color: slide.accentColor.withValues(alpha: 0.12),
+              color: slide.accent == OnboardingAccent.primary
+                  ? colorScheme.primary.withValues(alpha: 0.12)
+                  : colorScheme.error.withValues(alpha: 0.12),
               borderRadius: AppRadius.xl,
               border: Border.all(
-                color: slide.accentColor.withValues(alpha: 0.3),
+                color: accentColor.withValues(alpha: 0.3),
                 width: 1.5,
               ),
             ),
             child: Icon(
               slide.icon,
               size: 48,
-              color: slide.accentColor,
+              color: accentColor,
             ),
           ),
           const SizedBox(height: AppSpacing.xxl),
@@ -52,14 +58,14 @@ class OnboardingSlideContent extends StatelessWidget {
               vertical: AppSpacing.sm,
             ),
             decoration: BoxDecoration(
-              color: slide.accentColor.withValues(alpha: 0.12),
+              color: accentColor.withValues(alpha: 0.12),
               borderRadius: AppRadius.full,
             ),
             child: Text(
               slide.subtitle,
               textAlign: TextAlign.center,
               style: textTheme.labelLarge?.copyWith(
-                color: slide.accentColor,
+                color: accentColor,
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
@@ -110,7 +116,7 @@ class OnboardingSlideContent extends StatelessWidget {
                         child: Icon(
                           Icons.check_circle_rounded,
                           size: 22,
-                          color: slide.accentColor,
+                          color: accentColor,
                         ),
                       ),
                       const SizedBox(width: AppSpacing.md),

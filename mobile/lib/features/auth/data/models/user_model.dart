@@ -7,7 +7,7 @@ class UserModel extends User {
     required super.role,
     required super.fullName,
     super.phone,
-    super.avatarUrl,
+    super.profilePhotoUrl,
     super.fcmToken,
     required super.isActive,
     required super.createdAt,
@@ -39,10 +39,7 @@ class UserModel extends User {
       role: mappedRole,
       fullName: (json['fullName']).toString(),
       phone: json['phone'] ?? json['phoneNumber'] ?? json['phone_number'],
-      avatarUrl: json['profilePhotoUrl'] ??
-          json['profile_photo_url'] ??
-          json['avatarUrl'] ??
-          json['avatar_url'],
+      profilePhotoUrl: json['profilePhotoUrl'],
       fcmToken: json['fcmToken'] ?? json['fcm_token'],
       isActive: json['isActive'] ?? json['is_active'] ?? true,
       createdAt: parsedDate,
@@ -56,7 +53,7 @@ class UserModel extends User {
       'role': role == 'patient' ? 0 : (role == 'caregiver' ? 1 : 2),
       'fullName': fullName,
       'phone': phone,
-      'avatarUrl': avatarUrl,
+      'profilePhotoUrl': profilePhotoUrl,
       'fcmToken': fcmToken,
       'isActive': isActive,
       'createdAt': createdAt.toIso8601String(),

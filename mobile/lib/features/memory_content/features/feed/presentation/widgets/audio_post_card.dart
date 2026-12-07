@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -259,7 +259,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
           children: [
             PostHeaderWidget(
               userName: displayName,
-              userAvatarUrl: widget.memory.uploaderProfilePhotoUrl,
+              userProfilePhotoUrl: widget.memory.uploaderProfilePhotoUrl,
               createdAt: createdAt,
               canDelete: widget.canDelete,
               onDelete: widget.onDelete,
@@ -420,10 +420,10 @@ class _AudioPostCardState extends State<AudioPostCard> {
                                         : _lastDisplayedPosition;
                                     return Text(
                                       '${_formatDuration(displayedDuration)} / ${_formatDuration(total)}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.grey.shade600,
-                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(fontSize: 11),
                                     );
                                   },
                                 ),
@@ -536,10 +536,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
             alignment: Alignment.centerRight,
             child: Text(
               '${_formatDuration(displayedDuration)} / ${_formatDuration(total)}',
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.grey.shade600,
-              ),
+              style: theme.textTheme.labelSmall?.copyWith(fontSize: 11),
             ),
           ),
         ),

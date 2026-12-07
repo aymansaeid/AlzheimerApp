@@ -5,7 +5,7 @@ import '../../domain/entities/profile_update_entity.dart';
 class ProfileState extends Equatable {
   final bool isAvatarLoading;
   final bool isUpdatingProfile;
-  final String? updatedAvatarUrl;
+  final String? updatedProfilePhotoUrl;
   final bool avatarRemoved;
   final ProfileUpdateEntity? updatedProfile;
   final String? errorMessage;
@@ -14,7 +14,7 @@ class ProfileState extends Equatable {
   const ProfileState({
     this.isAvatarLoading = false,
     this.isUpdatingProfile = false,
-    this.updatedAvatarUrl,
+    this.updatedProfilePhotoUrl,
     this.avatarRemoved = false,
     this.updatedProfile,
     this.errorMessage,
@@ -24,8 +24,8 @@ class ProfileState extends Equatable {
   ProfileState copyWith({
     bool? isAvatarLoading,
     bool? isUpdatingProfile,
-    String? updatedAvatarUrl,
-    bool clearUpdatedAvatarUrl = false,
+    String? updatedProfilePhotoUrl,
+    bool clearUpdatedProfilePhotoUrl = false,
     bool? avatarRemoved,
     ProfileUpdateEntity? updatedProfile,
     bool clearUpdatedProfile = false,
@@ -37,9 +37,9 @@ class ProfileState extends Equatable {
     return ProfileState(
       isAvatarLoading: isAvatarLoading ?? this.isAvatarLoading,
       isUpdatingProfile: isUpdatingProfile ?? this.isUpdatingProfile,
-      updatedAvatarUrl: clearUpdatedAvatarUrl
+      updatedProfilePhotoUrl: clearUpdatedProfilePhotoUrl
           ? null
-          : (updatedAvatarUrl ?? this.updatedAvatarUrl),
+          : (updatedProfilePhotoUrl ?? this.updatedProfilePhotoUrl),
       avatarRemoved: avatarRemoved ?? false,
       updatedProfile: clearUpdatedProfile
           ? null
@@ -53,12 +53,12 @@ class ProfileState extends Equatable {
 
   @override
   List<Object?> get props => [
-        isAvatarLoading,
-        isUpdatingProfile,
-        updatedAvatarUrl,
-        avatarRemoved,
-        updatedProfile,
-        errorMessage,
-        permissionDeniedType,
-      ];
+    isAvatarLoading,
+    isUpdatingProfile,
+    updatedProfilePhotoUrl,
+    avatarRemoved,
+    updatedProfile,
+    errorMessage,
+    permissionDeniedType,
+  ];
 }

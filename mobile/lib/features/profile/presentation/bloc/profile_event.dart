@@ -13,25 +13,25 @@ abstract class ProfileEvent extends Equatable {
 class ProfilePicturePickRequested extends ProfileEvent {
   final ImageSource source;
   final String userId;
-  final String? currentAvatarUrl;
+  final String? currentProfilePhotoUrl;
 
   const ProfilePicturePickRequested({
     required this.source,
     required this.userId,
-    this.currentAvatarUrl,
+    this.currentProfilePhotoUrl,
   });
 
   @override
-  List<Object?> get props => [source, userId, currentAvatarUrl];
+  List<Object?> get props => [source, userId, currentProfilePhotoUrl];
 }
 
 class ProfilePictureRemoveRequested extends ProfileEvent {
-  final String currentAvatarUrl;
+  final String currentProfilePhotoUrl;
 
-  const ProfilePictureRemoveRequested({required this.currentAvatarUrl});
+  const ProfilePictureRemoveRequested({required this.currentProfilePhotoUrl});
 
   @override
-  List<Object?> get props => [currentAvatarUrl];
+  List<Object?> get props => [currentProfilePhotoUrl];
 }
 
 class ProfileUpdateRequested extends ProfileEvent {

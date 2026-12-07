@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_cached_image.dart';
 import 'package:mobile/core/widgets/image_preview_dialog.dart';
 
@@ -28,16 +29,17 @@ class TextPostCard extends StatelessWidget {
   bool _isLocalFile(String path) =>
       !path.startsWith('http://') && !path.startsWith('https://');
 
-  Widget _buildImagePlaceholder() {
+  Widget _buildImagePlaceholder(BuildContext context) {
+    final appColors = Theme.of(context).appColors;
     return Container(
       height: 220,
       width: double.infinity,
-      color: Colors.grey.shade200,
+      color: appColors.mediaPlaceholder,
       alignment: Alignment.center,
       child: Icon(
         Icons.image_outlined,
         size: 40,
-        color: Colors.grey.shade400,
+        color: appColors.mediaPlaceholderIcon,
       ),
     );
   }
@@ -68,7 +70,7 @@ class TextPostCard extends StatelessWidget {
         children: [
           PostHeaderWidget(
             userName: displayName,
-            userAvatarUrl: memory.uploaderProfilePhotoUrl,
+            userProfilePhotoUrl: memory.uploaderProfilePhotoUrl,
             createdAt: createdAt,
             canDelete: canDelete,
             canUpdate: canUpdate,
@@ -101,18 +103,21 @@ class TextPostCard extends StatelessWidget {
                             imageUrl: trimmedFileUrl,
                             fit: BoxFit.cover,
                             cacheWidthHint: MediaQuery.sizeOf(context).width,
-                            placeholderBuilder: (_) => _buildImagePlaceholder(),
-                            errorBuilder: (_) => Container(
-                              height: 220,
-                              width: double.infinity,
-                              color: Colors.grey.shade200,
-                              alignment: Alignment.center,
-                              child: const Icon(
-                                Icons.broken_image,
-                                size: 40,
-                                color: Colors.grey,
-                              ),
-                            ),
+                            placeholderBuilder: _buildImagePlaceholder,
+                            errorBuilder: (ctx) {
+                              final appColors = Theme.of(ctx).appColors;
+                              return Container(
+                                height: 220,
+                                width: double.infinity,
+                                color: appColors.mediaPlaceholder,
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.broken_image,
+                                  size: 40,
+                                  color: appColors.mediaPlaceholderIcon,
+                                ),
+                              );
+                            },
                           ),
                   ),
                 ),
@@ -128,7 +133,7 @@ class TextPostCard extends StatelessWidget {
                   if (hasTitle) ...[
                     Text(
                       memory.title!,
-                      style: TextStyle(
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         fontSize: hasImage ? 15 : 18,
                       ),
@@ -138,7 +143,10 @@ class TextPostCard extends StatelessWidget {
                   if (hasContent)
                     Text(
                       memory.description!,
-                      style: const TextStyle(fontSize: 14, height: 1.3),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        height: 1.3,
+                      ),
                     ),
                 ],
               ),

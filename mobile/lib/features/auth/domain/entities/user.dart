@@ -6,7 +6,7 @@ class User extends Equatable {
   final String role; // 'patient', 'caregiver', 'admin'
   final String fullName;
   final String? phone;
-  final String? avatarUrl;
+  final String? profilePhotoUrl;
   final String? fcmToken;
   final bool isActive;
   final DateTime createdAt;
@@ -17,7 +17,7 @@ class User extends Equatable {
     required this.role,
     required this.fullName,
     this.phone,
-    this.avatarUrl,
+    this.profilePhotoUrl,
     this.fcmToken,
     required this.isActive,
     required this.createdAt,
@@ -30,8 +30,8 @@ class User extends Equatable {
     String? fullName,
     String? phone,
     bool clearPhone = false,
-    String? avatarUrl,
-    bool clearAvatarUrl = false,
+    String? profilePhotoUrl,
+    bool clearProfilePhotoUrl = false,
     String? fcmToken,
     bool? isActive,
     DateTime? createdAt,
@@ -42,7 +42,9 @@ class User extends Equatable {
       role: role ?? this.role,
       fullName: fullName ?? this.fullName,
       phone: clearPhone ? null : (phone ?? this.phone),
-      avatarUrl: clearAvatarUrl ? null : (avatarUrl ?? this.avatarUrl),
+      profilePhotoUrl: clearProfilePhotoUrl
+          ? null
+          : (profilePhotoUrl ?? this.profilePhotoUrl),
       fcmToken: fcmToken ?? this.fcmToken,
       isActive: isActive ?? this.isActive,
       createdAt: createdAt ?? this.createdAt,
@@ -56,7 +58,7 @@ class User extends Equatable {
     role,
     fullName,
     phone,
-    avatarUrl,
+    profilePhotoUrl,
     fcmToken,
     isActive,
     createdAt,

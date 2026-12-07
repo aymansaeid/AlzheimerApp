@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:dartz/dartz.dart';
 import 'package:injectable/injectable.dart';
-import '../../../../core/errors/exceptions.dart';
+import '../../../../core/errors/error_handler.dart';
 import '../../../../core/errors/failures.dart';
 import '../../domain/entities/medicine_log.dart';
 import '../../domain/repositories/medicine_log_repository.dart';
@@ -21,10 +21,14 @@ class MedicineLogRepositoryImpl implements MedicineLogRepository {
     try {
       final logs = await remoteDataSource.getDailyLogs(patientId, date);
       return Right(logs);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'MedicineLogRepositoryImpl.getDailyLogs',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -37,10 +41,14 @@ class MedicineLogRepositoryImpl implements MedicineLogRepository {
     try {
       await remoteDataSource.updateMedicineStatus(logId, status, note);
       return const Right(null);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'MedicineLogRepositoryImpl.updateMedicineStatus',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 }

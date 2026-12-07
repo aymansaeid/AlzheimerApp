@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../medication/domain/entities/medicine.dart';
 
 class MedicineSummary extends StatelessWidget {
@@ -52,14 +53,16 @@ class MedicineSummary extends StatelessWidget {
       itemCount: medicines.length,
       itemBuilder: (context, index) {
         final med = medicines[index];
-        final formattedTimes = med.scheduleTimes
+        final hasVariedDosages = med.hasVariedDosages;
+        final formattedTimes = med.effectiveScheduleTimes
             .map((t) => t.length >= 5 ? t.substring(0, 5) : t)
             .join(', ');
         final hasInstructions =
             med.instructions != null && med.instructions!.trim().isNotEmpty;
+        final dosageText = med.dosageSummary;
         final subtitle = hasInstructions
-            ? '${med.dosage} • ${med.instructions!.trim()}'
-            : med.dosage;
+            ? '$dosageText • ${med.instructions!.trim()}'
+            : dosageText;
 
         return Card(
           elevation: 2,
@@ -88,12 +91,12 @@ class MedicineSummary extends StatelessWidget {
                     width: 46,
                     height: 46,
                     decoration: BoxDecoration(
-                      color: theme.primaryColor.withValues(alpha: 0.1),
+                      color: theme.colorScheme.primary.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       Icons.medication,
-                      color: theme.primaryColor,
+                      color: theme.colorScheme.primary,
                       size: 24,
                     ),
                   ),
@@ -115,7 +118,7 @@ class MedicineSummary extends StatelessWidget {
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
-                          maxLines: 2,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -126,14 +129,16 @@ class MedicineSummary extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        formattedTimes,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: theme.primaryColor,
+                      if (!hasVariedDosages) ...[
+                        Text(
+                          formattedTimes,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.primary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
+                        const SizedBox(height: 6),
+                      ],
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -141,14 +146,18 @@ class MedicineSummary extends StatelessWidget {
                             med.isActive
                                 ? Icons.check_circle_rounded
                                 : Icons.pause_circle_rounded,
-                            color: med.isActive ? Colors.green : Colors.grey,
+                            color: med.isActive
+                                ? theme.appColors.success
+                                : theme.colorScheme.onSurfaceVariant,
                             size: 14,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             med.isActive ? 'Aktif' : 'Durduruldu',
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: med.isActive ? Colors.green : Colors.grey,
+                              color: med.isActive
+                                  ? theme.appColors.success
+                                  : theme.colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.bold,
                               fontSize: 11,
                             ),

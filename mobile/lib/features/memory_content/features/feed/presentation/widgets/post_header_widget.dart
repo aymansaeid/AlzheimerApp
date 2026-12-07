@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../../../../core/theme/app_theme.dart';
 import '../../../../../../core/widgets/avatar_circle.dart';
 
 class PostHeaderWidget extends StatelessWidget {
   final String userName;
-  final String? userAvatarUrl;
+  final String? userProfilePhotoUrl;
   final DateTime createdAt;
   final bool canDelete;
   final bool canUpdate;
@@ -15,7 +16,7 @@ class PostHeaderWidget extends StatelessWidget {
   const PostHeaderWidget({
     super.key,
     required this.userName,
-    this.userAvatarUrl,
+    this.userProfilePhotoUrl,
     required this.createdAt,
     this.canDelete = false,
     this.canUpdate = false,
@@ -46,17 +47,12 @@ class PostHeaderWidget extends StatelessWidget {
             child: const Text('İptal'),
           ),
           TextButton(
+            style: AppButtonStyles.destructiveText(context),
             onPressed: () {
               Navigator.of(dialogContext).pop();
               onDelete?.call();
             },
-            child: const Text(
-              'Sil',
-              style: TextStyle(
-                color: Colors.red,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            child: const Text('Sil'),
           ),
         ],
       ),
@@ -65,6 +61,7 @@ class PostHeaderWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
@@ -80,11 +77,10 @@ class PostHeaderWidget extends StatelessWidget {
                         ? userName[0].toUpperCase()
                         : '?',
                     size: 44,
-                    imageUrl: userAvatarUrl,
-                    backgroundColor: Colors.grey.shade300,
-                    textStyle: const TextStyle(
+                    imageUrl: userProfilePhotoUrl,
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                    textStyle: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
-                      fontSize: 16,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -94,15 +90,13 @@ class PostHeaderWidget extends StatelessWidget {
                       children: [
                         Text(
                           userName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
+                          style: theme.textTheme.labelLarge?.copyWith(
                             fontSize: 14,
                           ),
                         ),
                         Text(
                           _formatTime(createdAt),
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
+                          style: theme.textTheme.labelSmall?.copyWith(
                             fontSize: 11,
                           ),
                         ),
@@ -170,12 +164,14 @@ class _PostActionMenuState extends State<_PostActionMenu> {
                     groupId: _tapGroupId,
                     onTapOutside: (_) => _controller.hide(),
                     child: Material(
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
                       elevation: 4,
-                      shadowColor: Colors.black.withValues(alpha: 0.15),
+                      shadowColor: Theme.of(context).appColors.softShadow,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: Colors.grey.shade200),
+                        borderRadius: AppRadius.md,
+                        side: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                        ),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: IntrinsicWidth(
@@ -189,8 +185,8 @@ class _PostActionMenuState extends State<_PostActionMenu> {
                                   _controller.hide();
                                   widget.onUpdate?.call();
                                 },
-                                child: const Padding(
-                                  padding: EdgeInsets.symmetric(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
                                     horizontal: 20,
                                     vertical: 14,
                                   ),
@@ -200,16 +196,23 @@ class _PostActionMenuState extends State<_PostActionMenu> {
                                       Icon(
                                         Icons.edit_outlined,
                                         size: 22,
-                                        color: Colors.black87,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface,
                                       ),
-                                      SizedBox(width: 12),
+                                      const SizedBox(width: 12),
                                       Text(
                                         'Düzenle',
-                                        style: TextStyle(
-                                          color: Colors.black87,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 15,
-                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurface,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 15,
+                                            ),
                                       ),
                                     ],
                                   ),
@@ -219,7 +222,9 @@ class _PostActionMenuState extends State<_PostActionMenu> {
                               Divider(
                                 height: 1,
                                 thickness: 0.6,
-                                color: Colors.grey.shade200,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.outlineVariant,
                               ),
                             if (widget.canDelete)
                               InkWell(
@@ -227,8 +232,8 @@ class _PostActionMenuState extends State<_PostActionMenu> {
                                   _controller.hide();
                                   widget.onDelete();
                                 },
-                                child: const Padding(
-                                  padding: EdgeInsets.symmetric(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
                                     horizontal: 20,
                                     vertical: 14,
                                   ),
@@ -238,16 +243,23 @@ class _PostActionMenuState extends State<_PostActionMenu> {
                                       Icon(
                                         Icons.delete_outline,
                                         size: 22,
-                                        color: Colors.red,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.error,
                                       ),
-                                      SizedBox(width: 12),
+                                      const SizedBox(width: 12),
                                       Text(
                                         'Sil',
-                                        style: TextStyle(
-                                          color: Colors.red,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 15,
-                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.error,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 15,
+                                            ),
                                       ),
                                     ],
                                   ),

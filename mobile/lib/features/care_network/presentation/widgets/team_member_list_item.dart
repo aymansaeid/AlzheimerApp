@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../domain/entities/care_team_member.dart';
@@ -40,12 +40,11 @@ class TeamMemberListItem extends StatelessWidget {
                     ? member.fullName[0].toUpperCase()
                     : 'Ü',
                 size: 60,
-                imageUrl: member.avatarUrl,
+                imageUrl: member.profilePhotoUrl,
                 backgroundColor: member.role == 'Admin'
                     ? theme.colorScheme.secondaryContainer
                     : theme.colorScheme.surfaceContainerHighest,
-                textStyle: TextStyle(
-                  fontSize: 22,
+                textStyle: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: member.role == 'Admin'
                       ? theme.colorScheme.onSecondaryContainer

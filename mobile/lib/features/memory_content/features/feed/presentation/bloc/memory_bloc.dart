@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 import 'package:mobile/core/cache/app_audio_cache_manager.dart';
 import 'package:mobile/core/cache/app_image_cache_manager.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 import '../../domain/entities/memory_content.dart';
 import '../../domain/usecases/create_memory_usecase.dart';
 import '../../domain/usecases/delete_memory_usecase.dart';
@@ -60,8 +61,13 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
           isPrimaryAdmin: event.isPrimaryAdmin,
         ),
       );
-    } catch (e) {
-      emit(MemoryError(e.toString()));
+    } catch (e, stack) {
+      final handled = ErrorHandler.handle(
+        e,
+        source: 'MemoryBloc._onLoadMemories',
+        stackTrace: stack,
+      );
+      emit(MemoryError(handled.message));
     }
   }
 
@@ -123,9 +129,14 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
           isPrimaryAdmin: isPrimaryAdmin ?? false,
         ),
       );
-    } catch (e) {
+    } catch (e, stack) {
       if (!isSilent) {
-        emit(MemoryError(e.toString()));
+        final handled = ErrorHandler.handle(
+          e,
+          source: 'MemoryBloc._onRefreshMemories',
+          stackTrace: stack,
+        );
+        emit(MemoryError(handled.message));
       }
     } finally {
       _isRefreshing = false;
@@ -221,9 +232,14 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
             message: 'Anı başarıyla silindi.',
           ),
         );
-      } catch (e) {
+      } catch (e, stack) {
         emit(currentState.copyWith(isActionInProgress: false));
-        emit(MemoryError('Anı silinirken bir hata oluştu: ${e.toString()}'));
+        final handled = ErrorHandler.handle(
+          e,
+          source: 'MemoryBloc._onDeleteMemory',
+          stackTrace: stack,
+        );
+        emit(MemoryError(handled.message));
       }
     }
   }
@@ -279,11 +295,16 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
           ),
         );
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (currentState is MemoryLoaded) {
         emit(currentState.copyWith(isActionInProgress: false));
       }
-      emit(MemoryError('Anı kaydedilemedi: ${e.toString()}'));
+      final handled = ErrorHandler.handle(
+        e,
+        source: 'MemoryBloc._onCreateMemory',
+        stackTrace: stack,
+      );
+      emit(MemoryError(handled.message));
     }
   }
 
@@ -344,11 +365,16 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
           ),
         );
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (currentState is MemoryLoaded) {
         emit(currentState.copyWith(isActionInProgress: false));
       }
-      emit(MemoryError('Anı güncellenemedi: ${e.toString()}'));
+      final handled = ErrorHandler.handle(
+        e,
+        source: 'MemoryBloc._onUpdateMemory',
+        stackTrace: stack,
+      );
+      emit(MemoryError(handled.message));
     }
   }
 
@@ -363,7 +389,7 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
 
   void _trackMemoryUploaderAvatars(List<MemoryContent> memories) {
     for (final m in memories) {
-      AppImageCacheManager.trackAvatarUrl(
+      AppImageCacheManager.trackProfilePhotoUrl(
         m.uploaderId,
         m.uploaderProfilePhotoUrl,
       );

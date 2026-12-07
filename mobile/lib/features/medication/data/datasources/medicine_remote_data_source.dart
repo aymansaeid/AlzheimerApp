@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:injectable/injectable.dart';
-import 'package:mobile/core/errors/exceptions.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 import '../models/medicine_model.dart';
 
 abstract class MedicineRemoteDataSource {
@@ -25,10 +25,12 @@ class MedicineRemoteDataSourceImpl implements MedicineRemoteDataSource {
         data: medicine.toCreateJson(),
       );
       return MedicineModel.fromJson(response.data as Map<String, dynamic>);
-    } on DioException catch (e) {
-      throw ServerException(message: _parseProblemDetails(e));
-    } catch (e) {
-      throw ServerException(message: e.toString());
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'MedicineRemoteDataSource.addMedicine',
+        stackTrace: stack,
+      );
     }
   }
 
@@ -42,10 +44,12 @@ class MedicineRemoteDataSourceImpl implements MedicineRemoteDataSource {
             .toList();
       }
       return [];
-    } on DioException catch (e) {
-      throw ServerException(message: _parseProblemDetails(e));
-    } catch (e) {
-      throw ServerException(message: e.toString());
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'MedicineRemoteDataSource.getMedicines',
+        stackTrace: stack,
+      );
     }
   }
 
@@ -54,10 +58,12 @@ class MedicineRemoteDataSourceImpl implements MedicineRemoteDataSource {
     try {
       final response = await dio.get('/api/Medicine/$id');
       return MedicineModel.fromJson(response.data as Map<String, dynamic>);
-    } on DioException catch (e) {
-      throw ServerException(message: _parseProblemDetails(e));
-    } catch (e) {
-      throw ServerException(message: e.toString());
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'MedicineRemoteDataSource.getMedicineById',
+        stackTrace: stack,
+      );
     }
   }
 
@@ -72,10 +78,12 @@ class MedicineRemoteDataSourceImpl implements MedicineRemoteDataSource {
         return MedicineModel.fromJson(response.data as Map<String, dynamic>);
       }
       return medicine;
-    } on DioException catch (e) {
-      throw ServerException(message: _parseProblemDetails(e));
-    } catch (e) {
-      throw ServerException(message: e.toString());
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'MedicineRemoteDataSource.updateMedicine',
+        stackTrace: stack,
+      );
     }
   }
 
@@ -83,26 +91,12 @@ class MedicineRemoteDataSourceImpl implements MedicineRemoteDataSource {
   Future<void> deleteMedicine(String id) async {
     try {
       await dio.delete('/api/Medicine/$id');
-    } on DioException catch (e) {
-      throw ServerException(message: _parseProblemDetails(e));
-    } catch (e) {
-      throw ServerException(message: e.toString());
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'MedicineRemoteDataSource.deleteMedicine',
+        stackTrace: stack,
+      );
     }
-  }
-
-  String _parseProblemDetails(DioException e) {
-    if (e.response?.data is Map<String, dynamic>) {
-      final data = e.response!.data as Map<String, dynamic>;
-      if (data.containsKey('error') && data['error'] != null) {
-        return data['error'].toString();
-      }
-      if (data.containsKey('detail') && data['detail'] != null) {
-        return data['detail'].toString();
-      }
-      if (data.containsKey('title') && data['title'] != null) {
-        return data['title'].toString();
-      }
-    }
-    return e.message ?? 'Bilinmeyen bir sunucu hatası oluştu.';
   }
 }

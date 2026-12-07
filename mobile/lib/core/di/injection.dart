@@ -25,8 +25,8 @@ final GetIt bgGetIt = GetIt.asNewInstance();
   asExtension: true,
 )
 // Ön plan için başlatıcı (main.dart içinden çağrılacak)
-void configureDependencies() {
-  getIt.init();
+Future<void> configureDependencies() async {
+  await getIt.init();
   // Ön planda DioClient'ı eagerly resolve ediyoruz
   getIt<DioClient>();
 }
@@ -54,6 +54,7 @@ void configureBackgroundDependencies() {
       () => DioClient(
         bgGetIt<Dio>(),
         bgGetIt<AuthInterceptor>(),
+        null,
         bgGetIt<LoggingInterceptor>(),
       ),
     );

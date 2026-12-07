@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:injectable/injectable.dart';
+import '../../../../core/errors/error_handler.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../models/care_team_member_model.dart';
 
@@ -27,10 +28,12 @@ class CareNetworkRemoteDataSourceImpl implements CareNetworkRemoteDataSource {
             .toList();
       }
       throw ServerException(message: 'Sunucudan geçersiz bir yanıt alındı.');
-    } on DioException catch (e) {
-      throw ServerException(message: _parseProblemDetails(e));
-    } catch (e) {
-      throw ServerException(message: e.toString());
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'CareNetworkRemoteDataSource.getCareTeam',
+        stackTrace: stack,
+      );
     }
   }
 
@@ -49,10 +52,12 @@ class CareNetworkRemoteDataSourceImpl implements CareNetworkRemoteDataSource {
         }
       }
       throw ServerException(message: 'Sunucudan geçersiz davet kodu yanıtı alındı.');
-    } on DioException catch (e) {
-      throw ServerException(message: _parseProblemDetails(e));
-    } catch (e) {
-      throw ServerException(message: e.toString());
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'CareNetworkRemoteDataSource.generateInvite',
+        stackTrace: stack,
+      );
     }
   }
 
@@ -60,10 +65,12 @@ class CareNetworkRemoteDataSourceImpl implements CareNetworkRemoteDataSource {
   Future<void> removeTeamMember(String patientId, String followerId) async {
     try {
       await dio.delete('/api/Follower/patient/$patientId/remove/$followerId');
-    } on DioException catch (e) {
-      throw ServerException(message: _parseProblemDetails(e));
-    } catch (e) {
-      throw ServerException(message: e.toString());
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'CareNetworkRemoteDataSource.removeTeamMember',
+        stackTrace: stack,
+      );
     }
   }
 
@@ -71,13 +78,12 @@ class CareNetworkRemoteDataSourceImpl implements CareNetworkRemoteDataSource {
   Future<void> leaveTeam(String patientId) async {
     try {
       await dio.delete('/api/Follower/patient/$patientId/leave');
-    } on DioException catch (e) {
-      throw ServerException(
-        message: e.response?.data['detail'] ??
-            'İşlem gerçekleştirilemedi. Yetkileriniz güncelleniyor...',
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'CareNetworkRemoteDataSource.leaveTeam',
+        stackTrace: stack,
       );
-    } catch (e) {
-      throw ServerException(message: e.toString());
     }
   }
 
@@ -85,41 +91,12 @@ class CareNetworkRemoteDataSourceImpl implements CareNetworkRemoteDataSource {
   Future<void> transferAdminRights(String patientId, String newAdminId) async {
     try {
       await dio.put('/api/Follower/patient/$patientId/transfer-admin/$newAdminId');
-    } on DioException catch (e) {
-      throw ServerException(message: _parseProblemDetails(e));
-    } catch (e) {
-      throw ServerException(message: e.toString());
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'CareNetworkRemoteDataSource.transferAdminRights',
+        stackTrace: stack,
+      );
     }
-  }
-
-  String _parseProblemDetails(DioException e) {
-    if (e.response?.data is Map<String, dynamic>) {
-      final data = e.response!.data as Map<String, dynamic>;
-      if (data.containsKey('detail') &&
-          data['detail'] != null &&
-          data['detail'].toString().isNotEmpty) {
-        return data['detail'].toString();
-      }
-      if (data.containsKey('title') &&
-          data['title'] != null &&
-          data['title'].toString().isNotEmpty) {
-        return data['title'].toString();
-      }
-      if (data.containsKey('errors') && data['errors'] is Map) {
-        final errors = data['errors'] as Map;
-        final messages = <String>[];
-        errors.forEach((key, value) {
-          if (value is List) {
-            messages.add(value.join(', '));
-          } else if (value is String) {
-            messages.add(value);
-          }
-        });
-        if (messages.isNotEmpty) {
-          return messages.join('\n');
-        }
-      }
-    }
-    return e.message ?? 'Bilinmeyen bir sunucu hatası oluştu.';
   }
 }

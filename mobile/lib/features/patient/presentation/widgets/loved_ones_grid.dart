@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_cached_image.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/avatar_circle.dart';
@@ -50,15 +51,13 @@ class LovedOnesGrid extends StatelessWidget {
         final fallback = Container(
           width: double.infinity,
           height: double.infinity,
-          color: _getColor(i),
+          color: _getColor(theme, i),
           child: Center(
             child: AvatarCircle(
               initials: _getInitials(p.fullName),
               size: 64,
-              backgroundColor:
-                  theme.colorScheme.primary.withValues(alpha: 0.2),
-              textStyle: TextStyle(
-                fontSize: 22,
+              backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.2),
+              textStyle: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: theme.colorScheme.primary,
               ),
@@ -108,13 +107,8 @@ class LovedOnesGrid extends StatelessWidget {
     );
   }
 
-  Color _getColor(int index) {
-    final colors = [
-      const Color(0xFFE1F5EE),
-      const Color(0xFFE6F1FB),
-      const Color(0xFFFAECE7),
-      const Color(0xFFFAEEDA),
-    ];
+  Color _getColor(ThemeData theme, int index) {
+    final colors = theme.appColors.avatarCardTints;
     return colors[index % colors.length];
   }
 }

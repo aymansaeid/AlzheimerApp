@@ -1,10 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../../../core/di/injection.dart';
+import '../../../../../../core/widgets/app_snack_bar.dart';
 import '../../../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../../../auth/presentation/bloc/auth_state.dart';
 import '../../../../../caregiver/presentation/bloc/dashboard_bloc.dart';
@@ -145,20 +146,10 @@ class _RecordAudioViewState extends State<_RecordAudioView>
     return BlocListener<MemoryBloc, MemoryState>(
       listener: (context, memoryState) {
         if (memoryState is MemoryOperationSuccess) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(memoryState.message),
-              backgroundColor: Colors.green,
-            ),
-          );
+          AppSnackBar.showSuccess(context, memoryState.message);
           context.pop(true); // Feed ekranına geri dön
         } else if (memoryState is MemoryError) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(memoryState.message),
-              backgroundColor: Colors.red,
-            ),
-          );
+          AppSnackBar.showError(context, memoryState.message);
         }
       },
       child: BlocConsumer<RecordAudioCubit, RecordAudioState>(
@@ -166,6 +157,9 @@ class _RecordAudioViewState extends State<_RecordAudioView>
             prev.step != current.step ||
             prev.permissionDenied != current.permissionDenied,
         listener: (context, state) {
+          if (state.step == RecordStep.failure && state.errorMessage != null) {
+            AppSnackBar.showError(context, state.errorMessage!);
+          }
           if (state.permissionDenied) {
             showDialog(
               context: context,
@@ -222,12 +216,9 @@ class _RecordAudioViewState extends State<_RecordAudioView>
                                   ? () =>
                                         _submitAudio(context, state.audioPath!)
                                   : null,
-                              child: const Text(
+                              child: Text(
                                 'Gönder',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: Theme.of(context).textTheme.labelLarge,
                               ),
                             ),
                     ),

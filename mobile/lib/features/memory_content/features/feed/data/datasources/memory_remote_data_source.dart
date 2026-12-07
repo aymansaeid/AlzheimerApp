@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:injectable/injectable.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 import '../models/memory_content_model.dart';
 
 abstract class MemoryRemoteDataSource {
@@ -21,18 +22,6 @@ class MemoryRemoteDataSourceImpl implements MemoryRemoteDataSource {
 
   MemoryRemoteDataSourceImpl(this._dio);
 
-  String _extractDioError(DioException e) {
-    final data = e.response?.data;
-    if (data is Map) {
-      if (data.containsKey('errors')) return data['errors'].toString();
-      if (data.containsKey('message')) return data['message'].toString();
-      if (data.containsKey('title')) return data['title'].toString();
-    } else if (data != null) {
-      return data.toString();
-    }
-    return e.message ?? 'Bir hata oluştu.';
-  }
-
   @override
   Future<MemoryContentModel> createMemory(
     Map<String, dynamic> requestBody,
@@ -41,8 +30,12 @@ class MemoryRemoteDataSourceImpl implements MemoryRemoteDataSource {
     try {
       final response = await _dio.post('/api/MemoryContent', data: requestBody);
       return MemoryContentModel.fromJson(response.data);
-    } on DioException catch (e) {
-      throw Exception(_extractDioError(e));
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'MemoryRemoteDataSource.createMemory',
+        stackTrace: stack,
+      );
     }
   }
 
@@ -52,13 +45,21 @@ class MemoryRemoteDataSourceImpl implements MemoryRemoteDataSource {
     Map<String, dynamic> queryParams,
   ) async {
     // Swagger: GET /api/MemoryContent/patient/{patientId}
-    final response = await _dio.get(
-      '/api/MemoryContent/patient/$patientId',
-      queryParameters: queryParams,
-    );
-    return (response.data as List)
-        .map((e) => MemoryContentModel.fromJson(e))
-        .toList();
+    try {
+      final response = await _dio.get(
+        '/api/MemoryContent/patient/$patientId',
+        queryParameters: queryParams,
+      );
+      return (response.data as List)
+          .map((e) => MemoryContentModel.fromJson(e))
+          .toList();
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'MemoryRemoteDataSource.getPatientMemories',
+        stackTrace: stack,
+      );
+    }
   }
 
   @override
@@ -73,14 +74,26 @@ class MemoryRemoteDataSourceImpl implements MemoryRemoteDataSource {
         data: requestBody,
       );
       return MemoryContentModel.fromJson(response.data);
-    } on DioException catch (e) {
-      throw Exception(_extractDioError(e));
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'MemoryRemoteDataSource.updateMemory',
+        stackTrace: stack,
+      );
     }
   }
 
   @override
   Future<void> deleteMemory(String id) async {
     // Swagger: DELETE /api/MemoryContent/{id}
-    await _dio.delete('/api/MemoryContent/$id');
+    try {
+      await _dio.delete('/api/MemoryContent/$id');
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'MemoryRemoteDataSource.deleteMemory',
+        stackTrace: stack,
+      );
+    }
   }
 }

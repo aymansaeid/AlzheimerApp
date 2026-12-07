@@ -1,8 +1,10 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/widgets/app_error_view.dart';
+import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../medication/domain/entities/medicine_log.dart';
 import '../../../medication/domain/usecases/get_daily_logs_usecase.dart';
 import '../../domain/entities/alert_entity.dart';
@@ -148,14 +150,7 @@ class _NotificationsViewState extends State<_NotificationsView> {
       body: BlocConsumer<AlertBloc, AlertState>(
         listener: (context, state) {
           if (state is AlertLoaded && state.actionError != null) {
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(state.actionError!),
-                  backgroundColor: theme.colorScheme.error,
-                ),
-              );
+            AppSnackBar.showError(context, state.actionError!);
           }
         },
         builder: (context, state) {
@@ -164,38 +159,13 @@ class _NotificationsViewState extends State<_NotificationsView> {
           }
 
           if (state is AlertError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.error_outline_rounded,
-                      size: 52,
-                      color: theme.colorScheme.error,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      state.message,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        context.read<AlertBloc>().add(
-                          LoadPatientAlerts(widget.patientId),
-                        );
-                      },
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Tekrar Dene'),
-                    ),
-                  ],
-                ),
-              ),
+            return AppErrorView(
+              message: state.message,
+              onRetry: () {
+                context.read<AlertBloc>().add(
+                  LoadPatientAlerts(widget.patientId),
+                );
+              },
             );
           }
 
@@ -208,6 +178,7 @@ class _NotificationsViewState extends State<_NotificationsView> {
                     context.read<AlertBloc>().add(
                       RefreshPatientAlerts(
                         widget.patientId,
+                        silent: false,
                         completer: completer,
                       ),
                     );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/core/network/connectivity_service.dart';
 import 'package:mobile/features/location_tracking/data/services/location_bg_service.dart';
 import 'package:mobile/features/map_viewer/domain/repositories/i_tracking_repository.dart';
 import 'package:mobile/features/notifications/domain/repository/notification_repository.dart';
@@ -25,6 +26,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final AuthRepository _authRepository;
   final GetFollowedPatients _getFollowedPatients;
   final CheckHasAdminUseCase _checkHasAdminUseCase;
+  final ConnectivityService _connectivityService;
+
+  StreamSubscription<bool>? _connectivitySubscription;
+  bool _waitingForConnectivityForAuthCheck = false;
 
   AuthBloc(
     this._loginUseCase,
@@ -33,14 +38,24 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this._authRepository,
     this._getFollowedPatients,
     this._checkHasAdminUseCase,
+    this._connectivityService,
   ) : super(AuthInitial()) {
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthRegisterRequested>(_onRegisterRequested);
-    on<AuthUserAvatarUpdated>(_onUserAvatarUpdated);
+    on<AuthProfilePhotoUpdated>(_onUserAvatarUpdated);
     on<AuthUserProfileUpdated>(_onUserProfileUpdated);
     on<AuthUserRefreshed>(_onUserRefreshed);
     on<AuthLogoutRequested>(_onLogoutRequested);
     on<AuthCheckRequested>(_onCheckAuthStatus);
+
+    _connectivitySubscription = _connectivityService.onStatusChanged.listen((
+      isConnected,
+    ) {
+      if (isConnected && _waitingForConnectivityForAuthCheck) {
+        _waitingForConnectivityForAuthCheck = false;
+        add(AuthCheckRequested());
+      }
+    });
   }
 
   Future<bool> _checkSetupComplete(User user) async {
@@ -87,7 +102,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       event.fullName,
       event.phone,
       event.role,
-      avatarUrl: event.avatarUrl,
+      profilePhotoUrl: event.profilePhotoUrl,
     );
 
     result.fold(
@@ -97,14 +112,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   }
 
   void _onUserAvatarUpdated(
-    AuthUserAvatarUpdated event,
+    AuthProfilePhotoUpdated event,
     Emitter<AuthState> emit,
   ) {
     final currentState = state;
     if (currentState is AuthAuthenticated) {
       final updatedUser = currentState.user.copyWith(
-        avatarUrl: event.avatarUrl,
-        clearAvatarUrl: event.avatarUrl == null,
+        profilePhotoUrl: event.profilePhotoUrl,
+        clearProfilePhotoUrl: event.profilePhotoUrl == null,
       );
       emit(
         AuthAuthenticated(
@@ -193,6 +208,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     // 1. Splash ekranında bekletmek için Loading yayınla
     emit(AuthLoading());
 
+    // İnternet yokken setup/oturum doğrulamasını beklet; bağlantı gelince yeniden dene
+    final hasInternet = await _connectivityService.hasInternetConnection();
+    if (!hasInternet) {
+      _waitingForConnectivityForAuthCheck = true;
+      return;
+    }
+
     // 2. Storage'dan token kontrolü
     final result = await _authRepository.checkAuthStatus();
 
@@ -217,8 +239,18 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         }
         // Token geçerli, kullanıcının kurulum durumunu kontrol et
         final isSetup = await _checkSetupComplete(user);
+        if (!isSetup && !(await _connectivityService.hasInternetConnection())) {
+          _waitingForConnectivityForAuthCheck = true;
+          return;
+        }
         emit(AuthAuthenticated(user, isSetupComplete: isSetup));
       },
     );
+  }
+
+  @override
+  Future<void> close() async {
+    await _connectivitySubscription?.cancel();
+    return super.close();
   }
 }

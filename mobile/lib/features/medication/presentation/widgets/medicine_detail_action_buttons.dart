@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import '../bloc/medicine_bloc.dart';
 import '../bloc/medicine_event.dart';
 import '../bloc/medicine_state.dart';
@@ -72,20 +73,20 @@ class MedicineDetailActionButtons extends StatelessWidget {
                 context.pop(true);
               }
             : null,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: isMissed ? Colors.red.shade600 : Colors.purpleAccent,
-          disabledBackgroundColor: Colors.grey[300],
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          elevation: 4,
-        ),
+        style: isMissed
+            ? AppButtonStyles.dangerElevated(context)
+            : null,
         child: Text(
           buttonText,
-          style: const TextStyle(
-            fontSize: 20,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.bold,
-            color: Colors.white,
+            color: canTake
+                ? (isMissed
+                      ? Theme.of(context).appColors.onDanger
+                      : Theme.of(context).colorScheme.onPrimary)
+                : Theme.of(
+                    context,
+                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
           ),
         ),
       ),
@@ -119,21 +120,8 @@ class MedicineDetailActionButtons extends StatelessWidget {
                     context.pop(true);
                   }
                 },
-                icon: const Icon(Icons.edit, color: Colors.white, size: 20),
-                label: const Text(
-                  'Düzenle',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).primaryColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
+                icon: const Icon(Icons.edit, size: 20),
+                label: const Text('Düzenle'),
               ),
             ),
           ),
@@ -147,21 +135,9 @@ class MedicineDetailActionButtons extends StatelessWidget {
               onPressed: () {
                 _showDeleteConfirmation(context);
               },
-              icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
-              label: const Text(
-                'Sil',
-                style: TextStyle(
-                  color: Colors.red,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Colors.red, width: 1.5),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
+              icon: const Icon(Icons.delete_outline, size: 20),
+              label: const Text('Sil'),
+              style: AppButtonStyles.destructiveOutlined(context),
             ),
           ),
         ),
@@ -192,12 +168,9 @@ class MedicineDetailActionButtons extends StatelessWidget {
                   : medication.id;
               bloc.add(DeleteMedicineEvent(idToDelete));
               Navigator.pop(dialogContext);
-              if (!useRootFormRoute) {
-                context.pop(true); // Go back to list with true
-              }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Sil', style: TextStyle(color: Colors.white)),
+            style: AppButtonStyles.dangerElevated(context),
+            child: const Text('Sil'),
           ),
         ],
       ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -26,7 +26,7 @@ class _AppOnboardingScreenState extends State<AppOnboardingScreen> {
       description:
           'Sevdiklerinizin günlük güvenliğini korumanız, ilaç düzenini takip etmeniz ve aile bireyleriyle bağlantıda kalmanız için tasarlandı.',
       icon: Icons.health_and_safety_rounded,
-      accentColor: Color(0xFF1D9E75),
+      accent: OnboardingAccent.primary,
       highlights: [
         'Hasta ve bakım verenler için sade, erişilebilir arayüz',
         'Günlük ilaç saatlerini düzenli takip ve hatırlatma desteği',
@@ -39,7 +39,7 @@ class _AppOnboardingScreenState extends State<AppOnboardingScreen> {
       description:
           'Olası kaybolma durumlarını önlemek ve acil anlarda hızlı müdahale edebilmek için konum erişimi kritik rol oynar.',
       icon: Icons.location_on_rounded,
-      accentColor: Color(0xFF1D9E75),
+      accent: OnboardingAccent.primary,
       highlights: [
         'Hasta cihazında "Her Zaman" arka plan konum izni, ekran kapalıyken bile güvenli bölge kontrolü sağlar.',
         'Takipçi ve bakım veren cihazlarında konum izni, haritada kendi konumunuzu ve mesafenizi görmenize yardımcı olur.',
@@ -52,7 +52,7 @@ class _AppOnboardingScreenState extends State<AppOnboardingScreen> {
       description:
           'Kritik durumlardan anında haberdar olmak ve ilaç dozlarının atlanmasını önlemek için bildirimler gereklidir.',
       icon: Icons.notifications_active_rounded,
-      accentColor: Color(0xFFD85A30),
+      accent: OnboardingAccent.error,
       highlights: [
         'Güvenli bölge dışına çıkıldığında bakım verenlere anında ihlal bildirimi gönderilir.',
         'İlaç saatleri geldiğinde zamanında sesli ve görsel uyarılar iletilir.',
@@ -65,7 +65,7 @@ class _AppOnboardingScreenState extends State<AppOnboardingScreen> {
       description:
           'Şimdi giriş yapabilirsiniz. Gerekli cihaz izinleri şu anda istenmeyecek; giriş ve kurulum sonrasında rolünüze göre adım adım sorulacaktır.',
       icon: Icons.verified_user_rounded,
-      accentColor: Color(0xFF1D9E75),
+      accent: OnboardingAccent.primary,
       highlights: [
         'Hesabınıza giriş yaptıktan sonra Hasta veya Bakım Veren rolünüzü seçersiniz.',
         'Her izin, tam olarak ihtiyaç duyulduğu anda açık bir bilgilendirme ile istenir.',
@@ -137,14 +137,6 @@ class _AppOnboardingScreenState extends State<AppOnboardingScreen> {
                                   : cubit.complete,
                               style: TextButton.styleFrom(
                                 foregroundColor: colorScheme.onSurfaceVariant,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.lg,
-                                  vertical: AppSpacing.sm,
-                                ),
-                                textStyle: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                ),
                               ),
                               child: const Text('Atla'),
                             ),
@@ -202,13 +194,13 @@ class _AppOnboardingScreenState extends State<AppOnboardingScreen> {
                           child: ElevatedButton(
                             onPressed:
                                 state.isCompleting ? null : cubit.nextPage,
-                            child: state.isCompleting
-                                ? const SizedBox(
+                                child: state.isCompleting
+                                ? SizedBox(
                                     width: 24,
                                     height: 24,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2.5,
-                                      color: Colors.white,
+                                      color: colorScheme.onPrimary,
                                     ),
                                   )
                                 : Text(state.isLastPage ? 'Başla' : 'İleri'),

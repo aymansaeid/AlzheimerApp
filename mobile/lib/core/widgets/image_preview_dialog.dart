@@ -1,7 +1,8 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
 import 'app_cached_image.dart';
 
 /// Full-screen, darkened-backdrop image lightbox with pinch-to-zoom, panning,
@@ -25,11 +26,12 @@ class ImagePreviewDialog extends StatefulWidget {
     bool isLocalFile = false,
     String? caption,
   }) {
+    final theme = Theme.of(context);
     return Navigator.of(context, rootNavigator: true).push<void>(
       PageRouteBuilder<void>(
         opaque: false,
         barrierDismissible: true,
-        barrierColor: Colors.black.withValues(alpha: 0.85),
+        barrierColor: theme.appColors.overlayScrim,
         transitionDuration: const Duration(milliseconds: 220),
         reverseTransitionDuration: const Duration(milliseconds: 180),
         pageBuilder: (context, animation, secondaryAnimation) {
@@ -74,14 +76,15 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog>
   @override
   void initState() {
     super.initState();
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-    )..addListener(() {
-        if (_zoomAnimation != null) {
-          _transformationController.value = _zoomAnimation!.value;
-        }
-      });
+    _animationController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 200),
+        )..addListener(() {
+          if (_zoomAnimation != null) {
+            _transformationController.value = _zoomAnimation!.value;
+          }
+        });
     _transformationController.addListener(_onTransformChanged);
   }
 
@@ -103,15 +106,16 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog>
   }
 
   void _animateToMatrix(Matrix4 target) {
-    _zoomAnimation = Matrix4Tween(
-      begin: _transformationController.value,
-      end: target,
-    ).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: Curves.easeOutCubic,
-      ),
-    );
+    _zoomAnimation =
+        Matrix4Tween(
+          begin: _transformationController.value,
+          end: target,
+        ).animate(
+          CurvedAnimation(
+            parent: _animationController,
+            curve: Curves.easeOutCubic,
+          ),
+        );
     _animationController.forward(from: 0);
   }
 
@@ -165,12 +169,14 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog>
       fit: BoxFit.contain,
       disableMemCacheResize: true,
       filterQuality: FilterQuality.high,
-      placeholderBuilder: (_) => const Center(
-        child: CircularProgressIndicator(color: Colors.white),
+      placeholderBuilder: (_) => Center(
+        child: CircularProgressIndicator(
+          color: Theme.of(context).appColors.onOverlay,
+        ),
       ),
-      errorBuilder: (_) => const Icon(
+      errorBuilder: (_) => Icon(
         Icons.broken_image_outlined,
-        color: Colors.white70,
+        color: Theme.of(context).appColors.onOverlayMuted,
         size: 56,
       ),
     );
@@ -178,6 +184,8 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final appColors = theme.appColors;
     final caption = widget.caption?.trim();
     final hasCaption = caption != null && caption.isNotEmpty;
 
@@ -225,13 +233,13 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog>
                     children: [
                       if (_isZoomed)
                         Material(
-                          color: Colors.black.withValues(alpha: 0.55),
+                          color: appColors.overlaySurface,
                           borderRadius: BorderRadius.circular(24),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(24),
                             onTap: _resetZoom,
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 10,
                               ),
@@ -240,17 +248,17 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog>
                                 children: [
                                   Icon(
                                     Icons.zoom_out_map,
-                                    color: Colors.white,
+                                    color: appColors.onOverlay,
                                     size: 18,
                                   ),
-                                  SizedBox(width: 6),
+                                  const SizedBox(width: 6),
                                   Text(
                                     'Sıfırla',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: appColors.onOverlay,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                   ),
                                 ],
                               ),
@@ -262,17 +270,17 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog>
                       Tooltip(
                         message: 'Kapat',
                         child: Material(
-                          color: Colors.black.withValues(alpha: 0.55),
+                          color: appColors.overlaySurface,
                           shape: const CircleBorder(),
                           child: InkWell(
                             customBorder: const CircleBorder(),
                             onTap: () => Navigator.of(context).pop(),
-                            child: const SizedBox(
+                            child: SizedBox(
                               width: 48,
                               height: 48,
                               child: Icon(
                                 Icons.close,
-                                color: Colors.white,
+                                color: appColors.onOverlay,
                                 size: 24,
                               ),
                             ),
@@ -299,17 +307,16 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog>
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(16),
+                          color: appColors.overlaySurface,
+                          borderRadius: AppRadius.lg,
                         ),
                         child: Text(
                           caption,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: appColors.onOverlay,
                             fontWeight: FontWeight.w500,
                           ),
                         ),

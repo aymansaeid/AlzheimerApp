@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_cached_image.dart';
 import '../../domain/entities/patient_entity.dart';
 
@@ -24,18 +25,20 @@ class PatientHorizontalList extends StatelessWidget {
     return parts[0][0].toUpperCase();
   }
 
-  Widget _buildAvatar(PatientEntity patient) {
-    final trimmedUrl = patient.avatarUrl?.trim();
+  Widget _buildAvatar(BuildContext context, PatientEntity patient) {
+    final theme = Theme.of(context);
+    final infoColor = theme.appColors.info;
+    final trimmedUrl = patient.profilePhotoUrl?.trim();
     final hasImage = trimmedUrl != null && trimmedUrl.isNotEmpty;
     final fallback = CircleAvatar(
       radius: 22,
-      backgroundColor: Colors.blueAccent.withValues(alpha: 0.15),
+      backgroundColor: infoColor.withValues(alpha: 0.15),
       child: Text(
         _getInitials(patient.name),
-        style: const TextStyle(
+        style: theme.textTheme.titleSmall?.copyWith(
           fontWeight: FontWeight.bold,
           fontSize: 14,
-          color: Colors.blueAccent,
+          color: infoColor,
         ),
       ),
     );
@@ -69,6 +72,9 @@ class PatientHorizontalList extends StatelessWidget {
         itemCount: patients.length,
         separatorBuilder: (_, _) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
+          final theme = Theme.of(context);
+          final colorScheme = theme.colorScheme;
+          final appColors = theme.appColors;
           final patient = patients[index];
           final isSelected = patient.id == selectedPatientId;
           final isOut = patient.isOutOfSafeZone;
@@ -76,8 +82,8 @@ class PatientHorizontalList extends StatelessWidget {
           final isLowBattery = battery != null && battery < 20;
 
           final borderColor = isOut
-              ? Colors.red
-              : (isSelected ? Colors.blueAccent : Colors.white);
+              ? appColors.danger
+              : (isSelected ? appColors.info : colorScheme.surface);
 
           final IconData batteryIcon;
           final Color batteryColor;
@@ -85,19 +91,25 @@ class PatientHorizontalList extends StatelessWidget {
 
           if (battery == null) {
             batteryIcon = Icons.battery_unknown;
-            batteryColor = isSelected ? Colors.white70 : Colors.grey[600]!;
+            batteryColor = isSelected
+                ? appColors.onInfo.withValues(alpha: 0.8)
+                : colorScheme.onSurfaceVariant;
             batteryText = '—';
           } else if (patient.isCharging) {
             batteryIcon = Icons.battery_charging_full;
-            batteryColor = isSelected ? Colors.white70 : Colors.green[700]!;
+            batteryColor = isSelected
+                ? appColors.onInfo.withValues(alpha: 0.8)
+                : appColors.success;
             batteryText = '%$battery';
           } else if (isLowBattery) {
             batteryIcon = Icons.battery_alert;
-            batteryColor = Colors.redAccent;
+            batteryColor = isSelected ? appColors.onInfo : appColors.danger;
             batteryText = '%$battery';
           } else {
             batteryIcon = Icons.battery_std;
-            batteryColor = isSelected ? Colors.white70 : Colors.grey[700]!;
+            batteryColor = isSelected
+                ? appColors.onInfo.withValues(alpha: 0.8)
+                : colorScheme.onSurfaceVariant;
             batteryText = '%$battery';
           }
 
@@ -108,15 +120,15 @@ class PatientHorizontalList extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? Colors.blueAccent.withValues(alpha: 0.95)
-                    : Colors.white.withValues(alpha: 0.92),
-                borderRadius: BorderRadius.circular(20),
+                    ? appColors.info.withValues(alpha: 0.95)
+                    : colorScheme.surface.withValues(alpha: 0.94),
+                borderRadius: AppRadius.xl,
                 border: Border.all(color: borderColor, width: 2.5),
-                boxShadow: const [
+                boxShadow: [
                   BoxShadow(
-                    color: Colors.black12,
+                    color: appColors.softShadow,
                     blurRadius: 6,
-                    offset: Offset(0, 3),
+                    offset: const Offset(0, 3),
                   ),
                 ],
               ),
@@ -125,21 +137,21 @@ class PatientHorizontalList extends StatelessWidget {
                 children: [
                   Stack(
                     children: [
-                      _buildAvatar(patient),
+                      _buildAvatar(context, patient),
                       if (isOut)
                         Positioned(
                           right: 0,
                           bottom: 0,
                           child: Container(
                             padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(
-                              color: Colors.red,
+                            decoration: BoxDecoration(
+                              color: appColors.danger,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.warning_amber_rounded,
                               size: 14,
-                              color: Colors.white,
+                              color: appColors.onDanger,
                             ),
                           ),
                         ),
@@ -152,10 +164,11 @@ class PatientHorizontalList extends StatelessWidget {
                     children: [
                       Text(
                         patient.name,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
+                        style: theme.textTheme.labelLarge?.copyWith(
                           fontSize: 14,
-                          color: isSelected ? Colors.white : Colors.black87,
+                          color: isSelected
+                              ? appColors.onInfo
+                              : colorScheme.onSurface,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -169,11 +182,10 @@ class PatientHorizontalList extends StatelessWidget {
                           const SizedBox(width: 2),
                           Text(
                             batteryText,
-                            style: TextStyle(
-                              fontSize: 12,
+                            style: theme.textTheme.labelSmall?.copyWith(
                               color: isSelected
-                                  ? Colors.white70
-                                  : Colors.grey[700],
+                                  ? appColors.onInfo.withValues(alpha: 0.85)
+                                  : colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],

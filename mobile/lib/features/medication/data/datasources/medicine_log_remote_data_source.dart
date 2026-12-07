@@ -1,7 +1,7 @@
 import '../models/medicine_log_model.dart';
 import 'package:dio/dio.dart';
 import 'package:injectable/injectable.dart';
-import '../../../../core/errors/exceptions.dart';
+import '../../../../core/errors/error_handler.dart';
 
 abstract class MedicineLogRemoteDataSource {
   Future<List<MedicineLogModel>> getDailyLogs(String patientId, DateTime date);
@@ -35,13 +35,21 @@ class MedicineLogRemoteDataSourceImpl implements MedicineLogRemoteDataSource {
             .toList();
       }
       return [];
-    } on DioException catch (e) {
+    } on DioException catch (e, stack) {
       if (e.response?.statusCode == 400 || e.response?.statusCode == 404) {
         return [];
       }
-      throw ServerException(message: _parseProblemDetails(e));
-    } catch (e) {
-      throw ServerException(message: e.toString());
+      throw ErrorHandler.handle(
+        e,
+        source: 'MedicineLogRemoteDataSource.getDailyLogs',
+        stackTrace: stack,
+      );
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'MedicineLogRemoteDataSource.getDailyLogs',
+        stackTrace: stack,
+      );
     }
   }
 
@@ -59,26 +67,12 @@ class MedicineLogRemoteDataSourceImpl implements MedicineLogRemoteDataSource {
           if (note != null && note.isNotEmpty) 'note': note,
         },
       );
-    } on DioException catch (e) {
-      throw ServerException(message: _parseProblemDetails(e));
-    } catch (e) {
-      throw ServerException(message: e.toString());
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'MedicineLogRemoteDataSource.updateMedicineStatus',
+        stackTrace: stack,
+      );
     }
-  }
-
-  String _parseProblemDetails(DioException e) {
-    if (e.response?.data is Map<String, dynamic>) {
-      final data = e.response!.data as Map<String, dynamic>;
-      if (data.containsKey('error') && data['error'] != null) {
-        return data['error'].toString();
-      }
-      if (data.containsKey('detail') && data['detail'] != null) {
-        return data['detail'].toString();
-      }
-      if (data.containsKey('title') && data['title'] != null) {
-        return data['title'].toString();
-      }
-    }
-    return e.message ?? 'Bilinmeyen bir sunucu hatası oluştu.';
   }
 }

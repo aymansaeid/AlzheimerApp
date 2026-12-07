@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 
 class PatientMedicationCard extends StatelessWidget {
@@ -24,26 +25,27 @@ class PatientMedicationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appColors = theme.appColors;
     final showMissed = isMissed && !isTaken;
 
     final Color cardColor = showMissed
-        ? Colors.red.shade50
+        ? appColors.dangerContainer
         : isFuture && !isTaken
-            ? Colors.grey.shade100
+            ? theme.colorScheme.surfaceContainerLow
             : theme.colorScheme.primaryContainer.withValues(alpha: 0.4);
 
     final BorderSide? borderSide = showMissed
-        ? BorderSide(color: Colors.red.shade400, width: 1.5)
+        ? BorderSide(color: appColors.dangerBorder, width: 1.5)
         : null;
 
     final Color iconBgColor = showMissed
-        ? Colors.red.shade600
+        ? appColors.danger
         : isFuture && !isTaken
-            ? Colors.grey.shade500
+            ? theme.colorScheme.surfaceContainerHighest
             : theme.colorScheme.primary;
 
     final Color titleColor = showMissed
-        ? Colors.red.shade900
+        ? appColors.onDangerContainer
         : isFuture && !isTaken
             ? theme.colorScheme.onSurfaceVariant
             : theme.colorScheme.primary;
@@ -63,12 +65,15 @@ class PatientMedicationCard extends StatelessWidget {
             ),
             child: Center(
               child: showMissed
-                  ? const Icon(
+                  ? Icon(
                       Icons.warning_amber_rounded,
-                      color: Colors.white,
+                      color: appColors.onDanger,
                       size: 24,
                     )
-                  : const Text('💊', style: TextStyle(fontSize: 20)),
+                  : Text(
+                      '💊',
+                      style: theme.textTheme.titleLarge,
+                    ),
             ),
           ),
           const SizedBox(width: 12),
@@ -90,7 +95,7 @@ class PatientMedicationCard extends StatelessWidget {
                     Text(
                       time,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: showMissed ? Colors.red.shade700 : null,
+                        color: showMissed ? appColors.danger : null,
                         fontWeight: showMissed ? FontWeight.w600 : null,
                       ),
                     ),
@@ -102,15 +107,14 @@ class PatientMedicationCard extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.red.shade100,
-                          borderRadius: BorderRadius.circular(8),
+                          color: appColors.danger.withValues(alpha: 0.14),
+                          borderRadius: AppRadius.sm,
                         ),
                         child: Text(
                           'Kaçırıldı',
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: theme.textTheme.labelSmall?.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: Colors.red.shade800,
+                            color: appColors.onDangerContainer,
                           ),
                         ),
                       ),
@@ -141,9 +145,7 @@ class PatientMedicationCard extends StatelessWidget {
                       const SizedBox(width: 6),
                       Text(
                         'Alındı',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                        style: theme.textTheme.labelLarge?.copyWith(
                           color: theme.colorScheme.onPrimary,
                         ),
                       ),
@@ -152,24 +154,20 @@ class PatientMedicationCard extends StatelessWidget {
                 )
               : ElevatedButton(
                   onPressed: isFuture ? null : onMarkAsTaken,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: showMissed ? Colors.red.shade600 : null,
-                    foregroundColor: showMissed ? Colors.white : null,
+                  style: AppButtonStyles.compactElevated(
+                    context,
+                    backgroundColor:
+                        showMissed ? appColors.danger : theme.colorScheme.primary,
+                    foregroundColor:
+                        showMissed ? appColors.onDanger : theme.colorScheme.onPrimary,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 24,
                       vertical: 14,
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    minimumSize: const Size(0, 48),
+                    borderRadius: AppRadius.md,
                   ),
-                  child: Text(
-                    isFuture ? 'Bekleniyor' : 'Alındı',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  child: Text(isFuture ? 'Bekleniyor' : 'Alındı'),
                 ),
         ],
       ),

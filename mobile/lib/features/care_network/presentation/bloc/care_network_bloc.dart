@@ -218,7 +218,9 @@ class CareNetworkBloc extends Bloc<CareNetworkEvent, CareNetworkState> {
         if (previousState is CareNetworkLoaded) {
           final teamResult = await getCareTeamUseCase(event.patientId);
           teamResult.fold(
-            (_) => add(FetchCareNetwork(_currentUserId ?? '', patients: _patients)),
+            (_) => add(
+              FetchCareNetwork(_currentUserId ?? '', patients: _patients),
+            ),
             (updatedTeam) {
               _trackTeamAvatars(updatedTeam);
               final updatedTeams = Map<String, List<CareTeamMember>>.from(
@@ -324,7 +326,10 @@ class CareNetworkBloc extends Bloc<CareNetworkEvent, CareNetworkState> {
 
   void _trackTeamAvatars(List<CareTeamMember> team) {
     for (final member in team) {
-      AppImageCacheManager.trackAvatarUrl(member.id, member.avatarUrl);
+      AppImageCacheManager.trackProfilePhotoUrl(
+        member.id,
+        member.profilePhotoUrl,
+      );
     }
   }
 }

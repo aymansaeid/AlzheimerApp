@@ -1,7 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:injectable/injectable.dart';
-import 'package:mobile/core/errors/exceptions.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 import '../../../../core/errors/failures.dart';
 import '../../domain/entities/dashboard_summary.dart';
 import '../../domain/entities/followed_patient.dart';
@@ -26,10 +26,14 @@ class DashboardRepositoryImpl implements DashboardRepository {
         patientId,
       );
       return Right(summary);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'DashboardRepositoryImpl.getPatientDashboardSummary',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -38,10 +42,14 @@ class DashboardRepositoryImpl implements DashboardRepository {
     try {
       final patients = await remoteDataSource.getFollowedPatients();
       return Right(patients);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'DashboardRepositoryImpl.getMyPatients',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 

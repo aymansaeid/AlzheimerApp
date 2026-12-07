@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:injectable/injectable.dart';
+import 'package:mobile/core/errors/error_handler.dart';
 import 'package:mobile/core/services/media_service.dart';
 import 'package:mobile/core/services/permission_service.dart';
 
@@ -35,36 +36,47 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     ProfilePicturePickRequested event,
     Emitter<ProfileState> emit,
   ) async {
-    emit(state.copyWith(clearError: true, clearPermissionDenied: true));
+    if (state.isAvatarLoading) return;
 
-    final hasPermission = event.source == ImageSource.camera
-        ? await _permissionService.requestCameraPermission()
-        : await _permissionService.requestGalleryPermission();
-
-    if (!hasPermission) {
-      emit(
-        state.copyWith(
-          permissionDeniedType: event.source == ImageSource.camera
-              ? 'camera'
-              : 'gallery',
-        ),
-      );
-      return;
-    }
+    emit(
+      state.copyWith(
+        isAvatarLoading: true,
+        clearError: true,
+        clearPermissionDenied: true,
+        clearUpdatedProfilePhotoUrl: true,
+      ),
+    );
 
     try {
+      final hasPermission = event.source == ImageSource.camera
+          ? await _permissionService.requestCameraPermission()
+          : await _permissionService.requestGalleryPermission();
+
+      if (!hasPermission) {
+        emit(
+          state.copyWith(
+            isAvatarLoading: false,
+            permissionDeniedType: event.source == ImageSource.camera
+                ? 'camera'
+                : 'gallery',
+          ),
+        );
+        return;
+      }
+
       final imageFile = await _mediaService.pickAndCropImage(
         source: event.source,
         preset: MediaImagePreset.avatar,
       );
-      if (imageFile == null) return;
-
-      emit(state.copyWith(isAvatarLoading: true));
+      if (imageFile == null) {
+        emit(state.copyWith(isAvatarLoading: false));
+        return;
+      }
 
       final result = await _addProfilePictureUseCase(
         imageFile: imageFile,
         userId: event.userId,
-        currentAvatarUrl: event.currentAvatarUrl,
+        currentProfilePhotoUrl: event.currentProfilePhotoUrl,
       );
 
       result.fold(
@@ -77,16 +89,22 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         (newUrl) => emit(
           state.copyWith(
             isAvatarLoading: false,
-            updatedAvatarUrl: newUrl,
+            updatedProfilePhotoUrl: newUrl,
             avatarRemoved: false,
           ),
         ),
       );
-    } catch (e) {
+    } catch (e, stack) {
+      final handled = ErrorHandler.handle(
+        e,
+        source: 'ProfileBloc._onPicturePickRequested',
+        stackTrace: stack,
+        fallbackMessage: 'Profil fotoğrafı güncellenemedi. Lütfen tekrar deneyin.',
+      );
       emit(
         state.copyWith(
           isAvatarLoading: false,
-          errorMessage: 'Profil fotoğrafı güncellenemedi: $e',
+          errorMessage: handled.message,
         ),
       );
     }
@@ -98,7 +116,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   ) async {
     emit(state.copyWith(isAvatarLoading: true, clearError: true));
 
-    final result = await _removeProfilePictureUseCase(event.currentAvatarUrl);
+    final result = await _removeProfilePictureUseCase(
+      event.currentProfilePhotoUrl,
+    );
 
     result.fold(
       (failure) => emit(
@@ -110,7 +130,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       (_) => emit(
         state.copyWith(
           isAvatarLoading: false,
-          clearUpdatedAvatarUrl: true,
+          clearUpdatedProfilePhotoUrl: true,
           avatarRemoved: true,
         ),
       ),

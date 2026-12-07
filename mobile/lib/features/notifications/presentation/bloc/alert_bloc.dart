@@ -90,10 +90,13 @@ class AlertBloc extends Bloc<AlertEvent, AlertState> {
     _currentPatientId = event.patientId;
     try {
       final currentState = state;
+      if (!event.silent) {
+        emit(AlertLoading());
+      }
       final result = await getPatientAlerts(event.patientId);
       result.fold(
         (failure) {
-          if (currentState is AlertLoaded) {
+          if (event.silent && currentState is AlertLoaded) {
             emit(currentState.copyWith(actionError: failure.message));
           } else {
             emit(AlertError(failure.message));

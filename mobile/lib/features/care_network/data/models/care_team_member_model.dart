@@ -8,7 +8,7 @@ class CareTeamMemberModel extends CareTeamMember {
     required super.joinedAt,
     super.email,
     super.phoneNumber,
-    super.avatarUrl,
+    super.profilePhotoUrl,
     super.relationshipType,
   });
 
@@ -16,35 +16,41 @@ class CareTeamMemberModel extends CareTeamMember {
     DateTime parsedDate = DateTime.now();
     if (json['joinedAt'] != null || json['joined_at'] != null) {
       try {
-        parsedDate = DateTime.parse((json['joinedAt'] ?? json['joined_at']).toString());
+        parsedDate = DateTime.parse(
+          (json['joinedAt'] ?? json['joined_at']).toString(),
+        );
       } catch (_) {}
     }
 
     final isPrimary = json['isPrimary'] == true || json['is_primary'] == true;
     final roleRaw = json['role']?.toString().toLowerCase();
-    final String role = (isPrimary || roleRaw == 'admin' || roleRaw == 'primaryadmin' || roleRaw == 'primary_admin')
+    final String role =
+        (isPrimary ||
+            roleRaw == 'admin' ||
+            roleRaw == 'primaryadmin' ||
+            roleRaw == 'primary_admin')
         ? 'Admin'
         : 'Viewer';
 
     return CareTeamMemberModel(
-      id: (json['followerId'] ??
-              json['id'] ??
-              json['patientId'] ??
-              json['patient_id'] ??
-              json['userId'] ??
-              '')
-          .toString(),
+      id:
+          (json['followerId'] ??
+                  json['id'] ??
+                  json['patientId'] ??
+                  json['patient_id'] ??
+                  json['userId'] ??
+                  '')
+              .toString(),
       fullName: (json['fullName'] ?? json['full_name'] ?? '').toString(),
       role: role,
       joinedAt: parsedDate,
       email: json['email']?.toString(),
-      phoneNumber: (json['phone'] ?? json['phoneNumber'] ?? json['phone_number'])?.toString(),
-      avatarUrl: (json['profilePhotoUrl'] ??
-              json['profile_photo_url'] ??
-              json['avatarUrl'] ??
-              json['avatar_url'])
+      phoneNumber:
+          (json['phone'] ?? json['phoneNumber'] ?? json['phone_number'])
+              ?.toString(),
+      profilePhotoUrl: (json['profilePhotoUrl'])?.toString(),
+      relationshipType: (json['relationshipType'] ?? json['relationship_type'])
           ?.toString(),
-      relationshipType: (json['relationshipType'] ?? json['relationship_type'])?.toString(),
     );
   }
 
@@ -56,7 +62,7 @@ class CareTeamMemberModel extends CareTeamMember {
       'joinedAt': joinedAt.toIso8601String(),
       'email': email,
       'phoneNumber': phoneNumber,
-      'avatarUrl': avatarUrl,
+      'profilePhotoUrl': profilePhotoUrl,
       'relationshipType': relationshipType,
     };
   }

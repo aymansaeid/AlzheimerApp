@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import '../../domain/entities/medicine_log.dart';
 
 class MedicationCard extends StatelessWidget {
@@ -39,19 +40,22 @@ class MedicationCard extends StatelessWidget {
 
     // Role Check via constructor parameter
 
+    final theme = Theme.of(context);
+    final appColors = theme.appColors;
+
     return Card(
-      elevation: 2,
-      color: isMissed ? Colors.red.shade50 : null,
+      elevation: 1,
+      color: isMissed ? appColors.dangerContainer : null,
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
         side: isMissed
-            ? BorderSide(color: Colors.red.shade300, width: 1.5)
-            : BorderSide.none,
+            ? BorderSide(color: appColors.dangerBorder, width: 1.5)
+            : BorderSide(color: theme.colorScheme.outlineVariant),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Column(
@@ -65,19 +69,21 @@ class MedicationCard extends StatelessWidget {
                     height: 50,
                     decoration: BoxDecoration(
                       color: isTaken
-                          ? Colors.green.withValues(alpha: 0.1)
+                          ? appColors.success.withValues(alpha: 0.14)
                           : isMissed
-                              ? Colors.red.shade100
-                              : Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                              ? appColors.danger.withValues(alpha: 0.16)
+                              : theme.colorScheme.primary.withValues(
+                                  alpha: 0.12,
+                                ),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       isMissed ? Icons.warning_amber_rounded : Icons.medication,
                       color: isTaken
-                          ? Colors.green
+                          ? appColors.success
                           : isMissed
-                              ? Colors.red.shade700
-                              : Theme.of(context).primaryColor,
+                              ? appColors.danger
+                              : theme.colorScheme.primary,
                       size: 28,
                     ),
                   ),
@@ -90,20 +96,20 @@ class MedicationCard extends StatelessWidget {
                       children: [
                         Text(
                           medication.medicineName,
-                          style: TextStyle(
-                            fontSize: 18,
+                          style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: isMissed ? Colors.red.shade900 : null,
+                            color: isMissed
+                                ? appColors.onDangerContainer
+                                : theme.colorScheme.onSurface,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           medication.dosage,
-                          style: TextStyle(
-                            fontSize: 14,
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: isMissed
-                                ? Colors.red.shade700
-                                : Colors.grey[600],
+                                ? appColors.danger
+                                : theme.colorScheme.onSurfaceVariant,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -115,18 +121,17 @@ class MedicationCard extends StatelessWidget {
                   // Scheduled Time
                   Text(
                     timeStr,
-                    style: TextStyle(
-                      fontSize: 16,
+                    style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: isMissed
-                          ? Colors.red.shade700
-                          : Theme.of(context).primaryColor,
+                          ? appColors.danger
+                          : theme.colorScheme.primary,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              
+
               // Status Badge or Action Button
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -137,19 +142,18 @@ class MedicationCard extends StatelessWidget {
                         Expanded(
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.warning_amber_rounded,
-                                color: Colors.red,
+                                color: appColors.danger,
                                 size: 18,
                               ),
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
                                   'Bu ilaç zamanında alınmadı',
-                                  style: TextStyle(
-                                    color: Colors.red.shade700,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: appColors.danger,
                                     fontWeight: FontWeight.w600,
-                                    fontSize: 12,
                                   ),
                                 ),
                               ),
@@ -160,20 +164,18 @@ class MedicationCard extends StatelessWidget {
                       ],
                       ElevatedButton.icon(
                         onPressed: isFuture ? null : onMarkAsTaken,
-                        icon: const Icon(Icons.check, size: 16, color: Colors.white),
+                        icon: const Icon(Icons.check, size: 16),
                         label: Text(
                           isFuture ? 'Saati Gelmedi' : 'Alındı Yap',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
                         ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isPastDay ? Colors.red : Colors.green,
-                          disabledBackgroundColor: Colors.grey.shade300,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                        style: AppButtonStyles.compactElevated(
+                          context,
+                          backgroundColor: isPastDay
+                              ? appColors.danger
+                              : appColors.success,
+                          foregroundColor: isPastDay
+                              ? appColors.onDanger
+                              : appColors.onSuccess,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 8,
@@ -183,41 +185,43 @@ class MedicationCard extends StatelessWidget {
                     ] else if (isPastDay)
                       Flexible(
                         child: _buildStatusBadge(
+                          theme: theme,
                           icon: Icons.warning_amber_rounded,
                           label: 'Bu ilaç zamanında alınmadı',
-                          color: Colors.red,
+                          color: appColors.danger,
                         ),
                       )
                     else
                       _buildStatusBadge(
+                        theme: theme,
                         icon: Icons.hourglass_empty,
                         label: 'Bekliyor',
-                        color: Colors.orange,
+                        color: appColors.warning,
                       ),
                   ] else if (isTaken)
                     _buildStatusBadge(
+                      theme: theme,
                       icon: Icons.check_circle,
                       label: 'Alındı',
-                      color: Colors.green,
+                      color: appColors.success,
                     )
                   else if (isMissed) ...[
                     if (isPatient) ...[
                       Expanded(
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.error_outline_rounded,
-                              color: Colors.red,
+                              color: appColors.danger,
                               size: 18,
                             ),
                             const SizedBox(width: 6),
                             Flexible(
                               child: Text(
                                 'İlaç kaçırıldı',
-                                style: TextStyle(
-                                  color: Colors.red.shade700,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: appColors.danger,
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 13,
                                 ),
                               ),
                             ),
@@ -227,24 +231,12 @@ class MedicationCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       ElevatedButton.icon(
                         onPressed: isFuture ? null : onMarkAsTaken,
-                        icon: const Icon(
-                          Icons.check,
-                          size: 16,
-                          color: Colors.white,
-                        ),
-                        label: const Text(
-                          'Alındı Yap',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red.shade600,
-                          disabledBackgroundColor: Colors.grey.shade300,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                        icon: const Icon(Icons.check, size: 16),
+                        label: const Text('Alındı Yap'),
+                        style: AppButtonStyles.compactElevated(
+                          context,
+                          backgroundColor: appColors.danger,
+                          foregroundColor: appColors.onDanger,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 8,
@@ -253,9 +245,10 @@ class MedicationCard extends StatelessWidget {
                       ),
                     ] else
                       _buildStatusBadge(
+                        theme: theme,
                         icon: Icons.error,
                         label: 'Kaçırıldı',
-                        color: Colors.red,
+                        color: appColors.danger,
                       ),
                   ],
                 ],
@@ -268,6 +261,7 @@ class MedicationCard extends StatelessWidget {
   }
 
   Widget _buildStatusBadge({
+    required ThemeData theme,
     required IconData icon,
     required String label,
     required Color color,
@@ -275,9 +269,9 @@ class MedicationCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: 0.12),
         border: Border.all(color: color.withValues(alpha: 0.5)),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.md,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -287,10 +281,9 @@ class MedicationCard extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              style: TextStyle(
+              style: theme.textTheme.labelSmall?.copyWith(
                 color: color,
                 fontWeight: FontWeight.bold,
-                fontSize: 12,
               ),
             ),
           ),

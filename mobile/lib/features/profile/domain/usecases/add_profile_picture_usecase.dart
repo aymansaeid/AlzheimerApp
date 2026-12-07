@@ -19,10 +19,10 @@ class AddProfilePictureUseCase {
   Future<Either<Failure, String>> call({
     required File imageFile,
     required String userId,
-    String? currentAvatarUrl,
+    String? currentProfilePhotoUrl,
   }) async {
-    if (currentAvatarUrl != null && currentAvatarUrl.isNotEmpty) {
-      await _repository.removeProfilePicture(currentAvatarUrl);
+    if (currentProfilePhotoUrl != null && currentProfilePhotoUrl.isNotEmpty) {
+      await _repository.removeProfilePicture(currentProfilePhotoUrl);
     }
 
     return _repository.addProfilePicture(

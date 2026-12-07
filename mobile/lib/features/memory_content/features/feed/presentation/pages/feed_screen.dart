@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../../../core/di/injection.dart';
+import '../../../../../../core/widgets/app_error_view.dart';
+import '../../../../../../core/widgets/app_snack_bar.dart';
 import '../../../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../../../auth/presentation/bloc/auth_state.dart';
 import '../../../../../care_network/domain/entities/care_team_member.dart';
@@ -27,12 +29,41 @@ class FeedScreen extends StatefulWidget {
 }
 
 class _FeedScreenState extends State<FeedScreen> {
+  final GlobalKey<SpeedDialFabState> _fabKey = GlobalKey<SpeedDialFabState>();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadMemories();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!TickerMode.valuesOf(context).enabled) {
+      _closeFab();
+    }
+  }
+
+  void _closeFab() {
+    _fabKey.currentState?.close();
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    final fabState = _fabKey.currentState;
+    if (fabState == null || !fabState.isOpen) return;
+
+    final renderBox =
+        _fabKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox != null) {
+      final localOffset = renderBox.globalToLocal(event.position);
+      if (renderBox.size.contains(localOffset)) {
+        return;
+      }
+    }
+    fabState.close();
   }
 
   void _loadMemories() {
@@ -139,19 +170,18 @@ class _FeedScreenState extends State<FeedScreen> {
           } catch (_) {}
         }
 
-        Widget buildScaffold(DashboardState? dashboardState) => Scaffold(
-          appBar: AppBar(
-            title: Text(
-              isCaregiver ? 'Anılar' : 'Anılarım',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+        Widget buildScaffold(DashboardState? dashboardState) => Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _handlePointerDown,
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(isCaregiver ? 'Anılar' : 'Anılarım'),
             ),
-            elevation: 0,
-            centerTitle: false,
-          ),
-          floatingActionButton: !isCaregiver
-              ? null
-              : SpeedDialFab(
-                  onRecordAudioTap: () async {
+            floatingActionButton: !isCaregiver
+                ? null
+                : SpeedDialFab(
+                    key: _fabKey,
+                    onRecordAudioTap: () async {
                     String patientId = '';
                     final memoryState = context.read<MemoryBloc>().state;
                     if (memoryState is MemoryLoaded) {
@@ -202,22 +232,20 @@ class _FeedScreenState extends State<FeedScreen> {
                     }
                   },
                 ),
-          body: BlocConsumer<MemoryBloc, MemoryState>(
+            body: NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (notification is ScrollStartNotification ||
+                    notification is ScrollUpdateNotification) {
+                  _closeFab();
+                }
+                return false;
+              },
+              child: BlocConsumer<MemoryBloc, MemoryState>(
             listener: (context, state) {
               if (state is MemoryError) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: Colors.red,
-                  ),
-                );
+                AppSnackBar.showError(context, state.message);
               } else if (state is MemoryOperationSuccess) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: Colors.green,
-                  ),
-                );
+                AppSnackBar.showSuccess(context, state.message);
               }
             },
             builder: (context, state) {
@@ -226,29 +254,9 @@ class _FeedScreenState extends State<FeedScreen> {
               }
 
               if (state is MemoryError) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24.0),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          state.message,
-                          style: const TextStyle(
-                            color: Colors.red,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 12),
-                        ElevatedButton(
-                          onPressed: _loadMemories,
-                          child: const Text('Tekrar Dene'),
-                        ),
-                      ],
-                    ),
-                  ),
+                return AppErrorView(
+                  message: state.message,
+                  onRetry: _loadMemories,
                 );
               }
 
@@ -273,16 +281,17 @@ class _FeedScreenState extends State<FeedScreen> {
                                     Icon(
                                       Icons.photo_library_outlined,
                                       size: 64,
-                                      color: Colors.grey.shade400,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant
+                                          .withValues(alpha: 0.6),
                                     ),
                                     const SizedBox(height: 16),
                                     Text(
                                       'Henüz bir anı paylaşılmamış.',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        color: Colors.grey.shade600,
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyMedium,
                                     ),
                                   ],
                                 ),
@@ -345,7 +354,7 @@ class _FeedScreenState extends State<FeedScreen> {
                                       joinedAt:
                                           DateTime.tryParse(memory.createdAt) ??
                                           DateTime.now(),
-                                      avatarUrl: memory.uploaderProfilePhotoUrl,
+                                      profilePhotoUrl: memory.uploaderProfilePhotoUrl,
                                       relationshipType: memory.relationship,
                                     );
                                     final parentMemoryBloc = context
@@ -449,6 +458,8 @@ class _FeedScreenState extends State<FeedScreen> {
 
               return const SizedBox.shrink();
             },
+          ),
+            ),
           ),
         );
 
