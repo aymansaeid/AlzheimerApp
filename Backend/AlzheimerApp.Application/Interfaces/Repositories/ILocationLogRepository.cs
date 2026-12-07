@@ -16,4 +16,10 @@ public interface ILocationLogRepository
     /// otherwise only those linked to that follower) with their most recent location, or null if none.
     /// </summary>
     Task<List<PatientLatestLocationResponse>> GetLatestLocationsForPatientsAsync(Guid? followerId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Patients with a care team whose LAST location was recorded between <paramref name="notBeforeUtc"/> and
+    /// <paramref name="silentSinceUtc"/>, i.e. who have sent nothing since <paramref name="silentSinceUtc"/>.
+    /// </summary>
+    Task<List<PatientLastSeen>> GetSilentPatientsAsync(DateTime silentSinceUtc, DateTime notBeforeUtc, CancellationToken cancellationToken = default);
 }

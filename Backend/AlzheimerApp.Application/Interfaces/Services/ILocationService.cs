@@ -27,4 +27,10 @@ public interface ILocationService
     /// <param name="requesterId">The caregiver's user ID (from the JWT).</param>
     /// <param name="isSystemAdmin">True for <c>UserRole.Admin</c>: returns all patients in the system.</param>
     Task<List<PatientLatestLocationResponse>> GetLatestLocationsForCareTeamAsync(Guid requesterId, bool isSystemAdmin, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Background check: for every patient who has sent no location for an hour, records a LocationLost alert and
+    /// push-notifies the care team (<c>type = LOCATION_LOST</c>), once per silence. Returns how many were notified.
+    /// </summary>
+    Task<int> NotifyLostLocationsAsync(CancellationToken cancellationToken = default);
 }

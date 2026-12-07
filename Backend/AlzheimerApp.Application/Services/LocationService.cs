@@ -15,6 +15,15 @@ public class LocationService : ILocationService
     public const string PushTypeSafeZoneExit = "SAFEZONE_EXIT";     // left the safe zone (+ "still outside" reminders)
     public const string PushTypeSafeZoneReturn = "SAFEZONE_RETURN"; // back inside after an exit
 
+    public const string PushTypeLocationLost = "LOCATION_LOST";         // no location for an hour
+    public const string PushTypeLocationRestored = "LOCATION_RESTORED"; // locations coming in again after LOCATION_LOST
+
+    /// <summary>No location for this long = the care team is told (the app sends at least every 10 min, even when still).</summary>
+    public static readonly TimeSpan LocationLostAfter = TimeSpan.FromHours(1);
+
+    /// <summary>Patients silent for longer than this are not reported anymore (e.g. app uninstalled weeks ago).</summary>
+    private static readonly TimeSpan LocationLostMaxAge = TimeSpan.FromHours(24);
+
     /// <summary>While the patient stays outside, the care team is reminded this often...</summary>
     private static readonly TimeSpan StillOutsideReminderInterval = TimeSpan.FromMinutes(15);
 
@@ -27,6 +36,7 @@ public class LocationService : ILocationService
     private readonly INotificationService _notificationService;
     private readonly IAlertHistoryRepository _alertRepository;
     private readonly IUserRepository _userRepository;
+    private readonly IMedicineScheduleSettings _settings;
 
     public LocationService(
         ILocationLogRepository locationRepository,
@@ -34,7 +44,8 @@ public class LocationService : ILocationService
         IPatientFollowerRepository followerRepository,
         INotificationService notificationService,
         IAlertHistoryRepository alertRepository,
-        IUserRepository userRepository)
+        IUserRepository userRepository,
+        IMedicineScheduleSettings settings)
     {
         _locationRepository = locationRepository;
         _safeZoneRepository = safeZoneRepository;
@@ -42,6 +53,7 @@ public class LocationService : ILocationService
         _notificationService = notificationService;
         _alertRepository = alertRepository;
         _userRepository = userRepository;
+        _settings = settings;
     }
 
     public async Task<LocationLogResponse> LogLocationAsync(Guid patientId, LocationRequest request)
@@ -65,6 +77,12 @@ public class LocationService : ILocationService
         //    outside -> inside        : "back inside"
         var lastLocation = await _locationRepository.GetLastLocationByPatientIdAsync(patientId);
         var previous = lastLocation?.ZoneStatus ?? SafeZoneStatus.NoSafeZone;
+
+        // 2b. Locations are coming in again after a LOCATION_LOST push -> tell the care team (only after a long gap).
+        if (lastLocation != null && now - lastLocation.RecordedAt >= LocationLostAfter)
+        {
+            await NotifyLocationRestoredIfLostAsync(patientId, request, lastLocation.RecordedAt);
+        }
 
         bool alertSent = status switch
         {
@@ -150,6 +168,77 @@ public class LocationService : ILocationService
         }
 
         return patients;
+    }
+
+    public async Task<int> NotifyLostLocationsAsync(CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        var silent = await _locationRepository.GetSilentPatientsAsync(now - LocationLostAfter, now - LocationLostMaxAge, cancellationToken);
+
+        int notified = 0;
+        foreach (var patient in silent)
+        {
+            // Once per silence: skip if we already reported it after the last location.
+            var previous = await _alertRepository.GetLatestByTypeAsync(patient.PatientId, AlertType.LocationLost);
+            if (previous != null && previous.SentAt >= patient.LastSeenAt) continue;
+
+            var silentFor = now - patient.LastSeenAt;
+            var lastSeenLocal = ScheduleCalendar.FormatLocalTime(patient.LastSeenAt, _settings.TimeZone);
+            var battery = patient.BatteryLevel is int b ? $" (pil %{b})" : "";
+            var message = $"{patient.FullName} hastasından {DurationText(silentFor)}konum alınamıyor. " +
+                          $"Son konum saati: {lastSeenLocal}{battery}. Telefonu kapalı veya internetsiz olabilir.";
+
+            await _alertRepository.AddAsync(new AlertHistory
+            {
+                PatientId = patient.PatientId,
+                AlertType = AlertType.LocationLost,
+                Message = message,
+                SentAt = now
+            });
+
+            var data = new Dictionary<string, string>
+            {
+                ["type"] = PushTypeLocationLost,
+                ["alertType"] = AlertType.LocationLost.ToString(),
+                ["patientId"] = patient.PatientId.ToString(),
+                ["patientName"] = patient.FullName,
+                ["lastSeenAt"] = patient.LastSeenAt.ToString("o", CultureInfo.InvariantCulture),
+                ["minutesSilent"] = ((int)silentFor.TotalMinutes).ToString(CultureInfo.InvariantCulture),
+                ["latitude"] = Coordinate(patient.Latitude),
+                ["longitude"] = Coordinate(patient.Longitude)
+            };
+            if (patient.BatteryLevel is int level) data["batteryLevel"] = level.ToString(CultureInfo.InvariantCulture);
+
+            await SendToCareTeamAsync(patient.PatientId, "📵 Konum alınamıyor", message, data);
+            notified++;
+        }
+
+        return notified;
+    }
+
+    private async Task NotifyLocationRestoredIfLostAsync(Guid patientId, LocationRequest request, DateTime previousRecordedAt)
+    {
+        var lost = await _alertRepository.GetLatestByTypeAsync(patientId, AlertType.LocationLost);
+        if (lost == null || lost.SentAt < previousRecordedAt) return; // this silence was never reported
+
+        var patientName = await PatientNameAsync(patientId);
+        await SendToCareTeamAsync(patientId, "✅ Konum tekrar alınıyor", $"{patientName} hastasından tekrar konum alınıyor.",
+            new Dictionary<string, string>
+            {
+                ["type"] = PushTypeLocationRestored,
+                ["patientId"] = patientId.ToString(),
+                ["patientName"] = patientName,
+                ["latitude"] = Coordinate(request.Latitude),
+                ["longitude"] = Coordinate(request.Longitude)
+            });
+    }
+
+    /// <summary>"1 saattir ", "2 saat 15 dakikadır ".</summary>
+    private static string DurationText(TimeSpan duration)
+    {
+        int hours = (int)duration.TotalHours;
+        int minutes = duration.Minutes;
+        return minutes < 5 ? $"{hours} saattir " : $"{hours} saat {minutes} dakikadır ";
     }
 
     // ------------------------------------------------------------------ safe zone notifications

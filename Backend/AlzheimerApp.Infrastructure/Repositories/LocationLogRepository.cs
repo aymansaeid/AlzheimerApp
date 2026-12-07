@@ -120,4 +120,42 @@ public class LocationLogRepository : ILocationLogRepository
                  }
         }).ToList();
     }
+
+    public async Task<List<PatientLastSeen>> GetSilentPatientsAsync(DateTime silentSinceUtc, DateTime notBeforeUtc, CancellationToken cancellationToken = default)
+    {
+        // Same shape as GetLatestLocationsForPatientsAsync: scalar correlated subqueries, each one backward seek on
+        // IX_LocationLogs_PatientId_RecordedAt, so the cost depends on the number of patients, not on LocationLogs.
+        var rows = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.Role == UserRole.Patient && u.Followers.Any())
+            .Select(u => new
+            {
+                u.Id,
+                u.FullName,
+                LastSeenAt = u.LocationLogs
+                    .OrderByDescending(l => l.RecordedAt).ThenByDescending(l => l.Id)
+                    .Select(l => (DateTime?)l.RecordedAt).FirstOrDefault(),
+                Latitude = u.LocationLogs
+                    .OrderByDescending(l => l.RecordedAt).ThenByDescending(l => l.Id)
+                    .Select(l => (double?)l.Latitude).FirstOrDefault(),
+                Longitude = u.LocationLogs
+                    .OrderByDescending(l => l.RecordedAt).ThenByDescending(l => l.Id)
+                    .Select(l => (double?)l.Longitude).FirstOrDefault(),
+                BatteryLevel = u.LocationLogs
+                    .OrderByDescending(l => l.RecordedAt).ThenByDescending(l => l.Id)
+                    .Select(l => l.BatteryLevel).FirstOrDefault()
+            })
+            .Where(x => x.LastSeenAt != null && x.LastSeenAt <= silentSinceUtc && x.LastSeenAt >= notBeforeUtc)
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(r => new PatientLastSeen
+        {
+            PatientId = r.Id,
+            FullName = r.FullName,
+            LastSeenAt = r.LastSeenAt!.Value,
+            Latitude = r.Latitude ?? 0,
+            Longitude = r.Longitude ?? 0,
+            BatteryLevel = r.BatteryLevel
+        }).ToList();
+    }
 }

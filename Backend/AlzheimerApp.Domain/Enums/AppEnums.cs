@@ -13,7 +13,9 @@ public enum AlertType
     AnomalyDetected,
     MedicineMissed,
     Emergency,
-    MedicineReminder
+    MedicineReminder,
+    /// <summary>5 – no location received from the patient for a long time (phone off, no internet, app closed).</summary>
+    LocationLost
 }
 
 public enum MemoryContentType

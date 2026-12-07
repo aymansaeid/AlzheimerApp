@@ -73,6 +73,7 @@ builder.Services.AddSingleton<WorkerHeartbeat>();
 builder.Services.AddHostedService<MedicineDailyGeneratorWorker>();
 builder.Services.AddHostedService<MedicineAlarmWorker>();
 builder.Services.AddHostedService<MedicineStatusSweeperWorker>();
+builder.Services.AddHostedService<LocationWatchdogWorker>();
 
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
 var secretKey = Encoding.UTF8.GetBytes(jwtSettings["Secret"]!);
