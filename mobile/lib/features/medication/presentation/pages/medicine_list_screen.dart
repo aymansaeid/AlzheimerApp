@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_error_view.dart';
 import 'package:mobile/core/widgets/app_snack_bar.dart';
 import 'package:mobile/features/medication/domain/entities/medicine_log.dart';
@@ -11,6 +12,7 @@ import 'package:mobile/features/medication/presentation/bloc/medicine_state.dart
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../caregiver/presentation/bloc/dashboard_bloc.dart';
+import '../../../caregiver/presentation/widgets/active_patient_switcher_chip.dart';
 import '../bloc/medicine_bloc.dart';
 import '../bloc/medicine_event.dart';
 import '../widgets/medication_card.dart';
@@ -347,29 +349,12 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                           onPressed: _goToToday,
                           icon: const Icon(Icons.today, size: 18),
                           label: const Text('Bugüne Git'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: Theme.of(
-                              context,
-                            ).colorScheme.primary,
-                            backgroundColor: Theme.of(
-                              context,
-                            ).colorScheme.primary.withValues(alpha: 0.1),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            textStyle: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                          style: AppButtonStyles.pillTintedText(context),
                         ),
                       )
                     : const SizedBox.shrink(key: ValueKey('empty_today_slot')),
               ),
+              if (isCaregiver) const ActivePatientSwitcherChip(),
             ],
           ),
           body: Column(
@@ -429,7 +414,14 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                                       ),
                                     ),
                               )
-                            : _buildListBuilder(state, isCaregiver),
+                            : Column(
+                                children: [
+                                  _buildDailySummaryStrip(context, state.medicines),
+                                  Expanded(
+                                    child: _buildListBuilder(state, isCaregiver),
+                                  ),
+                                ],
+                              ),
                       );
                     } else if (state is MedicineError) {
                       return RefreshIndicator(
@@ -494,13 +486,15 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
         if (isCaregiver) {
           return BlocListener<DashboardBloc, DashboardState>(
             listenWhen: (previous, current) {
-              if (previous is DashboardLoaded && current is DashboardLoaded) {
-                return previous.summary.patientId != current.summary.patientId;
+              if (current is! DashboardLoaded) return false;
+              final medState = context.read<MedicineBloc>().state;
+              if (medState is MedicineLoaded) {
+                return medState.patientId != current.summary.patientId;
               }
-              // Only trigger if previous was not loaded AND we don't have medicines loaded/loading already
-              return current is DashboardLoaded &&
-                  (context.read<MedicineBloc>().state is! MedicineLoaded) &&
-                  (context.read<MedicineBloc>().state is! MedicineLoading);
+              if (medState is MedicineLoading) {
+                return false;
+              }
+              return true;
             },
             listener: (context, state) {
               if (state is DashboardLoaded) {
@@ -519,6 +513,96 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
 
         return scaffold;
       },
+    );
+  }
+
+  Widget _buildDailySummaryStrip(
+    BuildContext context,
+    List<MedicineLog> medicines,
+  ) {
+    final total = medicines.length;
+    final taken = medicines.where((m) => m.status == 1).length;
+    final missed = medicines.where((m) => m.status == 2).length;
+    final progress = total > 0 ? (taken / total).clamp(0.0, 1.0) : 0.0;
+    final isCompleted = total > 0 && taken >= total;
+
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final appColors = theme.appColors;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.sm,
+      ),
+      child: Card(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: AppCardStyles.surfaceShape(context),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '$taken / $total alındı',
+                      style: AppTextStyles.cardTitle(context),
+                    ),
+                  ),
+                  if (missed > 0) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: appColors.danger.withValues(alpha: 0.12),
+                        borderRadius: AppRadius.full,
+                      ),
+                      child: Text(
+                        '$missed kaçırıldı',
+                        style: AppTextStyles.badgeLabel(
+                          context,
+                          color: appColors.danger,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                  Text(
+                    '%${(progress * 100).toInt()}',
+                    style: AppTextStyles.badgeLabel(
+                      context,
+                      color: isCompleted
+                          ? appColors.success
+                          : colorScheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              ClipRRect(
+                borderRadius: AppRadius.full,
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6,
+                  backgroundColor: colorScheme.primaryContainer.withValues(
+                    alpha: 0.6,
+                  ),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    isCompleted ? appColors.success : colorScheme.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

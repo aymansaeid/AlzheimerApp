@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/theme/app_theme.dart';
 
 class DateSelectorBar extends StatelessWidget {
   static const int daysBeforeToday = 15;
@@ -94,7 +95,7 @@ class DateSelectorBar extends StatelessWidget {
               ),
               decoration: BoxDecoration(
                 color: backgroundColor,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppRadius.lg,
                 border: Border.all(
                   color: borderColor,
                   width: borderWidth,

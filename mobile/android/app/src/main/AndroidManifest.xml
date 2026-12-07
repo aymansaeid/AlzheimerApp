@@ -111,7 +111,7 @@
             android:value="alzcare_high_priority_channel"/>
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_launcher_foreground"/>
+            android:resource="@drawable/ic_notification"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -153,30 +153,6 @@
                 android:name="android.intent.action.VIEW"/>
             <data
                 android:scheme="geo"/>
-        </intent>
-        <intent>
-            <action
-                android:name="android.intent.action.VIEW"/>
-            <data
-                android:scheme="google.navigation"/>
-        </intent>
-        <intent>
-            <action
-                android:name="android.intent.action.VIEW"/>
-            <data
-                android:scheme="yandexnavi"/>
-        </intent>
-        <intent>
-            <action
-                android:name="android.intent.action.VIEW"/>
-            <data
-                android:scheme="yandexmaps"/>
-        </intent>
-        <intent>
-            <action
-                android:name="android.intent.action.VIEW"/>
-            <data
-                android:scheme="waze"/>
         </intent>
     </queries>
 </manifest>

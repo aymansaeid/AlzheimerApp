@@ -13,6 +13,7 @@ enum LocalNotificationChannel {
   general,
   emergencySos,
   safeZone,
+  statusUpdate,
   medication,
   careTeam,
 }
@@ -71,6 +72,16 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     importance: Importance.max,
   );
 
+  static const _statusUpdateChannel = AndroidNotificationChannel(
+    'status_updates_channel',
+    'Durum Güncellemeleri',
+    description:
+        'Hasta güvenli bölgeye döndüğünde veya konum tekrar alındığında bilgilendirme.',
+    importance: Importance.defaultImportance,
+    enableVibration: true,
+    playSound: true,
+  );
+
   static const _medicationChannel = AndroidNotificationChannel(
     'medication_reminders_channel',
     'İlaç Hatırlatıcıları',
@@ -102,7 +113,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     }
 
     const initSettings = InitializationSettings(
-      android: AndroidInitializationSettings('@drawable/ic_launcher_foreground'),
+      android: AndroidInitializationSettings('@drawable/ic_notification'),
       iOS: DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,
@@ -127,6 +138,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     await androidPlugin?.createNotificationChannel(_generalChannel);
     await androidPlugin?.createNotificationChannel(_emergencySosChannel);
     await androidPlugin?.createNotificationChannel(_safeZoneChannel);
+    await androidPlugin?.createNotificationChannel(_statusUpdateChannel);
     await androidPlugin?.createNotificationChannel(_medicationChannel);
     await androidPlugin?.createNotificationChannel(_careTeamChannel);
   }
@@ -158,15 +170,17 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     final AndroidNotificationChannel androidChannel = switch (channel) {
       LocalNotificationChannel.emergencySos => _emergencySosChannel,
       LocalNotificationChannel.safeZone => _safeZoneChannel,
+      LocalNotificationChannel.statusUpdate => _statusUpdateChannel,
       LocalNotificationChannel.medication => _medicationChannel,
       LocalNotificationChannel.careTeam => _careTeamChannel,
       LocalNotificationChannel.general => _generalChannel,
     };
 
-    final Priority androidPriority =
-        channel == LocalNotificationChannel.emergencySos
-            ? Priority.max
-            : Priority.high;
+    final Priority androidPriority = switch (channel) {
+      LocalNotificationChannel.emergencySos => Priority.max,
+      LocalNotificationChannel.statusUpdate => Priority.defaultPriority,
+      _ => Priority.high,
+    };
 
     final AndroidNotificationCategory? androidCategory =
         channel == LocalNotificationChannel.emergencySos
@@ -177,6 +191,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
       LocalNotificationChannel.emergencySos ||
       LocalNotificationChannel.safeZone ||
       LocalNotificationChannel.medication => InterruptionLevel.timeSensitive,
+      LocalNotificationChannel.statusUpdate ||
       LocalNotificationChannel.careTeam ||
       LocalNotificationChannel.general => InterruptionLevel.active,
     };

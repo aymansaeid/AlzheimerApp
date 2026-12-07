@@ -61,9 +61,11 @@ class AlertListTile extends StatelessWidget {
       elevation: 0,
       color: backgroundColor,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: borderColor, width: isUnread ? 1.5 : 1),
+      shape: AppCardStyles.surfaceShape(
+        context,
+        borderColor: borderColor,
+        borderWidth: isUnread ? 1.5 : 1,
+        borderRadius: AppRadius.lg,
       ),
       child: InkWell(
         onTap: onTap,
@@ -77,7 +79,7 @@ class AlertListTile extends StatelessWidget {
                 height: 48,
                 decoration: BoxDecoration(
                   color: visual.color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppRadius.md,
                 ),
                 child: Icon(
                   visual.icon,
@@ -117,14 +119,13 @@ class AlertListTile extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: theme.colorScheme.primary,
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: AppRadius.full,
                             ),
                             child: Text(
                               'Yeni',
-                              style: theme.textTheme.bodySmall?.copyWith(
+                              style: AppTextStyles.compactBadge(
+                                context,
                                 color: theme.colorScheme.onPrimary,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),
@@ -211,7 +212,11 @@ class AlertListTile extends StatelessWidget {
   }
 
   String? _resolveNavigationHint(AlertEntity alert) {
-    if (alert.isSafeZoneAlert || alert.isEmergencyAlert) return 'Haritada gör';
+    if (alert.isSafeZoneAlert ||
+        alert.isEmergencyAlert ||
+        alert.isLocationLostAlert) {
+      return 'Haritada gör';
+    }
     if (alert.isMedicationAlert) return 'İlacı gör';
     return null;
   }
@@ -235,6 +240,12 @@ class AlertListTile extends StatelessWidget {
           icon: Icons.sos_rounded,
           color: theme.colorScheme.error,
           label: 'Acil Durum (SOS)',
+        );
+      case 5:
+        return _AlertVisual(
+          icon: Icons.location_disabled_rounded,
+          color: theme.appColors.warning,
+          label: 'Konum Alınamıyor',
         );
       default:
         return _AlertVisual(
@@ -398,7 +409,7 @@ class _SwipeToDeleteTileState extends State<_SwipeToDeleteTile>
             : MediaQuery.of(context).size.width;
 
         return ClipRRect(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadius.lg,
           child: Stack(
             children: [
               if (_dragOffset < 0)

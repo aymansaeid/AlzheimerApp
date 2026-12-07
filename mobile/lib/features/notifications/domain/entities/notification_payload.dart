@@ -3,6 +3,9 @@ import 'package:equatable/equatable.dart';
 
 enum NotificationActionType {
   safeZoneExit,
+  safeZoneReturn,
+  locationLost,
+  locationRestored,
   emergencySos,
   medicationMissed,
   medicationReminder,
@@ -27,6 +30,11 @@ class NotificationPayload extends Equatable {
   final String? message;
   final double? latitude;
   final double? longitude;
+  final bool isReminder;
+  final int? minutesOutside;
+  final DateTime? lastSeenAt;
+  final int? minutesSilent;
+  final int? batteryLevel;
   final Map<String, dynamic> rawData;
 
   const NotificationPayload({
@@ -44,6 +52,11 @@ class NotificationPayload extends Equatable {
     this.message,
     this.latitude,
     this.longitude,
+    this.isReminder = false,
+    this.minutesOutside,
+    this.lastSeenAt,
+    this.minutesSilent,
+    this.batteryLevel,
     this.rawData = const {},
   });
 
@@ -51,6 +64,9 @@ class NotificationPayload extends Equatable {
     final rawType = data['type']?.toString().trim() ?? '';
     final actionType = switch (rawType) {
       'SAFEZONE_EXIT' => NotificationActionType.safeZoneExit,
+      'SAFEZONE_RETURN' => NotificationActionType.safeZoneReturn,
+      'LOCATION_LOST' => NotificationActionType.locationLost,
+      'LOCATION_RESTORED' => NotificationActionType.locationRestored,
       'EMERGENCY_SOS' => NotificationActionType.emergencySos,
       'MEDICATION_MISSED' ||
       'MEDICATION_DELAYED' => NotificationActionType.medicationMissed,
@@ -79,6 +95,11 @@ class NotificationPayload extends Equatable {
       message: _readNonEmptyString(data['message']),
       latitude: _parseDouble(data['latitude']),
       longitude: _parseDouble(data['longitude']),
+      isReminder: _parseBool(data['isReminder']),
+      minutesOutside: _parseInt(data['minutesOutside']),
+      lastSeenAt: _parseDateTime(data['lastSeenAt']),
+      minutesSilent: _parseInt(data['minutesSilent']),
+      batteryLevel: _parseInt(data['batteryLevel']),
       rawData: Map<String, dynamic>.unmodifiable(data),
     );
   }
@@ -113,8 +134,28 @@ class NotificationPayload extends Equatable {
     return double.tryParse(value.toString().trim());
   }
 
+  static int? _parseInt(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value.toString().trim());
+  }
+
+  static bool _parseBool(dynamic value) {
+    if (value is bool) return value;
+    return value?.toString().trim().toLowerCase() == 'true';
+  }
+
+  static DateTime? _parseDateTime(dynamic value) {
+    if (value == null) return null;
+    return DateTime.tryParse(value.toString().trim())?.toLocal();
+  }
+
   bool get isCaregiverAction => switch (actionType) {
     NotificationActionType.safeZoneExit ||
+    NotificationActionType.safeZoneReturn ||
+    NotificationActionType.locationLost ||
+    NotificationActionType.locationRestored ||
     NotificationActionType.emergencySos ||
     NotificationActionType.medicationMissed ||
     NotificationActionType.roleUpdated ||
@@ -127,9 +168,18 @@ class NotificationPayload extends Equatable {
       actionType == NotificationActionType.medicationReminder;
 
   bool get isAlertCenterEvent => switch (actionType) {
-    NotificationActionType.safeZoneExit ||
+    NotificationActionType.safeZoneExit => !isReminder,
     NotificationActionType.emergencySos ||
-    NotificationActionType.medicationMissed => true,
+    NotificationActionType.medicationMissed ||
+    NotificationActionType.locationLost => true,
+    _ => false,
+  };
+
+  bool get isLocationStatusEvent => switch (actionType) {
+    NotificationActionType.safeZoneExit ||
+    NotificationActionType.safeZoneReturn ||
+    NotificationActionType.locationLost ||
+    NotificationActionType.locationRestored => true,
     _ => false,
   };
 
@@ -140,13 +190,25 @@ class NotificationPayload extends Equatable {
     _ => false,
   };
 
-  String get dedupKey =>
-      '$rawType|${alertId ?? medicineLogId ?? medicineId ?? patientId ?? ''}';
+  String get dedupKey {
+    final base =
+        '$rawType|${alertId ?? medicineLogId ?? medicineId ?? patientId ?? ''}';
+    if (actionType == NotificationActionType.safeZoneExit && isReminder) {
+      return '$base|reminder:${minutesOutside ?? ''}';
+    }
+    if (actionType == NotificationActionType.locationLost) {
+      return '$base|${lastSeenAt?.millisecondsSinceEpoch ?? minutesSilent ?? ''}';
+    }
+    return base;
+  }
 
   String? resolveRouteForRole(String role) {
     if (role == 'caregiver') {
       return switch (actionType) {
         NotificationActionType.safeZoneExit ||
+        NotificationActionType.safeZoneReturn ||
+        NotificationActionType.locationLost ||
+        NotificationActionType.locationRestored ||
         NotificationActionType.emergencySos =>
           patientId != null
               ? '/caregiver/map?patientId=${Uri.encodeQueryComponent(patientId!)}'
@@ -190,6 +252,11 @@ class NotificationPayload extends Equatable {
     message,
     latitude,
     longitude,
+    isReminder,
+    minutesOutside,
+    lastSeenAt,
+    minutesSilent,
+    batteryLevel,
     rawData,
   ];
 }

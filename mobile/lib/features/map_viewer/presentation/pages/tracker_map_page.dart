@@ -22,6 +22,7 @@ import '../utils/initial_map_camera_resolver.dart';
 import '../widgets/caregiver_location_permission_sheet.dart';
 import '../widgets/expandable_patient_marker.dart';
 import '../widgets/follower_location_marker.dart';
+import '../widgets/map_status_alert_banner.dart';
 import '../widgets/patient_horizontal_list.dart';
 import '../widgets/patient_quick_actions_bar.dart';
 import '../widgets/safe_zone_setup_overlay.dart';
@@ -82,6 +83,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
   bool _hasPromptedLocation = false;
   String? _focusedSafeZoneId;
   String? _pendingNotificationFocusPatientId;
+  int _savedAlertBannerPage = 0;
   StreamSubscription<NotificationPayload>? _notificationTapSubscription;
 
   @override
@@ -132,6 +134,9 @@ class _TrackerMapViewState extends State<_TrackerMapView>
   void _onNotificationTap(NotificationPayload payload) {
     if (!mounted) return;
     if (payload.actionType != NotificationActionType.safeZoneExit &&
+        payload.actionType != NotificationActionType.safeZoneReturn &&
+        payload.actionType != NotificationActionType.locationLost &&
+        payload.actionType != NotificationActionType.locationRestored &&
         payload.actionType != NotificationActionType.emergencySos) {
       return;
     }
@@ -228,6 +233,16 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     }
   }
 
+  double _topBannerPadding(TrackerMapState state) {
+    final alerts = MapStatusAlertBanner.resolveAlerts(
+      patients: state.patients,
+      selectedPatient: state.selectedPatient,
+    );
+    if (alerts.length > 1) return 190;
+    if (alerts.length == 1) return 175;
+    return 120;
+  }
+
   void _focusPatientIfReady(String patientId) {
     if (!_isMapReady) return;
     final state = context.read<TrackerMapBloc>().state;
@@ -236,14 +251,16 @@ class _TrackerMapViewState extends State<_TrackerMapView>
       orElse: () => null,
     );
     if (target != null) {
-      final hasMissingBanner = state.patients.any((p) => !p.hasSafeZones);
-      _focusOnPatientLocation(target, hasMissingBanner: hasMissingBanner);
+      _focusOnPatientLocation(
+        target,
+        topPadding: _topBannerPadding(state),
+      );
     }
   }
 
   void _focusOnPatientLocation(
     PatientEntity patient, {
-    required bool hasMissingBanner,
+    required double topPadding,
   }) {
     if (!_isMapReady) return;
     _isCenteredOnFollower = false;
@@ -259,13 +276,13 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     }
 
     if (patient.hasSafeZones) {
-      _focusOnPatientOverview(patient, hasMissingBanner: hasMissingBanner);
+      _focusOnPatientOverview(patient, topPadding: topPadding);
     }
   }
 
   void _focusOnPatientOverview(
     PatientEntity patient, {
-    required bool hasMissingBanner,
+    required double topPadding,
   }) {
     if (!_isMapReady) return;
     _isCenteredOnFollower = false;
@@ -288,7 +305,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
         bounds: bounds,
         padding: EdgeInsets.fromLTRB(
           36,
-          hasMissingBanner ? 175 : 120,
+          topPadding,
           36,
           236,
         ),
@@ -300,12 +317,12 @@ class _TrackerMapViewState extends State<_TrackerMapView>
       return;
     }
 
-    _focusOnPatientLocation(patient, hasMissingBanner: hasMissingBanner);
+    _focusOnPatientLocation(patient, topPadding: topPadding);
   }
 
   void _focusOnSafeZone(
     SafeZoneEntity zone, {
-    required bool hasMissingBanner,
+    required double topPadding,
   }) {
     if (!_isMapReady) return;
     _isCenteredOnFollower = false;
@@ -323,7 +340,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
       bounds: bounds,
       padding: EdgeInsets.fromLTRB(
         36,
-        hasMissingBanner ? 175 : 120,
+        topPadding,
         36,
         236,
       ),
@@ -372,12 +389,11 @@ class _TrackerMapViewState extends State<_TrackerMapView>
         target.source == InitialCameraSource.patientSafeZones;
 
     if (target.bounds != null) {
-      final hasMissingBanner = state.patients.any((p) => !p.hasSafeZones);
       final fitted = CameraFit.bounds(
         bounds: target.bounds!,
         padding: EdgeInsets.fromLTRB(
           36,
-          hasMissingBanner ? 175 : 120,
+          _topBannerPadding(state),
           36,
           state.selectedPatient != null ? 236 : 96,
         ),
@@ -672,7 +688,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
 
           final bloc = context.read<TrackerMapBloc>();
           final selectedPatient = state.selectedPatient;
-          final hasMissingBanner = state.patients.any((p) => !p.hasSafeZones);
+          final topPadding = _topBannerPadding(state);
           final canManageSelectedPatient =
               selectedPatient != null &&
               adminPatientIds.contains(selectedPatient.id);
@@ -693,7 +709,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                           bounds: initialTarget.bounds!,
                           padding: EdgeInsets.fromLTRB(
                             36,
-                            hasMissingBanner ? 175 : 120,
+                            topPadding,
                             36,
                             selectedPatient != null ? 236 : 96,
                           ),
@@ -852,9 +868,6 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                             final isSelected =
                                 patient.id == state.selectedPatientId &&
                                 !state.isEditingSafeZone;
-                            final hasMissingBanner = state.patients.any(
-                              (p) => !p.hasSafeZones,
-                            );
 
                             return Marker(
                               point: patient.currentLocation!,
@@ -886,7 +899,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                                       bloc.add(PatientSelected(patient.id));
                                       _focusOnPatientLocation(
                                         patient,
-                                        hasMissingBanner: hasMissingBanner,
+                                        topPadding: topPadding,
                                       );
                                     },
                                   );
@@ -932,9 +945,6 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                       }
                       if (patient.currentLocation != null ||
                           patient.hasSafeZones) {
-                        final hasMissingBanner = state.patients.any(
-                          (p) => !p.hasSafeZones,
-                        );
                         final canToggleOverview =
                             isAlreadySelected &&
                             !wasFocusedOnSafeZone &&
@@ -945,18 +955,18 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                           if (_isPatientOverviewMode) {
                             _focusOnPatientLocation(
                               patient,
-                              hasMissingBanner: hasMissingBanner,
+                              topPadding: topPadding,
                             );
                           } else {
                             _focusOnPatientOverview(
                               patient,
-                              hasMissingBanner: hasMissingBanner,
+                              topPadding: topPadding,
                             );
                           }
                         } else {
                           _focusOnPatientLocation(
                             patient,
-                            hasMissingBanner: hasMissingBanner,
+                            topPadding: topPadding,
                           );
                         }
                       } else {
@@ -970,74 +980,35 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                   ),
                 ),
 
-              // 4.5. GÜVENLİ BÖLGESİ OLMAYAN HASTALAR İÇİN UYARI (Floating Alert)
-              if (!state.isEditingSafeZone)
-                Builder(
-                  builder: (context) {
-                    final missingSafeZonePatients = state.patients
-                        .where((p) => !p.hasSafeZones)
-                        .toList();
-
-                    if (missingSafeZonePatients.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-
-                    final isSingle = missingSafeZonePatients.length == 1;
-                    final text = isSingle
-                        ? '${missingSafeZonePatients.first.name} için güvenli bölge tanımlanmamış.'
-                        : '${missingSafeZonePatients.length} hastanız için güvenli bölge eksik.';
-
-                    return Positioned(
-                      top: 115, // Yatay listenin (100px) hemen altına hizalanır
-                      left: 16,
-                      right: 16,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).appColors.warningContainer.withValues(alpha: 0.95),
-                          borderRadius: AppRadius.md,
-                          border: Border.all(
-                            color: Theme.of(context).appColors.warningBorder,
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Theme.of(context).appColors.softShadow,
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.warning_amber_rounded,
-                              color: Theme.of(context).appColors.warning,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                text,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: Theme.of(
-                                        context,
-                                      ).appColors.onWarningContainer,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+              // 4.5. DURUM UYARI KARTI (Hasta seçili değilken en yüksek öncelikli tek kart)
+              if (!state.isEditingSafeZone &&
+                  selectedPatient == null &&
+                  state.patients.isNotEmpty)
+                Positioned(
+                  top: 115,
+                  left: 16,
+                  right: 16,
+                  child: MapStatusAlertBanner(
+                    patients: state.patients,
+                    selectedPatient: selectedPatient,
+                    initialPage: _savedAlertBannerPage,
+                    onPageChanged: (index) => _savedAlertBannerPage = index,
+                    onAlertTap: (patient) {
+                      if (_focusedSafeZoneId != null) {
+                        setState(() => _focusedSafeZoneId = null);
+                      }
+                      if (state.selectedPatientId != patient.id) {
+                        bloc.add(PatientSelected(patient.id));
+                      }
+                      if (patient.currentLocation != null ||
+                          patient.hasSafeZones) {
+                        _focusOnPatientLocation(
+                          patient,
+                          topPadding: topPadding,
+                        );
+                      }
+                    },
+                  ),
                 ),
 
               // 5. ALT BİLGİ VE AKSİYON KARTI (Hasta seçiliyse görünür)
@@ -1075,27 +1046,24 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                       bloc.add(const SafeZoneEditModeToggled(true));
                     },
                     onFocusSafeZone: (zone) {
-                      final hasMissingBanner = state.patients.any(
-                        (p) => !p.hasSafeZones,
-                      );
                       if (_focusedSafeZoneId == zone.id) {
                         setState(() => _focusedSafeZoneId = null);
                         if (_isPatientOverviewMode) {
                           _focusOnPatientOverview(
                             selectedPatient,
-                            hasMissingBanner: hasMissingBanner,
+                            topPadding: topPadding,
                           );
                         } else {
                           _focusOnPatientLocation(
                             selectedPatient,
-                            hasMissingBanner: hasMissingBanner,
+                            topPadding: topPadding,
                           );
                         }
                       } else {
                         setState(() => _focusedSafeZoneId = zone.id);
                         _focusOnSafeZone(
                           zone,
-                          hasMissingBanner: hasMissingBanner,
+                          topPadding: topPadding,
                         );
                       }
                     },
@@ -1124,7 +1092,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                   right: 16,
                   bottom: selectedPatient == null
                       ? 24
-                      : (selectedPatient.hasSafeZones ? 216 : 172),
+                      : (selectedPatient.hasSafeZones ? 232 : 188),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1197,9 +1165,9 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                       context,
                     ).colorScheme.surface.withValues(alpha: 0.95),
                     elevation: 3,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: AppRadius.lg,
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: AppRadius.lg,
                       onTap: _handleCenterWithoutLocation,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(

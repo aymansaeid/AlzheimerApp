@@ -44,26 +44,58 @@ class MedicineDetailActionButtons extends StatelessWidget {
         selectedDate.month == today.month &&
         selectedDate.day == today.day;
 
-    final isPending = medication.status == 0;
-    final isTaken = medication.status == 1;
-    final isMissed = medication.status == 2;
+    final isTaken = medication.isTaken;
+    final isMissed = medication.isMissed;
+    final isUnTaken = medication.isUnTaken;
 
-    if (!isToday && !isMissed) {
+    if (!isToday && isTaken) {
       return const SizedBox.shrink();
     }
 
-    final canTake = (isPending || isMissed) && !isFuture;
+    if (isFuture && isUnTaken) {
+      final theme = Theme.of(context);
+      final colorScheme = theme.colorScheme;
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.lg,
+        ),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHighest,
+          borderRadius: AppRadius.lg,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.schedule_rounded,
+              color: colorScheme.onSurfaceVariant,
+              size: 20,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              'İlaç Saati Henüz Gelmedi',
+              style: AppTextStyles.cardTitle(
+                context,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final canTake = isUnTaken && !isFuture;
 
     String buttonText = 'İlacımı Aldım';
     if (isTaken) {
       buttonText = 'Zaten Alındı';
-    } else if (isFuture) {
-      buttonText = 'İlaç Saati Gelmedi';
     }
 
     return SizedBox(
       width: double.infinity,
-      height: 64, // Large, accessible button
+      height: 64,
       child: ElevatedButton(
         onPressed: canTake
             ? () {
@@ -75,7 +107,7 @@ class MedicineDetailActionButtons extends StatelessWidget {
             : null,
         style: isMissed
             ? AppButtonStyles.dangerElevated(context)
-            : null,
+            : AppButtonStyles.successElevated(context),
         child: Text(
           buttonText,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -83,7 +115,7 @@ class MedicineDetailActionButtons extends StatelessWidget {
             color: canTake
                 ? (isMissed
                       ? Theme.of(context).appColors.onDanger
-                      : Theme.of(context).colorScheme.onPrimary)
+                      : Theme.of(context).appColors.onSuccess)
                 : Theme.of(
                     context,
                   ).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
@@ -154,23 +186,47 @@ class MedicineDetailActionButtons extends StatelessWidget {
         content: const Text(
           'Bu ilacı (ve planlamasını) silmek istediğinize emin misiniz?',
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.lg),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('İptal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              // Delete schedule by using medicineId
-              final idToDelete = medication.medicineId.isNotEmpty
-                  ? medication.medicineId
-                  : medication.id;
-              bloc.add(DeleteMedicineEvent(idToDelete));
-              Navigator.pop(dialogContext);
-            },
-            style: AppButtonStyles.dangerElevated(context),
-            child: const Text('Sil'),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: AppButtonStyles.mediumOutlined(
+                    context,
+                    borderRadius: AppRadius.lg,
+                  ),
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('İptal', maxLines: 1, softWrap: false),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () {
+                    // Delete schedule by using medicineId
+                    final idToDelete = medication.medicineId.isNotEmpty
+                        ? medication.medicineId
+                        : medication.id;
+                    bloc.add(DeleteMedicineEvent(idToDelete));
+                    Navigator.pop(dialogContext);
+                  },
+                  style: AppButtonStyles.mediumElevated(
+                    context,
+                    backgroundColor: Theme.of(context).appColors.danger,
+                    foregroundColor: Theme.of(context).appColors.onDanger,
+                    borderRadius: AppRadius.lg,
+                  ),
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Sil', maxLines: 1, softWrap: false),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

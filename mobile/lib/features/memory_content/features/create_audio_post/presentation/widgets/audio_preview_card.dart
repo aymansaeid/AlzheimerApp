@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 
 class AudioPreviewCard extends StatefulWidget {
   final Duration position;
@@ -51,7 +52,9 @@ class _AudioPreviewCardState extends State<AudioPreviewCard> {
 
     return Card(
       elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.lg,
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Column(

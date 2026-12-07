@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/phone_launcher.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/section_title.dart';
@@ -88,6 +90,9 @@ class PatientDashboardView extends StatelessWidget {
                     ),
                   );
 
+            final totalCount = dashboard.todayMedicines.length;
+            final takenCount =
+                dashboard.todayMedicines.where((m) => m.status == 1).length;
             final now = DateTime.now();
 
             return RefreshIndicator(
@@ -127,21 +132,75 @@ class PatientDashboardView extends StatelessWidget {
                             theme,
                             isSendingSos: state.isSendingSos,
                           ),
-                          const SizedBox(height: 20),
-                          const SectionTitle(text: 'Bugünkü İlaçlar'),
+                          const SizedBox(height: AppSpacing.xl),
+                          SectionTitle(
+                            text: 'Bugünkü İlaçlar',
+                            trailing: totalCount > 0
+                                ? Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.md,
+                                      vertical: AppSpacing.xs,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: (takenCount >= totalCount
+                                              ? theme.appColors.success
+                                              : theme.colorScheme.primary)
+                                          .withValues(alpha: 0.12),
+                                      borderRadius: AppRadius.full,
+                                    ),
+                                    child: Text(
+                                      '$takenCount / $totalCount alındı',
+                                      style: AppTextStyles.badgeLabel(
+                                        context,
+                                        color: takenCount >= totalCount
+                                            ? theme.appColors.success
+                                            : theme.colorScheme.primary,
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                          ),
                           if (sortedMedicines.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 20.0,
+                            Card(
+                              elevation: 0,
+                              margin: EdgeInsets.zero,
+                              color: totalCount > 0
+                                  ? theme.appColors.successContainer
+                                  : theme.colorScheme.surfaceContainerLow,
+                              shape: AppCardStyles.surfaceShape(
+                                context,
+                                borderColor: totalCount > 0
+                                    ? theme.appColors.successBorder
+                                    : null,
                               ),
-                              child: Center(
-                                child: Text(
-                                  dashboard.todayMedicines.isNotEmpty
-                                      ? 'Bugünkü tüm ilaçlarınızı aldınız.'
-                                      : 'Bugün için planlanmış ilaç yok.',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(AppSpacing.lg),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      totalCount > 0
+                                          ? Icons.check_circle_rounded
+                                          : Icons.event_available_rounded,
+                                      color: totalCount > 0
+                                          ? theme.appColors.success
+                                          : theme.colorScheme.onSurfaceVariant,
+                                      size: 24,
+                                    ),
+                                    const SizedBox(width: AppSpacing.md),
+                                    Expanded(
+                                      child: Text(
+                                        totalCount > 0
+                                            ? 'Bugünkü tüm ilaçlarınızı aldınız.'
+                                            : 'Bugün için planlanmış ilaç yok.',
+                                        style: AppTextStyles.cardTitle(
+                                          context,
+                                          color: totalCount > 0
+                                              ? theme.appColors.onSuccessContainer
+                                              : theme.colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             )
@@ -154,10 +213,12 @@ class PatientDashboardView extends StatelessWidget {
                               ).format(scheduledLocal);
 
                               return Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
+                                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                                 child: PatientMedicationCard(
                                   name: m.medicineName,
                                   time: timeStr,
+                                  dosage: m.dosage,
+                                  instructions: m.instructions,
                                   isTaken: m.status == 1,
                                   isMissed: m.status == 2,
                                   isFuture: isFuture,
@@ -238,6 +299,13 @@ class PatientDashboardView extends StatelessWidget {
                               child: LovedOnesGrid(
                                 lovedOnes: dashboard.lovedOnes,
                                 constraints: constraints,
+                                onCallLovedOne: (lovedOne) =>
+                                    PhoneLauncher.confirmAndCallPhone(
+                                      context,
+                                      personName: lovedOne.fullName,
+                                      relationship: lovedOne.relationshipType,
+                                      rawPhone: lovedOne.phone,
+                                    ),
                                 onMemoryPersonTapped: (lovedOne) {
                                   if (state.isSendingSos) return;
                                   final authState = context
@@ -304,25 +372,78 @@ class PatientDashboardView extends StatelessWidget {
       return parts[0][0].toUpperCase();
     }
 
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(_getGreeting(), style: theme.textTheme.bodyMedium),
-              Text(patientName, style: theme.textTheme.headlineLarge),
-              const SizedBox(height: 4),
-              Text(_getDateString(), style: theme.textTheme.bodySmall),
-            ],
-          ),
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.xl,
+        side: BorderSide(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
         ),
-        AvatarCircle(
-          initials: getInitials(patientName),
-          size: 72,
-          imageUrl: profilePhotoUrl,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_getGreeting(), style: theme.textTheme.bodyMedium),
+                      Text(
+                        patientName,
+                        style: theme.textTheme.headlineLarge,
+                      ),
+                    ],
+                  ),
+                ),
+                AvatarCircle(
+                  initials: getInitials(patientName),
+                  size: AppSizes.avatarXl,
+                  imageUrl: profilePhotoUrl,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primaryContainer.withValues(
+                  alpha: 0.55,
+                ),
+                borderRadius: AppRadius.md,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.calendar_today_rounded,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Text(
+                      _getDateString(),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 

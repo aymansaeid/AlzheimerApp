@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_card.dart';
 
 class PatientMedicationCard extends StatelessWidget {
   final String name;
   final String time;
+  final String? dosage;
+  final String? instructions;
   final bool isTaken;
   final bool isMissed;
   final bool isFuture;
@@ -15,6 +16,8 @@ class PatientMedicationCard extends StatelessWidget {
     super.key,
     required this.name,
     required this.time,
+    this.dosage,
+    this.instructions,
     required this.isTaken,
     this.isMissed = false,
     required this.isFuture,
@@ -25,95 +28,129 @@ class PatientMedicationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final appColors = theme.appColors;
     final showMissed = isMissed && !isTaken;
 
     final Color cardColor = showMissed
         ? appColors.dangerContainer
         : isFuture && !isTaken
-            ? theme.colorScheme.surfaceContainerLow
-            : theme.colorScheme.primaryContainer.withValues(alpha: 0.4);
+        ? colorScheme.surfaceContainerLow
+        : colorScheme.surface;
 
-    final BorderSide? borderSide = showMissed
-        ? BorderSide(color: appColors.dangerBorder, width: 1.5)
-        : null;
+    final Color? borderColor = showMissed ? appColors.dangerBorder : null;
 
-    final Color iconBgColor = showMissed
+    final Color pillBgColor = showMissed
+        ? appColors.danger.withValues(alpha: 0.16)
+        : isFuture && !isTaken
+        ? colorScheme.surfaceContainerHighest
+        : colorScheme.primaryContainer.withValues(alpha: 0.75);
+
+    final Color pillFgColor = showMissed
         ? appColors.danger
         : isFuture && !isTaken
-            ? theme.colorScheme.surfaceContainerHighest
-            : theme.colorScheme.primary;
+        ? colorScheme.onSurfaceVariant
+        : colorScheme.primary;
 
     final Color titleColor = showMissed
         ? appColors.onDangerContainer
-        : isFuture && !isTaken
-            ? theme.colorScheme.onSurfaceVariant
-            : theme.colorScheme.primary;
+        : colorScheme.onSurface;
 
-    return AppCard(
-      onTap: onTap,
+    final trimmedDosage = dosage?.trim() ?? '';
+    final trimmedInstructions = instructions?.trim() ?? '';
+    final subtitleParts = <String>[
+      if (trimmedDosage.isNotEmpty) trimmedDosage,
+      if (trimmedInstructions.isNotEmpty) trimmedInstructions,
+    ];
+    final subtitleText = subtitleParts.join(' • ');
+
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
       color: cardColor,
-      borderSide: borderSide,
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: iconBgColor,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Center(
-              child: showMissed
-                  ? Icon(
-                      Icons.warning_amber_rounded,
-                      color: appColors.onDanger,
-                      size: 24,
-                    )
-                  : Text(
-                      '💊',
-                      style: theme.textTheme.titleLarge,
-                    ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  softWrap: true,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: titleColor,
-                    fontWeight: showMissed ? FontWeight.bold : null,
-                  ),
+      shape: AppCardStyles.surfaceShape(
+        context,
+        borderColor: borderColor,
+        borderWidth: showMissed ? 1.5 : 1.0,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.xl,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
                 ),
-                const SizedBox(height: 2),
-                Row(
+                decoration: BoxDecoration(
+                  color: pillBgColor,
+                  borderRadius: AppRadius.md,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
+                    Icon(
+                      showMissed
+                          ? Icons.warning_amber_rounded
+                          : Icons.medication_rounded,
+                      color: pillFgColor,
+                      size: 22,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       time,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: showMissed ? appColors.danger : null,
-                        fontWeight: showMissed ? FontWeight.w600 : null,
+                      style: AppTextStyles.timePill(
+                        context,
+                        color: pillFgColor,
                       ),
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      softWrap: true,
+                      style: AppTextStyles.cardTitle(
+                        context,
+                        color: titleColor,
+                      ),
+                    ),
+                    if (subtitleText.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        subtitleText,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.cardSubtitle(
+                          context,
+                          color: showMissed ? appColors.danger : null,
+                        ),
+                      ),
+                    ],
                     if (showMissed) ...[
-                      const SizedBox(width: 8),
+                      const SizedBox(height: AppSpacing.xs),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
+                          horizontal: AppSpacing.sm,
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
                           color: appColors.danger.withValues(alpha: 0.14),
-                          borderRadius: AppRadius.sm,
+                          borderRadius: AppRadius.full,
                         ),
                         child: Text(
                           'Kaçırıldı',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
+                          style: AppTextStyles.badgeLabel(
+                            context,
                             color: appColors.onDangerContainer,
                           ),
                         ),
@@ -121,55 +158,83 @@ class PatientMedicationCard extends StatelessWidget {
                     ],
                   ],
                 ),
-              ],
-            ),
-          ),
-          isTaken
-              ? Container(
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              if (isTaken)
+                Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 14,
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.md,
                   ),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primary,
-                    borderRadius: BorderRadius.circular(12),
+                    color: appColors.success,
+                    borderRadius: AppRadius.md,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.check,
+                        Icons.check_rounded,
                         size: 18,
-                        color: theme.colorScheme.onPrimary,
+                        color: appColors.onSuccess,
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.xs),
                       Text(
                         'Alındı',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.colorScheme.onPrimary,
+                        style: AppTextStyles.badgeLabel(
+                          context,
+                          color: appColors.onSuccess,
                         ),
                       ),
                     ],
                   ),
                 )
-              : ElevatedButton(
-                  onPressed: isFuture ? null : onMarkAsTaken,
-                  style: AppButtonStyles.compactElevated(
-                    context,
-                    backgroundColor:
-                        showMissed ? appColors.danger : theme.colorScheme.primary,
-                    foregroundColor:
-                        showMissed ? appColors.onDanger : theme.colorScheme.onPrimary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 14,
-                    ),
-                    minimumSize: const Size(0, 48),
-                    borderRadius: AppRadius.md,
+              else if (isFuture)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
                   ),
-                  child: Text(isFuture ? 'Bekleniyor' : 'Alındı'),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: AppRadius.full,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 16,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        'Saati gelmedi',
+                        style: AppTextStyles.badgeLabel(
+                          context,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                ElevatedButton(
+                  onPressed: onMarkAsTaken,
+                  style: AppButtonStyles.patientActionElevated(
+                    context,
+                    backgroundColor: showMissed
+                        ? appColors.danger
+                        : colorScheme.primary,
+                    foregroundColor: showMissed
+                        ? appColors.onDanger
+                        : colorScheme.onPrimary,
+                  ),
+                  child: const Text('Aldım'),
                 ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

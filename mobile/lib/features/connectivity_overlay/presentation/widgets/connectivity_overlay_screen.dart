@@ -37,7 +37,7 @@ class ConnectivityOverlayScreen extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: accentColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: AppRadius.xl,
                       ),
                       child: Text(
                         'Bağlantı Kontrolü',
@@ -206,7 +206,7 @@ class _ConnectivityBulletCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
         ),
@@ -219,7 +219,7 @@ class _ConnectivityBulletCard extends StatelessWidget {
             height: 40,
             decoration: BoxDecoration(
               color: accentColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadius.md,
             ),
             child: Icon(icon, color: accentColor, size: 22),
           ),
@@ -230,19 +230,12 @@ class _ConnectivityBulletCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppTextStyles.overlayTitle(context),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 14,
-                    height: 1.4,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  style: AppTextStyles.overlayBody(context),
                 ),
               ],
             ),

@@ -13,6 +13,7 @@ import '../../../feed/domain/entities/memory_content.dart';
 import '../../../feed/presentation/bloc/memory_bloc.dart';
 import '../../../feed/presentation/bloc/memory_event.dart';
 import '../../../feed/presentation/bloc/memory_state.dart';
+import '../../../feed/presentation/utils/relationship_resolver.dart';
 import '../../../create_text_post/presentation/widgets/permission_denied_dialog.dart';
 import '../cubit/record_audio_cubit.dart';
 import '../cubit/record_audio_state.dart';
@@ -61,6 +62,7 @@ class _RecordAudioViewState extends State<_RecordAudioView>
   }
 
   bool _isStopping = false;
+  bool _isPreparingSubmit = false;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -90,7 +92,9 @@ class _RecordAudioViewState extends State<_RecordAudioView>
     super.dispose();
   }
 
-  void _submitAudio(BuildContext context, String audioPath) {
+  Future<void> _submitAudio(BuildContext context, String audioPath) async {
+    if (_isPreparingSubmit) return;
+
     // 1. Patient ID Çözümleme
     String targetPatientId = widget.patientId ?? '';
     if (targetPatientId.isEmpty) {
@@ -114,16 +118,27 @@ class _RecordAudioViewState extends State<_RecordAudioView>
       }
     }
 
-    // 2. Uploader ID ve Yakınlık / İsim Çözümleme
+    // 2. Uploader ID ve Yakınlık Derecesi Çözümleme
     String uploaderId = '';
-    String relationship = 'Yakını';
     final authState = context.read<AuthBloc>().state;
     if (authState is AuthAuthenticated) {
       uploaderId = authState.user.id;
-      if (authState.user.fullName.isNotEmpty) {
-        relationship = authState.user.fullName;
+    }
+
+    setState(() => _isPreparingSubmit = true);
+    String relationship = 'Yakını';
+    try {
+      relationship = await resolveUploaderRelationship(
+        context: context,
+        patientId: targetPatientId,
+        uploaderId: uploaderId,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isPreparingSubmit = false);
       }
     }
+    if (!context.mounted) return;
 
     // 3. MemoryBloc üzerinden ses kaydı gönderimi:
     // Ses dosyası Firebase Storage'a yüklenir, download URL backend'e iletilir.
@@ -177,6 +192,7 @@ class _RecordAudioViewState extends State<_RecordAudioView>
 
           final memoryState = context.watch<MemoryBloc>().state;
           final isSubmitting =
+              _isPreparingSubmit ||
               memoryState is MemoryLoading ||
               (memoryState is MemoryLoaded && memoryState.isActionInProgress);
 

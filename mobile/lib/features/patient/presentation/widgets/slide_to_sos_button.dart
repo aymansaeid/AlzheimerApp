@@ -242,8 +242,7 @@ class _SlideToSosButtonState extends State<SlideToSosButton>
                                 child: Center(
                                   child: Text(
                                     '!',
-                                    style: theme.textTheme.labelMedium?.copyWith(
-                                      fontSize: 15,
+                                    style: theme.textTheme.labelLarge?.copyWith(
                                       fontWeight: FontWeight.w900,
                                       color: errorColor,
                                       height: 1.0,

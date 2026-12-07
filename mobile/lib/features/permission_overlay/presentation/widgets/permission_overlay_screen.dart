@@ -74,21 +74,11 @@ class PermissionOverlayScreen extends StatelessWidget {
                     const Spacer(),
                     TextButton(
                       onPressed: isRequesting ? null : onLogout,
-                      style: TextButton.styleFrom(
+                      style: AppButtonStyles.subtleText(
+                        context,
                         foregroundColor: theme.colorScheme.onSurfaceVariant,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
                       ),
-                      child: Text(
-                        'Çıkış Yap',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                      child: const Text('Çıkış Yap'),
                     ),
                   ],
                 ),
@@ -157,7 +147,7 @@ class PermissionOverlayScreen extends StatelessWidget {
                               color: theme.colorScheme.primary.withValues(
                                 alpha: 0.1,
                               ),
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: AppRadius.lg,
                               border: Border.all(
                                 color: theme.colorScheme.primary.withValues(
                                   alpha: 0.35,
@@ -297,7 +287,7 @@ class _HeaderPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppRadius.xl,
       ),
       child: Text(
         label,
@@ -331,7 +321,7 @@ class _BulletCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
         ),
@@ -344,7 +334,7 @@ class _BulletCard extends StatelessWidget {
             height: 40,
             decoration: BoxDecoration(
               color: accentColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadius.md,
             ),
             child: Icon(icon, color: accentColor, size: 22),
           ),
@@ -355,19 +345,12 @@ class _BulletCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppTextStyles.overlayTitle(context),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 14,
-                    height: 1.4,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  style: AppTextStyles.overlayBody(context),
                 ),
               ],
             ),

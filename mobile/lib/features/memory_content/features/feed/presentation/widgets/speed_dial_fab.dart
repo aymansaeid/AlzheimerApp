@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 
 class SpeedDialFab extends StatefulWidget {
   final VoidCallback onRecordAudioTap;
@@ -80,7 +81,7 @@ class SpeedDialFabState extends State<SpeedDialFab>
               // Metin etiketi
               Material(
                 elevation: 3,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: AppRadius.sm,
                 color: Theme.of(context).colorScheme.surface,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

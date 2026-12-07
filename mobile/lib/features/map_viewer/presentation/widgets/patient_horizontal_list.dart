@@ -25,20 +25,25 @@ class PatientHorizontalList extends StatelessWidget {
     return parts[0][0].toUpperCase();
   }
 
-  Widget _buildAvatar(BuildContext context, PatientEntity patient) {
+  Widget _buildAvatar(
+    BuildContext context,
+    PatientEntity patient, {
+    required bool isSelected,
+  }) {
     final theme = Theme.of(context);
-    final infoColor = theme.appColors.info;
+    final appColors = theme.appColors;
+    final infoColor = appColors.info;
     final trimmedUrl = patient.profilePhotoUrl?.trim();
     final hasImage = trimmedUrl != null && trimmedUrl.isNotEmpty;
     final fallback = CircleAvatar(
       radius: 22,
-      backgroundColor: infoColor.withValues(alpha: 0.15),
+      backgroundColor: isSelected
+          ? appColors.onInfo.withValues(alpha: 0.22)
+          : infoColor.withValues(alpha: 0.15),
       child: Text(
         _getInitials(patient.name),
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.bold,
-          fontSize: 14,
-          color: infoColor,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: isSelected ? appColors.onInfo : infoColor,
         ),
       ),
     );
@@ -78,12 +83,15 @@ class PatientHorizontalList extends StatelessWidget {
           final patient = patients[index];
           final isSelected = patient.id == selectedPatientId;
           final isOut = patient.isOutOfSafeZone;
+          final isStale = patient.isLocationStale();
           final battery = patient.batteryLevel;
           final isLowBattery = battery != null && battery < 20;
 
           final borderColor = isOut
               ? appColors.danger
-              : (isSelected ? appColors.info : colorScheme.surface);
+              : (isSelected
+                    ? appColors.info
+                    : (isStale ? appColors.warning : colorScheme.surface));
 
           final IconData batteryIcon;
           final Color batteryColor;
@@ -137,7 +145,7 @@ class PatientHorizontalList extends StatelessWidget {
                 children: [
                   Stack(
                     children: [
-                      _buildAvatar(context, patient),
+                      _buildAvatar(context, patient, isSelected: isSelected),
                       if (isOut)
                         Positioned(
                           right: 0,
@@ -154,6 +162,23 @@ class PatientHorizontalList extends StatelessWidget {
                               color: appColors.onDanger,
                             ),
                           ),
+                        )
+                      else if (isStale)
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              color: appColors.warning,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.location_disabled_rounded,
+                              size: 14,
+                              color: appColors.onWarning,
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -164,8 +189,8 @@ class PatientHorizontalList extends StatelessWidget {
                     children: [
                       Text(
                         patient.name,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontSize: 14,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
                           color: isSelected
                               ? appColors.onInfo
                               : colorScheme.onSurface,

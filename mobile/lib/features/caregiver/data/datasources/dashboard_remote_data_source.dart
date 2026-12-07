@@ -26,9 +26,14 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
         '/api/Follower/patient/$patientId/dashboard',
       );
       if (response.data is Map<String, dynamic>) {
-        return DashboardSummaryModel.fromJson(
+        final summary = DashboardSummaryModel.fromJson(
           response.data as Map<String, dynamic>,
         );
+        AppImageCacheManager.trackProfilePhotoUrl(
+          summary.patientId,
+          summary.profilePhotoUrl,
+        );
+        return summary;
       }
       throw ServerException(message: 'Sunucudan geçersiz bir yanıt alındı.');
     } catch (e, stack) {

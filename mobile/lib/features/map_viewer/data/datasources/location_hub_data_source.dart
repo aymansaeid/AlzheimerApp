@@ -55,6 +55,14 @@ class LocationHubDataSourceImpl implements LocationHubDataSource {
 
     final hadRemovedPatient =
         _subscribedPatientIds.any((id) => !nextIds.contains(id));
+    if (_hub != null &&
+        _hub!.state == HubConnectionState.Connected &&
+        !hadRemovedPatient &&
+        _subscribedPatientIds.length == nextIds.length &&
+        _subscribedPatientIds.containsAll(nextIds)) {
+      return;
+    }
+
     if (hadRemovedPatient && _hub != null) {
       await disconnect();
     }

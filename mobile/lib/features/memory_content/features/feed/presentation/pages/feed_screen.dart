@@ -13,6 +13,7 @@ import '../../../../../care_network/presentation/bloc/care_network_event.dart';
 import '../../../../../care_network/presentation/bloc/care_network_state.dart';
 import '../../../../../caregiver/domain/entities/followed_patient.dart';
 import '../../../../../caregiver/presentation/bloc/dashboard_bloc.dart';
+import '../../../../../caregiver/presentation/widgets/active_patient_switcher_chip.dart';
 import '../../domain/entities/memory_content.dart';
 import '../bloc/memory_bloc.dart';
 import '../bloc/memory_event.dart';
@@ -176,6 +177,9 @@ class _FeedScreenState extends State<FeedScreen> {
           child: Scaffold(
             appBar: AppBar(
               title: Text(isCaregiver ? 'Anılar' : 'Anılarım'),
+              actions: [
+                if (isCaregiver) const ActivePatientSwitcherChip(),
+              ],
             ),
             floatingActionButton: !isCaregiver
                 ? null
@@ -477,15 +481,16 @@ class _FeedScreenState extends State<FeedScreen> {
               return prevAdmin != currAdmin;
             },
             listenWhen: (previous, current) {
-              if (previous is DashboardLoaded && current is DashboardLoaded) {
-                return previous.summary.patientId !=
-                        current.summary.patientId ||
-                    previous.isCurrentPatientAdmin !=
-                        current.isCurrentPatientAdmin;
+              if (current is! DashboardLoaded) return false;
+              final memState = context.read<MemoryBloc>().state;
+              if (memState is MemoryLoaded) {
+                return memState.patientId != current.summary.patientId ||
+                    memState.isPrimaryAdmin != current.isCurrentPatientAdmin;
               }
-              return current is DashboardLoaded &&
-                  (context.read<MemoryBloc>().state is! MemoryLoaded) &&
-                  (context.read<MemoryBloc>().state is! MemoryLoading);
+              if (memState is MemoryLoading) {
+                return false;
+              }
+              return true;
             },
             listener: (context, state) {
               if (state is DashboardLoaded) {

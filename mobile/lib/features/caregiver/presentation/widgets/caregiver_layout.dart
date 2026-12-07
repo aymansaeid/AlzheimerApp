@@ -50,8 +50,11 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
     );
   }
 
+  bool _isRealtimeTab(int index) => index == 0 || index == 2;
+
   @override
   void dispose() {
+    unawaited(getIt<ITrackingRepository>().disconnectRealtime());
     _tapSubscription?.cancel();
     _careTeamSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -63,6 +66,9 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
 
     switch (payload.actionType) {
       case NotificationActionType.safeZoneExit:
+      case NotificationActionType.safeZoneReturn:
+      case NotificationActionType.locationLost:
+      case NotificationActionType.locationRestored:
       case NotificationActionType.emergencySos:
         final mapBloc = context.read<TrackerMapBloc>();
         if (mapBloc.state.status == TrackerMapStatus.initial) {
@@ -143,14 +149,38 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
       return;
     }
 
+    if (payload.actionType == NotificationActionType.roleUpdated) {
+      final cnBloc = context.read<CareNetworkBloc>();
+      if (cnBloc.state is CareNetworkLoaded && payload.patientId != null) {
+        cnBloc.add(RefreshPatientTeam(payload.patientId!));
+      }
+      return;
+    }
+
     if (payload.actionType == NotificationActionType.careTeamRemoved) {
       final mapBloc = context.read<TrackerMapBloc>();
-      if (mapBloc.state.status != TrackerMapStatus.initial) {
+      if (widget.navigationShell.currentIndex == 2 &&
+          mapBloc.state.status != TrackerMapStatus.initial) {
         mapBloc.add(const TrackerMapRefreshRequested());
       }
 
       final removedPatientId = payload.patientId;
       if (removedPatientId == null || removedPatientId.isEmpty) return;
+
+      final cnBloc = context.read<CareNetworkBloc>();
+      final cnState = cnBloc.state;
+      if (cnState is CareNetworkLoaded) {
+        final remainingPatients = cnState.patients
+            .where((p) => p.patientId != removedPatientId)
+            .toList();
+        final authState = context.read<AuthBloc>().state;
+        final currentUserId = authState is AuthAuthenticated
+            ? authState.user.id
+            : '';
+        cnBloc.add(
+          FetchCareNetwork(currentUserId, patients: remainingPatients),
+        );
+      }
 
       final uri = appRouter.routerDelegate.currentConfiguration.uri;
       final queryPatientId = uri.queryParameters['patientId'];
@@ -180,6 +210,17 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
     final newIndex = widget.navigationShell.currentIndex;
     if (oldIndex == newIndex) return;
 
+    final dashBloc = context.read<DashboardBloc>();
+    if (oldIndex == 0 && newIndex != 0) {
+      dashBloc.add(const SetDashboardRealtimeActive(false));
+    } else if (oldIndex != 0 && newIndex == 0) {
+      dashBloc.add(const SetDashboardRealtimeActive(true));
+    }
+
+    if (_isRealtimeTab(oldIndex) && !_isRealtimeTab(newIndex)) {
+      unawaited(getIt<ITrackingRepository>().disconnectRealtime());
+    }
+
     final mapBloc = context.read<TrackerMapBloc>();
     if (oldIndex == 2 && newIndex != 2) {
       mapBloc.add(const FollowerLocationTrackingStopped());
@@ -196,6 +237,9 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
 
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
+      context.read<DashboardBloc>().add(
+        const SetDashboardRealtimeActive(false),
+      );
       unawaited(getIt<ITrackingRepository>().disconnectRealtime());
       context.read<TrackerMapBloc>().add(
         const FollowerLocationTrackingStopped(),
@@ -206,22 +250,25 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
     if (state != AppLifecycleState.resumed) return;
 
     final currentIndex = widget.navigationShell.currentIndex;
+    final dashBloc = context.read<DashboardBloc>();
     if (currentIndex == 0) {
-      context.read<DashboardBloc>().add(
+      dashBloc.add(const SetDashboardRealtimeActive(true));
+      dashBloc.add(
         const RefreshDashboardIfStale(refreshPatientsIfFresh: true),
       );
+    } else if (currentIndex == 2) {
+      dashBloc.add(const SetDashboardRealtimeActive(false));
+      dashBloc.add(const RefreshFollowedPatients());
+      final mapBloc = context.read<TrackerMapBloc>();
+      if (mapBloc.state.status != TrackerMapStatus.initial) {
+        mapBloc.add(const TrackerMapRefreshRequested());
+        mapBloc.add(const FollowerLocationTrackingRequested());
+      }
     } else {
-      context.read<DashboardBloc>().add(const RefreshFollowedPatients());
+      dashBloc.add(const SetDashboardRealtimeActive(false));
+      dashBloc.add(const RefreshFollowedPatients());
       if (currentIndex == 3) {
         _refreshMemoriesIfStale();
-      }
-    }
-
-    final mapBloc = context.read<TrackerMapBloc>();
-    if (mapBloc.state.status != TrackerMapStatus.initial) {
-      mapBloc.add(const TrackerMapRefreshRequested());
-      if (currentIndex == 2) {
-        mapBloc.add(const FollowerLocationTrackingRequested());
       }
     }
   }
