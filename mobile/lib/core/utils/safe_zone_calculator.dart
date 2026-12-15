@@ -44,7 +44,7 @@ class SafeZoneCalculator {
     if (ratio <= 0) return 14.0;
 
     final double zoom = math.log(ratio) / math.ln2;
-    return zoom.clamp(2.0, 17.5);
+    return zoom.clamp(2.0, 19.0);
   }
 
   /// Metre değerini kullanıcıya okunaklı göstermek için formatlar (Örn: "350 m" veya "1.4 km")

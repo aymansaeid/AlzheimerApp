@@ -18,6 +18,7 @@ class TrackerMapCameraController {
       InitialMapCameraResolver.followerFocusZoom;
   static const double _flyAnimationThresholdMeters = 2500.0;
   static const double _maxBoundsFitZoom = 15.5;
+  static const double _maxSafeZoneFocusZoom = 19.0;
   static const Distance _distance = Distance();
 
   final bool Function() isMounted;
@@ -68,6 +69,33 @@ class TrackerMapCameraController {
   double get currentZoom => _mapController?.camera?.zoom ?? _lastZoom;
 
   double get currentBearing => _mapController?.camera?.bearing ?? _lastBearing;
+
+  /// Returns the exact geographic coordinate at the geometric center of the
+  /// map viewport, unaffected by any active [CameraPosition.padding].
+  LatLng viewportCenter(Size viewportSize) {
+    final controller = _mapController;
+    if (controller != null &&
+        viewportSize.width > 0 &&
+        viewportSize.height > 0) {
+      try {
+        final centerGeo = controller.toLngLat(
+          Offset(viewportSize.width / 2.0, viewportSize.height / 2.0),
+        );
+        return MapLibreGeoAdapter.toLatLng(centerGeo);
+      } catch (_) {}
+    }
+    return currentCenter;
+  }
+
+  void clearCameraPadding() {
+    final controller = _mapController;
+    if (controller == null || !isMounted()) return;
+    unawaited(
+      controller.moveCamera(
+        const CameraUpdate.position(padding: EdgeInsets.zero),
+      ),
+    );
+  }
 
   double topBannerPadding(TrackerMapState state) {
     final alerts = MapStatusAlertBanner.resolveAlerts(
@@ -187,6 +215,7 @@ class TrackerMapCameraController {
     animatedBoundsMove(
       MapGeoBounds.fromPoints(points),
       padding: EdgeInsets.fromLTRB(36, topPadding, 36, 236),
+      maxZoom: _maxSafeZoneFocusZoom,
     );
   }
 
@@ -284,6 +313,7 @@ class TrackerMapCameraController {
           zoom: destZoom,
           bearing: destRotation,
           pitch: 0.0,
+          padding: EdgeInsets.zero,
         ),
         animation: _animationForDistance(distanceMeters),
       ),

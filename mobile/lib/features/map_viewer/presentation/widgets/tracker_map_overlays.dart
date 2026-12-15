@@ -19,6 +19,8 @@ import 'patient_quick_actions_bar.dart';
 import 'safe_zone_setup_overlay.dart';
 
 class TrackerMapOverlays extends StatelessWidget {
+  static const double _defaultNewSafeZoneRadiusMeters = 150.0;
+
   final TrackerMapState state;
   final TrackerMapBloc bloc;
   final TrackerMapCameraController cameraController;
@@ -146,26 +148,31 @@ class TrackerMapOverlays extends StatelessWidget {
   }
 
   Widget _buildSafeZoneSetupOverlay(PatientEntity selectedPatient) {
-    return ValueListenableBuilder<double>(
-      valueListenable: safeZoneRadiusNotifier,
-      builder: (context, radius, child) {
-        return SafeZoneSetupOverlay(
-          patientName: selectedPatient.name,
-          initialName:
-              state.editingSafeZone?.name ??
-              (selectedPatient.hasSafeZones ? '' : 'Ev'),
-          currentRadiusInMeters: radius,
-          hasExistingSafeZone: state.editingSafeZone != null,
-          onCancel: () => bloc.add(const SafeZoneEditModeToggled(false)),
-          onRemove: () =>
-              bloc.add(SafeZoneRemoved(safeZoneId: state.editingSafeZone?.id)),
-          onSave: (name) => bloc.add(
-            SafeZoneSaved(
-              name: name,
-              center: cameraController.currentCenter,
-              radiusInMeters: radius,
-            ),
-          ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return ValueListenableBuilder<double>(
+          valueListenable: safeZoneRadiusNotifier,
+          builder: (context, radius, child) {
+            return SafeZoneSetupOverlay(
+              patientName: selectedPatient.name,
+              initialName:
+                  state.editingSafeZone?.name ??
+                  (selectedPatient.hasSafeZones ? '' : 'Ev'),
+              currentRadiusInMeters: radius,
+              hasExistingSafeZone: state.editingSafeZone != null,
+              onCancel: () => bloc.add(const SafeZoneEditModeToggled(false)),
+              onRemove: () => bloc.add(
+                SafeZoneRemoved(safeZoneId: state.editingSafeZone?.id),
+              ),
+              onSave: (name) => bloc.add(
+                SafeZoneSaved(
+                  name: name,
+                  center: cameraController.viewportCenter(constraints.biggest),
+                  radiusInMeters: radius,
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -240,13 +247,14 @@ class TrackerMapOverlays extends StatelessWidget {
         (selectedPatient.hasSafeZones
             ? selectedPatient.safeZones.last.center
             : null) ??
-        state.followerLocation;
-    if (target != null) {
-      cameraController.animatedMapMove(
-        target,
-        TrackerMapCameraController.defaultFocusZoom,
-      );
-    }
+        state.followerLocation ??
+        cameraController.currentCenter;
+    final targetZoom = SafeZoneCalculator.calculateZoomForRadius(
+      latitude: target.latitude,
+      radiusInMeters: _defaultNewSafeZoneRadiusMeters,
+      circleRadiusInPixels: SafeZoneSetupOverlay.circleRadius,
+    );
+    cameraController.animatedMapMove(target, targetZoom);
     bloc.add(const SafeZoneEditModeToggled(true));
   }
 

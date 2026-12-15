@@ -67,7 +67,7 @@ void main() {
         ),
       );
       expect(
-        sizedBoxes.any((box) => box.width == 64.0 && box.height == 64.0),
+        sizedBoxes.any((box) => box.width == 46.0 && box.height == 46.0),
         isTrue,
       );
     },
@@ -125,6 +125,47 @@ void main() {
           }
         }
       }
+    },
+  );
+
+  testWidgets(
+    'ExpandablePatientMarker renders compact avatar badge without pointer when isCompactReference is true',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: ExpandablePatientMarker(
+              patient: patientWithPhoto,
+              isSelected: false,
+              scale: 0.95,
+              isCompactReference: true,
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+
+      final opacity = tester.widget<Opacity>(find.byType(Opacity));
+      expect(opacity.opacity, 0.85);
+
+      final sizedBoxes = tester.widgetList<SizedBox>(
+        find.descendant(
+          of: find.byType(ExpandablePatientMarker),
+          matching: find.byType(SizedBox),
+        ),
+      );
+      expect(
+        sizedBoxes.any((box) => box.width == 28.0 && box.height == 28.0),
+        isTrue,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(ExpandablePatientMarker),
+          matching: find.byType(CustomPaint),
+        ),
+        findsNothing,
+      );
     },
   );
 }

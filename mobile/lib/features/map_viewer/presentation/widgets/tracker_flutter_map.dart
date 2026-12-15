@@ -71,7 +71,7 @@ class TrackerFlutterMap extends StatelessWidget {
         style: MapStyle.url(styleUrl),
         initCamera: initCamera,
         minZoom: 2.0,
-        maxZoom: 18.5,
+        maxZoom: 19.0,
         minPitch: 0.0,
         maxPitch: 0.0,
         maxBounds: const GeoBox(
@@ -183,8 +183,39 @@ class TrackerFlutterMap extends StatelessWidget {
   }
 
   Marker _buildPatientMarker(PatientEntity patient) {
-    final isSelected =
-        patient.id == state.selectedPatientId && !state.isEditingSafeZone;
+    final isEditing = state.isEditingSafeZone;
+    if (isEditing) {
+      return Marker(
+        point: MapLibreGeoAdapter.toGeographic(patient.currentLocation!),
+        size: const Size(44, 44),
+        alignment: Alignment.center,
+        rotate: false,
+        child: IgnorePointer(
+          child: RepaintBoundary(
+            child: ValueListenableBuilder<double>(
+              valueListenable: mapZoomNotifier,
+              builder: (context, zoom, _) {
+                final t = ((zoom - 7.0) / 10.5).clamp(0.0, 1.0);
+                final compactScale = 0.75 + 0.40 * t;
+                return ExpandablePatientMarker(
+                  patient: patient,
+                  isSelected: false,
+                  scale: compactScale,
+                  isCompactReference: true,
+                  onTap: () {},
+                );
+              },
+            ),
+          ),
+        ),
+      );
+    }
+
+    final isSelected = patient.id == state.selectedPatientId;
+    final focusFactor =
+        (focusedSafeZoneId != null && patient.id == state.selectedPatientId)
+        ? 0.78
+        : 1.0;
 
     return Marker(
       point: MapLibreGeoAdapter.toGeographic(patient.currentLocation!),
@@ -198,8 +229,8 @@ class TrackerFlutterMap extends StatelessWidget {
         child: ValueListenableBuilder<double>(
           valueListenable: mapZoomNotifier,
           builder: (context, zoom, _) {
-            final markerScale =
-                0.6 + 0.4 * ((zoom - 8.0) / 6.0).clamp(0.0, 1.0);
+            final t = ((zoom - 7.0) / 10.5).clamp(0.0, 1.0);
+            final markerScale = (0.55 + 0.60 * t) * focusFactor;
             return ExpandablePatientMarker(
               patient: patient,
               isSelected: isSelected,

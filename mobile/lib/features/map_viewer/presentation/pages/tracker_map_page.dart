@@ -69,6 +69,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
 
   bool _hasShownInitialFailure = false;
   bool _hasPromptedLocation = false;
+  bool _wasEditingSafeZone = false;
   String? _focusedSafeZoneId;
   String? _pendingNotificationFocusPatientId;
   int _savedAlertBannerPage = 0;
@@ -258,6 +259,12 @@ class _TrackerMapViewState extends State<_TrackerMapView>
   }
 
   void _onBlocStateChanged(BuildContext context, TrackerMapState state) {
+    if (state.isEditingSafeZone && !_wasEditingSafeZone) {
+      _safeZoneRadiusNotifier.value =
+          state.editingSafeZone?.radiusInMeters ?? 150.0;
+    }
+    _wasEditingSafeZone = state.isEditingSafeZone;
+
     if (state.status == TrackerMapStatus.loaded) {
       _hasShownInitialFailure = false;
       _cameraController.tryAutoCenter(
