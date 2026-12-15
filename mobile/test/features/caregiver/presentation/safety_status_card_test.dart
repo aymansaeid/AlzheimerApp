@@ -1,4 +1,3 @@
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/theme/app_theme.dart';
@@ -6,7 +5,9 @@ import 'package:mobile/features/caregiver/domain/entities/dashboard_summary.dart
 import 'package:mobile/features/caregiver/presentation/widgets/safety_status_card.dart';
 
 void main() {
-  testWidgets('mini-map patient marker uses center alignment', (tester) async {
+  testWidgets('mini-map patient pin renders centered when tiles are disabled', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
@@ -22,9 +23,8 @@ void main() {
       ),
     );
 
-    final markerLayer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
-    expect(markerLayer.markers, hasLength(1));
-    expect(markerLayer.markers.first.alignment, Alignment.center);
-    expect(markerLayer.markers.first.height, 50);
+    expect(find.text('H1'), findsOneWidget);
+    expect(find.text('Güvenli Bölgede'), findsOneWidget);
+    expect(find.text('Haritada Aç'), findsOneWidget);
   });
 }

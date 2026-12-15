@@ -7,6 +7,7 @@ class ExpandablePatientMarker extends StatelessWidget {
   final PatientEntity patient;
   final bool isSelected;
   final double scale;
+  final bool isCompactReference;
   final VoidCallback onTap;
 
   const ExpandablePatientMarker({
@@ -14,6 +15,7 @@ class ExpandablePatientMarker extends StatelessWidget {
     required this.patient,
     required this.isSelected,
     this.scale = 1.0,
+    this.isCompactReference = false,
     required this.onTap,
   });
 
@@ -23,10 +25,10 @@ class ExpandablePatientMarker extends StatelessWidget {
   }
 
   static double markerWidth(PatientEntity patient) =>
-      hasProfilePhoto(patient) ? 96.0 : 60.0;
+      hasProfilePhoto(patient) ? 82.0 : 64.0;
 
   static double markerHeight(PatientEntity patient) =>
-      hasProfilePhoto(patient) ? 100.0 : 64.0;
+      hasProfilePhoto(patient) ? 84.0 : 68.0;
 
   String _getInitials(String fullName) {
     if (fullName.trim().isEmpty) return '?';
@@ -79,13 +81,40 @@ class ExpandablePatientMarker extends StatelessWidget {
     final appColors = Theme.of(context).appColors;
     final isOut = patient.isOutOfSafeZone;
     final themeColor = isOut ? appColors.danger : appColors.info;
+
+    if (isCompactReference) {
+      return Center(
+        child: Transform.scale(
+          scale: scale,
+          child: Opacity(
+            opacity: 0.85,
+            child: Container(
+              padding: const EdgeInsets.all(2.5),
+              decoration: BoxDecoration(
+                color: themeColor,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: appColors.softShadow,
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+              child: _buildAvatar(context, 14.0, themeColor),
+            ),
+          ),
+        ),
+      );
+    }
+
     final effectiveScale = isSelected ? scale * 1.12 : scale;
     final hasPhoto = hasProfilePhoto(patient);
-    final avatarRadius = hasPhoto ? 32.0 : 18.0;
-    final borderPadding = hasPhoto ? 3.5 : 2.5;
-    final selectedHaloPadding = hasPhoto ? 4.5 : 3.5;
-    final pointerWidth = hasPhoto ? 18.0 : 14.0;
-    final pointerHeight = hasPhoto ? 10.0 : 8.0;
+    final avatarRadius = hasPhoto ? 23.0 : 18.0;
+    final borderPadding = hasPhoto ? 3.0 : 2.5;
+    final selectedHaloPadding = hasPhoto ? 4.0 : 3.5;
+    final pointerWidth = hasPhoto ? 16.0 : 14.0;
+    final pointerHeight = hasPhoto ? 9.0 : 8.0;
     const pointerOverlap = 2.0;
     final ringDiameter = (avatarRadius + borderPadding) * 2;
     final ringBottom = pointerHeight - pointerOverlap;

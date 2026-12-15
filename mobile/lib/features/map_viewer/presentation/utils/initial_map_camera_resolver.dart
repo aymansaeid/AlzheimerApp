@@ -1,8 +1,8 @@
-import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../domain/entities/patient_entity.dart';
 import '../bloc/tracker_map_state.dart';
+import 'maplibre_geo_adapter.dart';
 
 enum InitialCameraSource {
   selectedPatientLocation,
@@ -19,7 +19,7 @@ enum InitialCameraSource {
 class InitialMapCameraTarget {
   final LatLng center;
   final double zoom;
-  final LatLngBounds? bounds;
+  final MapGeoBounds? bounds;
   final InitialCameraSource source;
 
   const InitialMapCameraTarget({
@@ -36,13 +36,13 @@ class InitialMapCameraResolver {
   InitialMapCameraResolver._();
 
   static const LatLng turkeyFallbackCenter = LatLng(39.0, 35.2);
-  static const double turkeyFallbackZoom = 5.8;
-  static const double patientFocusZoom = 15.5;
-  static const double followerFocusZoom = 14.5;
+  static const double turkeyFallbackZoom = 4.8;
+  static const double patientFocusZoom = 14.5;
+  static const double followerFocusZoom = 13.5;
   static const double _minDistinctBoundsDistanceMeters = 50.0;
   static const Distance _distance = Distance();
 
-  static LatLngBounds? safeZoneBoundsForPatient(PatientEntity patient) {
+  static MapGeoBounds? safeZoneBoundsForPatient(PatientEntity patient) {
     if (!patient.hasSafeZones) return null;
 
     final points = <LatLng>[
@@ -55,7 +55,7 @@ class InitialMapCameraResolver {
       if (patient.currentLocation != null) patient.currentLocation!,
     ];
 
-    return LatLngBounds.fromPoints(points);
+    return MapGeoBounds.fromPoints(points);
   }
 
   static bool hasAnyRealTarget(TrackerMapState state) {
@@ -164,10 +164,10 @@ class InitialMapCameraResolver {
           );
         }
 
-        final bounds = LatLngBounds.fromPoints(locations);
+        final bounds = MapGeoBounds.fromPoints(locations);
         return InitialMapCameraTarget(
           center: bounds.center,
-          zoom: 12.0,
+          zoom: 11.0,
           bounds: bounds,
           source: InitialCameraSource.allPatientsBounds,
         );
