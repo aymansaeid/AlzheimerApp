@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
-import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:maplibre/maplibre.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/avatar_circle.dart';
+import '../../../map_viewer/presentation/utils/maplibre_style_config.dart';
 import '../../../map_viewer/presentation/widgets/map_status_alert_banner.dart';
 import '../../domain/entities/dashboard_summary.dart';
 
@@ -43,44 +43,34 @@ class SafetyStatusCard extends StatefulWidget {
 }
 
 class _SafetyStatusCardState extends State<SafetyStatusCard> {
-  static const double _miniMapZoom = 15.2;
+  static const double _miniMapZoom = 14.2;
 
-  final MapController _mapController = MapController();
-  late final NetworkTileProvider _tileProvider;
-  bool _isMapReady = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _tileProvider = NetworkTileProvider(
-      cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
-        overrideFreshAge: const Duration(days: 7),
-        maxCacheSize: 100 * 1024 * 1024,
-      ),
-    );
-  }
+  MapController? _mapController;
 
   @override
   void didUpdateWidget(covariant SafetyStatusCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_isMapReady &&
+    final controller = _mapController;
+    if (controller != null &&
         widget.latitude != null &&
         widget.longitude != null &&
         (widget.latitude != oldWidget.latitude ||
             widget.longitude != oldWidget.longitude)) {
-      try {
-        _mapController.move(
-          LatLng(widget.latitude!, widget.longitude!),
-          _miniMapZoom,
-        );
-      } catch (_) {}
+      unawaited(
+        controller.moveCamera(
+          CameraUpdate.position(
+            center: Geographic(lon: widget.longitude!, lat: widget.latitude!),
+            zoom: _miniMapZoom,
+            pitch: 0.0,
+          ),
+        ),
+      );
     }
   }
 
   @override
   void dispose() {
-    unawaited(_tileProvider.dispose());
-    _mapController.dispose();
+    _mapController = null;
     super.dispose();
   }
 
@@ -192,7 +182,10 @@ class _SafetyStatusCardState extends State<SafetyStatusCard> {
                 theme: theme,
                 colorScheme: colorScheme,
                 appColors: appColors,
-                center: LatLng(widget.latitude!, widget.longitude!),
+                center: Geographic(
+                  lon: widget.longitude!,
+                  lat: widget.latitude!,
+                ),
                 accentColor: accentColor,
                 badgeBgColor: badgeBgColor,
                 statusIcon: statusIcon,
@@ -329,58 +322,51 @@ class _SafetyStatusCardState extends State<SafetyStatusCard> {
     required ThemeData theme,
     required ColorScheme colorScheme,
     required AppColors appColors,
-    required LatLng center,
+    required Geographic center,
     required Color accentColor,
     required Color badgeBgColor,
     required IconData statusIcon,
     required String shortBadgeText,
   }) {
+    final styleUrl = MapLibreStyleConfig.styleUrlForBrightness(
+      theme.brightness,
+    );
+
     return SizedBox(
       height: 152,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          IgnorePointer(
-            child: FlutterMap(
-              mapController: _mapController,
-              options: MapOptions(
-                initialCenter: center,
-                initialZoom: _miniMapZoom,
-                interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.none,
+          if (widget.enableMapTiles)
+            IgnorePointer(
+              child: MapLibreMap(
+                options: MapOptions(
+                  style: MapStyle.url(styleUrl),
+                  initCamera: CameraUpdate.position(
+                    center: center,
+                    zoom: _miniMapZoom,
+                    pitch: 0.0,
+                  ),
+                  minPitch: 0.0,
+                  maxPitch: 0.0,
+                  movements: const MapMovements.none(),
+                  gestures: const MapGestures.none(),
                 ),
-                backgroundColor: colorScheme.surfaceContainerLow,
-                onMapReady: () {
-                  _isMapReady = true;
+                onMapCreated: (controller) {
+                  _mapController = controller;
                 },
               ),
-              children: [
-                if (widget.enableMapTiles)
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.alzcare.mobile',
-                    tileProvider: _tileProvider,
-                    keepBuffer: 0,
-                    panBuffer: 0,
-                  ),
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: center,
-                      width: 52,
-                      height: 50,
-                      alignment: Alignment.center,
-                      child: _MiniMapPatientPin(
-                        initials: _getInitials(widget.patientName),
-                        photoUrl: widget.profilePhotoUrl,
-                        accentColor: accentColor,
-                        shadowColor: appColors.softShadow,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+            )
+          else
+            ColoredBox(color: colorScheme.surfaceContainerLow),
+          IgnorePointer(
+            child: Center(
+              child: _MiniMapPatientPin(
+                initials: _getInitials(widget.patientName),
+                photoUrl: widget.profilePhotoUrl,
+                accentColor: accentColor,
+                shadowColor: appColors.softShadow,
+              ),
             ),
           ),
           Positioned(

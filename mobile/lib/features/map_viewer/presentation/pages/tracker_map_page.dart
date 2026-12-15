@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -56,13 +55,11 @@ class _TrackerMapView extends StatefulWidget {
 }
 
 class _TrackerMapViewState extends State<_TrackerMapView>
-    with TickerProviderStateMixin, WidgetsBindingObserver {
+    with WidgetsBindingObserver {
   final LocationPermissionService _locationPermissionService =
       getIt<LocationPermissionService>();
 
   late final TrackerMapCameraController _cameraController;
-  late final NetworkTileProvider _tileProvider;
-  late final TileLayer _tileLayer;
 
   final ValueNotifier<double> _mapRotationNotifier = ValueNotifier(0.0);
   final ValueNotifier<double> _mapZoomNotifier = ValueNotifier(
@@ -82,16 +79,8 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _cameraController = TrackerMapCameraController(
-      vsync: this,
       isMounted: () => mounted,
     );
-    _tileProvider = NetworkTileProvider(
-      cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
-        overrideFreshAge: const Duration(days: 7),
-        maxCacheSize: 100 * 1024 * 1024,
-      ),
-    );
-    _tileLayer = _createTileLayer(_tileProvider);
     _notificationTapSubscription = getIt<NotificationService>()
         .onNotificationTap
         .listen(_onNotificationTap);
@@ -104,30 +93,6 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     }
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _checkFollowerLocationPermission(promptIfDenied: true),
-    );
-  }
-
-  TileLayer _createTileLayer(NetworkTileProvider tileProvider) {
-    return TileLayer(
-      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      userAgentPackageName: 'com.alzcare.mobile',
-      tileProvider: tileProvider,
-      keepBuffer: 3,
-      panBuffer: 1,
-      // Note: TileDisplay.instantaneous() triggers synchronous _pruneWithCurrentCamera()
-      // in flutter_map 8.3.2 before the next frame updates MapCamera.of(context),
-      // which prunes RAM-cached destination tiles on long-distance moveAndRotate jumps.
-      // Using fadeIn with startOpacity: 0.99 (must be < 1.0 so AnimationController advances)
-      // keeps tiles visually instant while deferring pruning past the frame rebuild.
-      tileDisplay: const TileDisplay.fadeIn(
-        duration: Duration(milliseconds: 60),
-        startOpacity: 0.99,
-        reloadStartOpacity: 0.99,
-      ),
-      tileUpdateTransformer: TileUpdateTransformers.throttle(
-        const Duration(milliseconds: 100),
-      ),
-      evictErrorTileStrategy: EvictErrorTileStrategy.notVisibleRespectMargin,
     );
   }
 
@@ -241,9 +206,6 @@ class _TrackerMapViewState extends State<_TrackerMapView>
   @override
   void dispose() {
     _cameraController.dispose();
-    if (_cameraController.initialCameraTarget == null) {
-      unawaited(_tileProvider.dispose());
-    }
     _notificationTapSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _mapRotationNotifier.dispose();
@@ -360,46 +322,21 @@ class _TrackerMapViewState extends State<_TrackerMapView>
           return Stack(
             children: [
               TrackerFlutterMap(
-                mapController: _cameraController.mapController,
-                tileLayer: _tileLayer,
                 initialTarget: initialTarget,
                 state: state,
                 topPadding: topPadding,
                 focusedSafeZoneId: _focusedSafeZoneId,
                 mapZoomNotifier: _mapZoomNotifier,
-                onPositionChanged: (camera, hasGesture) {
-                  if (hasGesture) {
-                    _cameraController.cancelActiveMoveAnimation();
-                    _cameraController.isCenteredOnFollower = false;
-                    _cameraController.hasUserInteracted = true;
-                  }
-                  if (state.isEditingSafeZone) {
-                    _safeZoneRadiusNotifier
-                        .value = SafeZoneCalculator.calculateRadiusInMeters(
-                      latitude: camera.center.latitude,
-                      zoom: camera.zoom,
-                      circleRadiusInPixels: SafeZoneSetupOverlay.circleRadius,
-                    );
-                  }
-                  _mapRotationNotifier.value = camera.rotation;
-                  _mapZoomNotifier.value = camera.zoom;
-                },
-                onTapEmptyMap: () {
-                  if (!state.isEditingSafeZone &&
-                      state.selectedPatientId != null) {
-                    setState(() => _focusedSafeZoneId = null);
-                    _cameraController.isPatientOverviewMode = false;
-                    bloc.add(const PatientSelected(null));
-                  }
-                },
-                onMapReady: () {
-                  final mapCamera = _cameraController.mapController.camera;
+                onMapCreated: (controller) {
+                  _cameraController.attachController(controller);
                   _cameraController.isMapReady = true;
-                  _mapZoomNotifier.value = mapCamera.zoom;
+                  final currentZoom = _cameraController.currentZoom;
+                  final currentCenter = _cameraController.currentCenter;
+                  _mapZoomNotifier.value = currentZoom;
                   _safeZoneRadiusNotifier.value =
                       SafeZoneCalculator.calculateRadiusInMeters(
-                        latitude: mapCamera.center.latitude,
-                        zoom: mapCamera.zoom,
+                        latitude: currentCenter.latitude,
+                        zoom: currentZoom,
                         circleRadiusInPixels: SafeZoneSetupOverlay.circleRadius,
                       );
                   _cameraController.tryAutoCenter(
@@ -416,8 +353,34 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                     );
                   }
                 },
-                onMapRotationChanged: (rotation) {
-                  _mapRotationNotifier.value = rotation;
+                onPositionChanged: (center, zoom, bearing, hasGesture) {
+                  _cameraController.updateCameraSnapshot(
+                    center: center,
+                    zoom: zoom,
+                    bearing: bearing,
+                  );
+                  if (hasGesture) {
+                    _cameraController.isCenteredOnFollower = false;
+                    _cameraController.hasUserInteracted = true;
+                  }
+                  if (state.isEditingSafeZone) {
+                    _safeZoneRadiusNotifier
+                        .value = SafeZoneCalculator.calculateRadiusInMeters(
+                      latitude: center.latitude,
+                      zoom: zoom,
+                      circleRadiusInPixels: SafeZoneSetupOverlay.circleRadius,
+                    );
+                  }
+                  _mapRotationNotifier.value = -bearing;
+                  _mapZoomNotifier.value = zoom;
+                },
+                onTapEmptyMap: () {
+                  if (!state.isEditingSafeZone &&
+                      state.selectedPatientId != null) {
+                    setState(() => _focusedSafeZoneId = null);
+                    _cameraController.isPatientOverviewMode = false;
+                    bloc.add(const PatientSelected(null));
+                  }
                 },
                 onPatientMarkerTap: (patient) {
                   if (_focusedSafeZoneId != null) {

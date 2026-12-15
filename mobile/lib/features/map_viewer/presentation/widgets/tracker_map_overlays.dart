@@ -162,7 +162,7 @@ class TrackerMapOverlays extends StatelessWidget {
           onSave: (name) => bloc.add(
             SafeZoneSaved(
               name: name,
-              center: cameraController.mapController.camera.center,
+              center: cameraController.currentCenter,
               radiusInMeters: radius,
             ),
           ),

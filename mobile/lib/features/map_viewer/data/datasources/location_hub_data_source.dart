@@ -53,8 +53,9 @@ class LocationHubDataSourceImpl implements LocationHubDataSource {
       return;
     }
 
-    final hadRemovedPatient =
-        _subscribedPatientIds.any((id) => !nextIds.contains(id));
+    final hadRemovedPatient = _subscribedPatientIds.any(
+      (id) => !nextIds.contains(id),
+    );
     if (_hub != null &&
         _hub!.state == HubConnectionState.Connected &&
         !hadRemovedPatient &&
@@ -120,6 +121,7 @@ class LocationHubDataSourceImpl implements LocationHubDataSource {
 
     if (hub.state == HubConnectionState.Disconnected) {
       await hub.start();
+      debugPrint('LocationHubDataSource: Bağlandı (${hub.connectionId}).');
     }
 
     if (generation != _connectionGeneration || !identical(_hub, hub)) {

@@ -1,5 +1,7 @@
-import 'package:flutter_map/flutter_map.dart';
+import 'dart:async';
+
 import 'package:latlong2/latlong.dart';
+import 'package:maplibre/maplibre.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/entities/patient_entity.dart';
@@ -7,20 +9,25 @@ import '../../domain/entities/safe_zone_entity.dart';
 import '../bloc/tracker_map_state.dart';
 import '../widgets/map_status_alert_banner.dart';
 import 'initial_map_camera_resolver.dart';
+import 'maplibre_geo_adapter.dart';
 
-/// Manages camera movements, animations, auto-centering, and zoom/focus state
-/// for [TrackerMapPage].
+/// Manages camera movements, native GPU animations, auto-centering, and
+/// zoom/focus state for [TrackerMapPage].
 class TrackerMapCameraController {
   static const double defaultFocusZoom =
       InitialMapCameraResolver.followerFocusZoom;
-  static const double _maxAnimatedMoveDistanceMeters = 2500.0;
+  static const double _flyAnimationThresholdMeters = 2500.0;
+  static const double _maxBoundsFitZoom = 15.5;
+  static const Distance _distance = Distance();
 
-  final MapController mapController = MapController();
-  final TickerProvider vsync;
   final bool Function() isMounted;
 
-  AnimationController? _activeMoveController;
+  MapController? _mapController;
   InitialMapCameraTarget? initialCameraTarget;
+
+  LatLng _lastCenter = InitialMapCameraResolver.turkeyFallbackCenter;
+  double _lastZoom = InitialMapCameraResolver.turkeyFallbackZoom;
+  double _lastBearing = 0.0;
 
   bool isMapReady = false;
   bool hasAutoCentered = false;
@@ -28,10 +35,39 @@ class TrackerMapCameraController {
   bool isCenteredOnFollower = false;
   bool isPatientOverviewMode = false;
 
-  TrackerMapCameraController({
-    required this.vsync,
-    required this.isMounted,
-  });
+  TrackerMapCameraController({required this.isMounted});
+
+  void attachController(MapController controller) {
+    _mapController = controller;
+    final cam = controller.camera;
+    if (cam != null) {
+      _lastCenter = MapLibreGeoAdapter.toLatLng(cam.center);
+      _lastZoom = cam.zoom;
+      _lastBearing = cam.bearing;
+    }
+  }
+
+  void updateCameraSnapshot({
+    required LatLng center,
+    required double zoom,
+    required double bearing,
+  }) {
+    _lastCenter = center;
+    _lastZoom = zoom;
+    _lastBearing = bearing;
+  }
+
+  LatLng get currentCenter {
+    final cam = _mapController?.camera;
+    if (cam != null) {
+      return MapLibreGeoAdapter.toLatLng(cam.center);
+    }
+    return _lastCenter;
+  }
+
+  double get currentZoom => _mapController?.camera?.zoom ?? _lastZoom;
+
+  double get currentBearing => _mapController?.camera?.bearing ?? _lastBearing;
 
   double topBannerPadding(TrackerMapState state) {
     final alerts = MapStatusAlertBanner.resolveAlerts(
@@ -65,6 +101,8 @@ class TrackerMapCameraController {
     if (resolved == null) return null;
 
     initialCameraTarget = resolved;
+    _lastCenter = resolved.center;
+    _lastZoom = resolved.zoom;
     mapZoomNotifier.value = resolved.zoom;
     isCenteredOnFollower =
         resolved.source == InitialCameraSource.followerLocation;
@@ -97,10 +135,12 @@ class TrackerMapCameraController {
 
     if (patient.currentLocation != null) {
       isPatientOverviewMode = false;
-      final currentZoom = mapController.camera.zoom;
+      final zoom = currentZoom;
       animatedMapMove(
         patient.currentLocation!,
-        currentZoom < 15.5 ? 15.5 : currentZoom,
+        zoom < InitialMapCameraResolver.patientFocusZoom
+            ? InitialMapCameraResolver.patientFocusZoom
+            : zoom,
       );
       return;
     }
@@ -117,28 +157,13 @@ class TrackerMapCameraController {
     if (!isMapReady) return;
     isCenteredOnFollower = false;
 
-    if (patient.hasSafeZones) {
+    final bounds = InitialMapCameraResolver.safeZoneBoundsForPatient(patient);
+    if (bounds != null) {
       isPatientOverviewMode = true;
-      const distance = Distance();
-      final points = <LatLng>[
-        for (final zone in patient.safeZones) ...[
-          distance.offset(zone.center, zone.radiusInMeters, 0),
-          distance.offset(zone.center, zone.radiusInMeters, 90),
-          distance.offset(zone.center, zone.radiusInMeters, 180),
-          distance.offset(zone.center, zone.radiusInMeters, 270),
-        ],
-        if (patient.currentLocation != null) patient.currentLocation!,
-      ];
-
-      final bounds = LatLngBounds.fromPoints(points);
-      final fitted = CameraFit.bounds(
-        bounds: bounds,
+      animatedBoundsMove(
+        bounds,
         padding: EdgeInsets.fromLTRB(36, topPadding, 36, 236),
-        maxZoom: 16.5,
-        minZoom: 3.0,
-      ).fit(mapController.camera);
-
-      animatedMapMove(fitted.center, fitted.zoom);
+      );
       return;
     }
 
@@ -152,23 +177,17 @@ class TrackerMapCameraController {
     if (!isMapReady) return;
     isCenteredOnFollower = false;
 
-    const distance = Distance();
     final points = <LatLng>[
-      distance.offset(zone.center, zone.radiusInMeters, 0),
-      distance.offset(zone.center, zone.radiusInMeters, 90),
-      distance.offset(zone.center, zone.radiusInMeters, 180),
-      distance.offset(zone.center, zone.radiusInMeters, 270),
+      _distance.offset(zone.center, zone.radiusInMeters, 0),
+      _distance.offset(zone.center, zone.radiusInMeters, 90),
+      _distance.offset(zone.center, zone.radiusInMeters, 180),
+      _distance.offset(zone.center, zone.radiusInMeters, 270),
     ];
 
-    final bounds = LatLngBounds.fromPoints(points);
-    final fitted = CameraFit.bounds(
-      bounds: bounds,
+    animatedBoundsMove(
+      MapGeoBounds.fromPoints(points),
       padding: EdgeInsets.fromLTRB(36, topPadding, 36, 236),
-      maxZoom: 16.5,
-      minZoom: 3.0,
-    ).fit(mapController.camera);
-
-    animatedMapMove(fitted.center, fitted.zoom);
+    );
   }
 
   void tryAutoCenter(
@@ -195,9 +214,9 @@ class TrackerMapCameraController {
     if (initialCameraTarget?.source ==
             InitialCameraSource.dashboardSummaryLocation &&
         target.bounds == null) {
-      final deltaMeters = const Distance().as(
+      final deltaMeters = _distance.as(
         LengthUnit.Meter,
-        mapController.camera.center,
+        currentCenter,
         target.center,
       );
       if (deltaMeters < 50.0) {
@@ -212,30 +231,36 @@ class TrackerMapCameraController {
         target.source == InitialCameraSource.patientSafeZones;
 
     if (target.bounds != null) {
-      final fitted = CameraFit.bounds(
-        bounds: target.bounds!,
+      animatedBoundsMove(
+        target.bounds!,
         padding: EdgeInsets.fromLTRB(
           36,
           topBannerPadding(state),
           36,
           state.selectedPatient != null ? 236 : 96,
         ),
-        maxZoom: 16.5,
-        minZoom: 3.0,
-      ).fit(mapController.camera);
-      animatedMapMove(fitted.center, fitted.zoom);
+      );
     } else {
       animatedMapMove(target.center, target.zoom);
     }
   }
 
   void cancelActiveMoveAnimation() {
-    final active = _activeMoveController;
-    if (active != null) {
-      _activeMoveController = null;
-      active.stop();
-      active.dispose();
+    final controller = _mapController;
+    if (controller == null || !isMounted()) return;
+    unawaited(controller.stopCamera());
+  }
+
+  CameraAnimation _animationForDistance(double distanceMeters) {
+    if (distanceMeters > _flyAnimationThresholdMeters) {
+      return const CameraAnimation.fly(
+        duration: Duration(milliseconds: 1400),
+      );
     }
+    return const CameraAnimation.ease(
+      duration: Duration(milliseconds: 550),
+      curve: Curves.fastOutSlowIn,
+    );
   }
 
   void animatedMapMove(
@@ -243,103 +268,94 @@ class TrackerMapCameraController {
     double destZoom, {
     double? destRotation,
   }) {
-    cancelActiveMoveAnimation();
+    final controller = _mapController;
+    if (controller == null || !isMounted()) return;
 
-    final camera = mapController.camera;
-
-    double startRotation = camera.rotation % 360;
-    if (startRotation > 180) startRotation -= 360;
-    if (startRotation < -180) startRotation += 360;
-
-    final double targetRotation = destRotation ?? startRotation;
-
-    final distanceMeters = const Distance().as(
+    final distanceMeters = _distance.as(
       LengthUnit.Meter,
-      camera.center,
+      currentCenter,
       destLocation,
     );
-    if (distanceMeters > _maxAnimatedMoveDistanceMeters) {
-      mapController.moveAndRotate(destLocation, destZoom, targetRotation);
-      return;
-    }
 
-    final latTween = Tween<double>(
-      begin: camera.center.latitude,
-      end: destLocation.latitude,
+    unawaited(
+      controller.animateCamera(
+        CameraUpdate.position(
+          center: MapLibreGeoAdapter.toGeographic(destLocation),
+          zoom: destZoom,
+          bearing: destRotation,
+          pitch: 0.0,
+        ),
+        animation: _animationForDistance(distanceMeters),
+      ),
     );
-    final lngTween = Tween<double>(
-      begin: camera.center.longitude,
-      end: destLocation.longitude,
-    );
-    final zoomTween = Tween<double>(
-      begin: camera.zoom,
-      end: destZoom,
-    );
-    final rotateTween = Tween<double>(
-      begin: startRotation,
-      end: targetRotation,
-    );
+  }
 
-    final controller = AnimationController(
-      duration: const Duration(milliseconds: 320),
-      vsync: vsync,
-    );
-    _activeMoveController = controller;
+  void animatedBoundsMove(
+    MapGeoBounds bounds, {
+    required EdgeInsets padding,
+    double maxZoom = _maxBoundsFitZoom,
+  }) {
+    final controller = _mapController;
+    if (controller == null || !isMounted()) return;
 
-    final Animation<double> animation = CurvedAnimation(
-      parent: controller,
-      curve: Curves.fastOutSlowIn,
+    final distanceMeters = _distance.as(
+      LengthUnit.Meter,
+      currentCenter,
+      bounds.center,
     );
 
-    controller.addListener(() {
-      if (!isMounted() || _activeMoveController != controller) return;
-      mapController.moveAndRotate(
-        LatLng(latTween.evaluate(animation), lngTween.evaluate(animation)),
-        zoomTween.evaluate(animation),
-        rotateTween.evaluate(animation),
-      );
-    });
-
-    animation.addStatusListener((status) {
-      if (status == AnimationStatus.completed ||
-          status == AnimationStatus.dismissed) {
-        if (_activeMoveController == controller) {
-          _activeMoveController = null;
-          controller.dispose();
-        }
-      }
-    });
-
-    controller.forward();
+    unawaited(
+      controller.animateCamera(
+        CameraUpdate.bounds(
+          bounds.toGeoBox(),
+          padding: padding,
+          maxZoom: maxZoom,
+          pitch: 0.0,
+        ),
+        animation: _animationForDistance(distanceMeters),
+      ),
+    );
   }
 
   void resetNorth() {
-    animatedMapMove(
-      mapController.camera.center,
-      mapController.camera.zoom,
-      destRotation: 0.0,
+    final controller = _mapController;
+    if (controller == null || !isMounted()) return;
+
+    unawaited(
+      controller.animateCamera(
+        const CameraUpdate.position(bearing: 0.0, pitch: 0.0),
+        animation: const CameraAnimation.ease(
+          duration: Duration(milliseconds: 350),
+          curve: Curves.fastOutSlowIn,
+        ),
+      ),
     );
   }
 
   void centerOnFollower(LatLng? followerLocation) {
-    if (followerLocation == null || !isMapReady) return;
+    final controller = _mapController;
+    if (followerLocation == null || !isMapReady || controller == null) return;
 
-    final camera = mapController.camera;
-    final centerPx = camera.projectAtZoom(camera.center);
-    final followerPx = camera.projectAtZoom(followerLocation);
+    final centerPx = controller.toScreenLocation(
+      MapLibreGeoAdapter.toGeographic(currentCenter),
+    );
+    final followerPx = controller.toScreenLocation(
+      MapLibreGeoAdapter.toGeographic(followerLocation),
+    );
     final isAlreadyCentered = (centerPx - followerPx).distance <= 12.0;
+    final zoom = currentZoom;
 
     if (!isCenteredOnFollower && !isAlreadyCentered) {
       isCenteredOnFollower = true;
-      animatedMapMove(followerLocation, camera.zoom);
+      animatedMapMove(followerLocation, zoom);
     } else {
       isCenteredOnFollower = true;
-      final targetZoom = camera.zoom < 16.0 ? 16.0 : camera.zoom;
+      final targetZoom = zoom < 15.0 ? 15.0 : zoom;
       animatedMapMove(followerLocation, targetZoom);
     }
   }
 
   void dispose() {
-    cancelActiveMoveAnimation();
+    _mapController = null;
   }
 }
