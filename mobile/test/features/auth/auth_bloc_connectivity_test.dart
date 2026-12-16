@@ -81,9 +81,19 @@ class _FakeLogoutUseCase implements LogoutUseCase {
 }
 
 class _FakeGetFollowedPatients implements GetFollowedPatients {
+  final List<dartz.Either<Failure, List<FollowedPatient>>> responses;
+  int calls = 0;
+
+  _FakeGetFollowedPatients({
+    this.responses = const [dartz.Right([])],
+  });
+
   @override
-  Future<dartz.Either<Failure, List<FollowedPatient>>> call() async =>
-      const dartz.Right([]);
+  Future<dartz.Either<Failure, List<FollowedPatient>>> call() async {
+    final index = calls < responses.length ? calls : responses.length - 1;
+    calls++;
+    return responses[index];
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -147,6 +157,157 @@ void main() {
       );
       expect(authRepo.checkAuthCalls, 1);
       expect(checkHasAdmin.calls, 1);
+
+      await bloc.close();
+      connectivity.dispose();
+    },
+  );
+
+  test(
+    'AuthBloc stays in AuthLoading with connecting message and retries on transient connection error',
+    () async {
+      final caregiver = User(
+        id: 'caregiver-1',
+        email: 'caregiver@example.com',
+        role: 'caregiver',
+        fullName: 'Test Caregiver',
+        isActive: true,
+        createdAt: DateTime(2026),
+      );
+      final patient = FollowedPatient(
+        patientId: 'patient-1',
+        fullName: 'Test Patient',
+        isPrimaryAdmin: true,
+        joinedAt: DateTime(2026),
+      );
+      final connectivity = _FakeConnectivityService(connected: true);
+      final authRepo = _FakeAuthRepository(caregiver);
+      final getFollowedPatients = _FakeGetFollowedPatients(
+        responses: [
+          const dartz.Left(
+            ServerFailure(
+              'Bağlantı zaman aşımına uğradı. Lütfen tekrar deneyin.',
+              isConnectionError: true,
+            ),
+          ),
+          dartz.Right([patient]),
+        ],
+      );
+
+      final bloc = AuthBloc(
+        _FakeLoginUseCase(),
+        _FakeRegisterUseCase(),
+        _FakeLogoutUseCase(),
+        authRepo,
+        getFollowedPatients,
+        _FakeCheckHasAdminUseCase(hasAdmin: true),
+        connectivity,
+      )
+        ..startupRetryDelay = const Duration(milliseconds: 40)
+        ..slowConnectionHintDelay = const Duration(seconds: 5);
+
+      bloc.add(AuthCheckRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(
+        bloc.state,
+        const AuthLoading(statusMessage: 'Sunucuya bağlanılıyor...'),
+      );
+      expect(getFollowedPatients.calls, 1);
+
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      expect(
+        bloc.state,
+        AuthAuthenticated(caregiver, isSetupComplete: true),
+      );
+      expect(getFollowedPatients.calls, 2);
+
+      await bloc.close();
+      connectivity.dispose();
+    },
+  );
+
+  test(
+    'AuthBloc emits AuthStartupError and does not retry on non-connection server error',
+    () async {
+      final caregiver = User(
+        id: 'caregiver-1',
+        email: 'caregiver@example.com',
+        role: 'caregiver',
+        fullName: 'Test Caregiver',
+        isActive: true,
+        createdAt: DateTime(2026),
+      );
+      final connectivity = _FakeConnectivityService(connected: true);
+      final authRepo = _FakeAuthRepository(caregiver);
+      final getFollowedPatients = _FakeGetFollowedPatients(
+        responses: const [
+          dartz.Left(
+            ServerFailure(
+              'Sunucu hatası oluştu.',
+              statusCode: 500,
+              isConnectionError: false,
+            ),
+          ),
+        ],
+      );
+
+      final bloc = AuthBloc(
+        _FakeLoginUseCase(),
+        _FakeRegisterUseCase(),
+        _FakeLogoutUseCase(),
+        authRepo,
+        getFollowedPatients,
+        _FakeCheckHasAdminUseCase(hasAdmin: true),
+        connectivity,
+      )..startupRetryDelay = const Duration(milliseconds: 30);
+
+      bloc.add(AuthCheckRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      expect(bloc.state, const AuthStartupError('Sunucu hatası oluştu.'));
+      expect(getFollowedPatients.calls, 1);
+
+      await bloc.close();
+      connectivity.dispose();
+    },
+  );
+
+  test(
+    'AuthBloc emits AuthUnauthenticated on UnauthorizedFailure during setup check',
+    () async {
+      final caregiver = User(
+        id: 'caregiver-1',
+        email: 'caregiver@example.com',
+        role: 'caregiver',
+        fullName: 'Test Caregiver',
+        isActive: true,
+        createdAt: DateTime(2026),
+      );
+      final connectivity = _FakeConnectivityService(connected: true);
+      final authRepo = _FakeAuthRepository(caregiver);
+      final getFollowedPatients = _FakeGetFollowedPatients(
+        responses: const [
+          dartz.Left(UnauthorizedFailure('Yetkisiz erişim.')),
+        ],
+      );
+
+      final bloc = AuthBloc(
+        _FakeLoginUseCase(),
+        _FakeRegisterUseCase(),
+        _FakeLogoutUseCase(),
+        authRepo,
+        getFollowedPatients,
+        _FakeCheckHasAdminUseCase(hasAdmin: true),
+        connectivity,
+      );
+
+      bloc.add(AuthCheckRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+
+      expect(bloc.state, isA<AuthUnauthenticated>());
+      expect(getFollowedPatients.calls, 1);
 
       await bloc.close();
       connectivity.dispose();

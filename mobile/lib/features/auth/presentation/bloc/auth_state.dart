@@ -12,7 +12,23 @@ class AuthInitial extends AuthState {}
 
 class AuthUnauthenticated extends AuthState {}
 
-class AuthLoading extends AuthState {}
+class AuthLoading extends AuthState {
+  final String? statusMessage;
+
+  const AuthLoading({this.statusMessage});
+
+  @override
+  List<Object?> get props => [statusMessage];
+}
+
+class AuthStartupError extends AuthState {
+  final String message;
+
+  const AuthStartupError(this.message);
+
+  @override
+  List<Object?> get props => [message];
+}
 
 class AuthAuthenticated extends AuthState {
   final User user;

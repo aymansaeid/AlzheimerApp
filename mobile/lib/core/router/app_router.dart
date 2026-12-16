@@ -57,10 +57,12 @@ final appRouter = GoRouter(
       return null;
     }
 
-    // 1. While controling (AuthInitial, AuthLoading)
+    // 1. While controling (AuthInitial, AuthLoading, AuthStartupError)
     // Token is being checked or state of token is getting from backend
     // User must be in the /splash screen
-    if (authState is AuthInitial || authState is AuthLoading) {
+    if (authState is AuthInitial ||
+        authState is AuthLoading ||
+        authState is AuthStartupError) {
       return (currentLocation == '/splash' ||
               isAtAuthPage ||
               currentLocation == '/onboarding')

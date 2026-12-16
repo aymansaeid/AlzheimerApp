@@ -1,8 +1,13 @@
 class ServerException implements Exception {
   final String message;
   final int? statusCode;
+  final bool isConnectionError;
 
-  ServerException({required this.message, this.statusCode});
+  ServerException({
+    required this.message,
+    this.statusCode,
+    this.isConnectionError = false,
+  });
 
   @override
   String toString() => message;

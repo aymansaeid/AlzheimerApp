@@ -70,6 +70,7 @@ class LocationBgService {
   }
 
   static Future<void> stopTracking() async {
+    if (!Platform.isAndroid && !Platform.isIOS) return;
     final service = FlutterBackgroundService();
     final isRunning = await service.isRunning();
     if (isRunning) {
