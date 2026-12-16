@@ -12,6 +12,7 @@ import '../../../medication/data/models/medicine_log_model.dart';
 import '../../../medication/presentation/bloc/medicine_bloc.dart';
 import '../../../medication/presentation/bloc/medicine_event.dart';
 import '../../../medication/presentation/bloc/medicine_state.dart';
+import '../../../medication/presentation/pages/medicine_detail_screen.dart';
 import '../bloc/patient_dashboard_bloc.dart';
 import 'patient_medication_card.dart';
 
@@ -156,7 +157,10 @@ class _PatientMedicationsSectionState extends State<PatientMedicationsSection> {
       'patient_medication_detail',
       pathParameters: {'id': medicine.id},
       queryParameters: {'date': DateTime.now().toIso8601String()},
-      extra: medicine,
+      extra: MedicineDetailRouteArgs(
+        bloc: medicineBloc,
+        initialLog: medicine,
+      ),
     );
 
     if (result == true && context.mounted) {

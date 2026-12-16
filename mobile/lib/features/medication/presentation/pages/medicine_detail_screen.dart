@@ -19,6 +19,14 @@ import '../widgets/medicine_info_chips_row.dart';
 import '../widgets/medicine_instructions_card.dart';
 import '../widgets/medicine_status_info_card.dart';
 
+/// Extra arguments passed when navigating to [MedicineDetailScreen] on the root navigator.
+class MedicineDetailRouteArgs {
+  final MedicineBloc? bloc;
+  final MedicineLog? initialLog;
+
+  const MedicineDetailRouteArgs({this.bloc, this.initialLog});
+}
+
 class MedicineDetailScreen extends StatefulWidget {
   final String medicationId;
   final MedicineLog? initialMedicationLog;

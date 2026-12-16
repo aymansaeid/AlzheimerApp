@@ -22,6 +22,7 @@ import '../widgets/medicine_daily_summary_strip.dart';
 import '../widgets/medicine_empty_state.dart';
 import '../widgets/medicine_go_to_today_button.dart';
 import '../widgets/medicine_scroll_refresh_placeholder.dart';
+import 'medicine_detail_screen.dart';
 
 class MedicineListScreen extends StatefulWidget {
   final DateTime? initialDate;
@@ -376,14 +377,30 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
     final routeName = isCaregiver
         ? 'caregiver_medication_detail'
         : 'patient_medication_detail';
+    final medicineBloc = context.read<MedicineBloc>();
+    bool? isPrimaryAdmin;
+    if (isCaregiver) {
+      try {
+        final dashboardState = context.read<DashboardBloc>().state;
+        isPrimaryAdmin =
+            dashboardState is DashboardLoaded &&
+            dashboardState.isCurrentPatientAdmin;
+      } catch (_) {}
+    }
 
     final result = await context.pushNamed<bool>(
       routeName,
       pathParameters: {'id': medication.id},
       queryParameters: {
         if (isCaregiver) 'patientId': patientId,
+        if (isCaregiver && isPrimaryAdmin != null)
+          'isPrimaryAdmin': isPrimaryAdmin.toString(),
         'date': _selectedDate.toIso8601String(),
       },
+      extra: MedicineDetailRouteArgs(
+        bloc: medicineBloc,
+        initialLog: medication,
+      ),
     );
     if (result == true && context.mounted) {
       _loadMedicationsForDate(_selectedDate);
