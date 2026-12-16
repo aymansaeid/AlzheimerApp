@@ -6,6 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_event.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'core/cache/app_audio_cache_manager.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/system_theme_builder.dart';
 import 'core/theme/theme_cubit.dart';
@@ -50,6 +52,8 @@ Future<void> main() async {
   );
 
   await configureDependencies();
+  // Kalıcı ses süresi önbelleğini uygulama açılışında belleğe yükle.
+  AppAudioCacheManager.init(getIt<SharedPreferences>());
 
   await getIt<AppOnboardingRepository>().hasCompletedOnboarding();
   await getIt<NotificationLocalDataSource>().init();

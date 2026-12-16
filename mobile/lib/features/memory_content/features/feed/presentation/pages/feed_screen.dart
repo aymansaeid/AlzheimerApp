@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../core/di/injection.dart';
+import '../../../../../../core/services/app_audio_player_service.dart';
 import '../../../../../../core/widgets/app_error_view.dart';
 import '../../../../../../core/widgets/app_snack_bar.dart';
 import '../../../../../auth/presentation/bloc/auth_bloc.dart';
@@ -170,6 +173,14 @@ class _FeedScreenState extends State<FeedScreen> {
             final isSamePatient =
                 memoryState is MemoryLoaded &&
                 memoryState.patientId == state.summary.patientId;
+
+            if (!isSamePatient) {
+              // Aktif hasta değiştiğinde önceki hastaya ait çalan sesi ve
+              // saklı pozisyonları temizle.
+              unawaited(
+                getIt<AppAudioPlayerService>().stop(clearSavedPositions: true),
+              );
+            }
 
             context.read<MemoryBloc>().add(
               isSamePatient

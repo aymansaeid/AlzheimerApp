@@ -6,8 +6,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
 import '../../../../core/cache/app_audio_cache_manager.dart';
 import '../../../../core/cache/app_image_cache_manager.dart';
+import '../../../../core/di/injection.dart';
 import '../../../../core/errors/error_handler.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/services/app_audio_player_service.dart';
 import '../../../notifications/data/datasources/notification_remote_data_source.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -215,6 +217,10 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Either<Failure, void>> logout() async {
     try {
       await _safeDeleteToken();
+      // Çıkış yaparken aktif ses oynatımını durdur ve tüm pozisyonları sıfırla.
+      if (getIt.isRegistered<AppAudioPlayerService>()) {
+        await getIt<AppAudioPlayerService>().stop(clearSavedPositions: true);
+      }
       await AppImageCacheManager.clearAll();
       await AppAudioCacheManager.clearAll();
       return const Right(null);

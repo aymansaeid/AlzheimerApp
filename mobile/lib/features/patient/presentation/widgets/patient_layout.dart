@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/di/injection.dart';
+import 'package:mobile/core/services/app_audio_player_service.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_state.dart';
 import 'package:mobile/features/medication/domain/usecases/get_medicines_usecase.dart';
@@ -35,6 +36,18 @@ class _PatientLayoutState extends State<PatientLayout>
       _handleNotificationTap,
     );
     _syncMedicationAlarms(force: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant PatientLayout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldIndex = oldWidget.navigationShell.currentIndex;
+    final newIndex = widget.navigationShell.currentIndex;
+    if (oldIndex != newIndex) {
+      // IndexedStack sekme değişiminde çalan ses kaydının diğer sekmelerde
+      // devam etmemesi için anında duraklat.
+      unawaited(getIt<AppAudioPlayerService>().pause());
+    }
   }
 
   @override

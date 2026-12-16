@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/di/injection.dart';
 import 'package:mobile/core/router/app_router.dart';
+import 'package:mobile/core/services/app_audio_player_service.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_state.dart';
 import 'package:mobile/features/care_network/presentation/bloc/care_network_bloc.dart';
@@ -209,6 +210,10 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
     final oldIndex = oldWidget.navigationShell.currentIndex;
     final newIndex = widget.navigationShell.currentIndex;
     if (oldIndex == newIndex) return;
+
+    // IndexedStack sekme değişiminde widget'lar dispose olmadığı için
+    // başka bir sekmeye geçildiğinde çalan sesi anında duraklat.
+    unawaited(getIt<AppAudioPlayerService>().pause());
 
     final dashBloc = context.read<DashboardBloc>();
     if (oldIndex == 0 && newIndex != 0) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,6 +88,10 @@ class _RecordAudioViewState extends State<_RecordAudioView>
   Future<void> _submitAudio(BuildContext context, String audioPath) async {
     if (_isPreparingSubmit) return;
 
+    // Paylaşım/yükleme başlarken önizleme sesi çalıyorsa anında duraklat.
+    await context.read<RecordAudioCubit>().pausePreview();
+    if (!context.mounted) return;
+
     await RecordAudioSubmitter.submit(
       context: context,
       audioPath: audioPath,
@@ -101,6 +107,8 @@ class _RecordAudioViewState extends State<_RecordAudioView>
     return BlocListener<MemoryBloc, MemoryState>(
       listener: (context, memoryState) {
         if (memoryState is MemoryOperationSuccess) {
+          // Başarıyla yüklenen geçici .m4a kayıt dosyasını diskten temizle.
+          unawaited(context.read<RecordAudioCubit>().cleanupUploadedFile());
           AppSnackBar.showSuccess(context, memoryState.message);
           context.pop(true);
         } else if (memoryState is MemoryError) {
@@ -138,7 +146,7 @@ class _RecordAudioViewState extends State<_RecordAudioView>
           return PopScope(
             canPop: !isSubmitting,
             onPopInvokedWithResult: (didPop, result) async {
-              if (!didPop) return;
+              if (!didPop || result == true) return;
               if (cubit.state.step == RecordStep.recording ||
                   cubit.state.step == RecordStep.paused ||
                   cubit.state.step == RecordStep.review) {

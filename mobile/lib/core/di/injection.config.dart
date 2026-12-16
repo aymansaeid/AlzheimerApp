@@ -246,8 +246,8 @@ import '../network/dio_client.dart' as _i667;
 import '../network/interceptors/auth_interceptor.dart' as _i745;
 import '../network/interceptors/connectivity_interceptor.dart' as _i693;
 import '../network/interceptors/logging_interceptor.dart' as _i344;
+import '../services/app_audio_player_service.dart' as _i737;
 import '../services/audio_record_service.dart' as _i492;
-import '../services/feed_audio_coordinator.dart' as _i750;
 import '../services/media_service.dart' as _i586;
 import '../services/permission_service.dart' as _i165;
 import '../theme/theme_cubit.dart' as _i611;
@@ -284,8 +284,9 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i491.ConnectivityService(),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i750.FeedAudioCoordinator>(
-      () => _i750.FeedAudioCoordinator(),
+    gh.lazySingleton<_i737.AppAudioPlayerService>(
+      () => _i737.AppAudioPlayerService(),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i960.LocationPermissionService>(
       () => _i960.LocationPermissionService(),
@@ -319,9 +320,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i964.MedicineRemoteDataSource>(
       () => _i964.MedicineRemoteDataSourceImpl(gh<_i361.Dio>()),
-    );
-    gh.lazySingleton<_i492.AudioRecordService>(
-      () => _i492.AudioRecordServiceImpl(),
     );
     gh.lazySingleton<_i736.ThemeLocalDataSource>(
       () => _i736.ThemeLocalDataSourceImpl(gh<_i460.SharedPreferences>()),
@@ -380,12 +378,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i326.LocationRepository>(
       () => _i856.LocationRepositoryImpl(
         remoteDataSource: gh<_i60.LocationRemoteDataSource>(),
-      ),
-    );
-    gh.factory<_i784.RecordAudioCubit>(
-      () => _i784.RecordAudioCubit(
-        gh<_i492.AudioRecordService>(),
-        gh<_i165.PermissionService>(),
       ),
     );
     gh.lazySingleton<_i611.ThemeCubit>(
@@ -447,6 +439,9 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i1068.NotificationRepository>(),
       ),
     );
+    gh.lazySingleton<_i492.AudioRecordService>(
+      () => _i492.AudioRecordServiceImpl(gh<_i737.AppAudioPlayerService>()),
+    );
     gh.lazySingleton<_i1019.FollowerRepository>(
       () => _i813.FollowerRepositoryImpl(
         gh<_i237.FollowerRemoteDataSource>(),
@@ -459,6 +454,13 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i745.AuthInterceptor>(),
         gh<_i693.ConnectivityInterceptor>(),
         gh<_i344.LoggingInterceptor>(),
+      ),
+    );
+    gh.factory<_i784.RecordAudioCubit>(
+      () => _i784.RecordAudioCubit(
+        gh<_i492.AudioRecordService>(),
+        gh<_i737.AppAudioPlayerService>(),
+        gh<_i165.PermissionService>(),
       ),
     );
     gh.lazySingleton<_i417.GenerateInviteUseCase>(
@@ -661,6 +663,7 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i308.DeleteMemoryUseCase>(),
         gh<_i506.CreateMemoryUseCase>(),
         gh<_i418.UpdateMemoryUseCase>(),
+        gh<_i737.AppAudioPlayerService>(),
       ),
     );
     gh.lazySingleton<_i671.AddMedicineUseCase>(
