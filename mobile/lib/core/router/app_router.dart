@@ -13,6 +13,7 @@ import '../../features/auth/presentation/pages/splash_screen.dart';
 import '../../features/profile/presentation/pages/profile_screen.dart';
 import '../../features/caregiver/presentation/pages/caregiver_dashboard_screen.dart';
 import '../../features/caregiver/presentation/widgets/caregiver_layout.dart';
+import '../../features/patient/presentation/bloc/patient_dashboard_bloc.dart';
 import '../../features/patient/presentation/pages/patient_dashboard_screen.dart';
 import '../../features/patient/presentation/widgets/patient_layout.dart';
 import '../../features/care_network/presentation/pages/care_network_screen.dart';
@@ -251,6 +252,11 @@ final appRouter = GoRouter(
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) => MultiBlocProvider(
         providers: [
+          BlocProvider(
+            create: (_) =>
+                getIt<PatientDashboardBloc>()
+                  ..add(const LoadPatientDashboardEvent()),
+          ),
           BlocProvider(create: (_) => getIt<MedicineBloc>()),
           BlocProvider(create: (_) => getIt<MemoryBloc>()),
         ],

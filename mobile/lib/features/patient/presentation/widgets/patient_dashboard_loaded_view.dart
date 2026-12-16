@@ -13,7 +13,7 @@ import 'patient_loved_ones_section.dart';
 import 'patient_medications_section.dart';
 import 'slide_to_sos_button.dart';
 
-class PatientDashboardLoadedView extends StatelessWidget {
+class PatientDashboardLoadedView extends StatefulWidget {
   final PatientDashboardLoaded state;
 
   const PatientDashboardLoadedView({
@@ -22,7 +22,47 @@ class PatientDashboardLoadedView extends StatelessWidget {
   });
 
   @override
+  State<PatientDashboardLoadedView> createState() =>
+      _PatientDashboardLoadedViewState();
+}
+
+class _PatientDashboardLoadedViewState
+    extends State<PatientDashboardLoadedView> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void didUpdateWidget(covariant PatientDashboardLoadedView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.state.isSendingSos && widget.state.isSendingSos) {
+      _scrollToTop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToTop() {
+    if (!mounted ||
+        !_scrollController.hasClients ||
+        _scrollController.offset <= 0) {
+      return;
+    }
+
+    unawaited(
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final state = widget.state;
     final dashboard = state.dashboardData;
 
     return RefreshIndicator(
@@ -43,6 +83,7 @@ class PatientDashboardLoadedView extends StatelessWidget {
         body: LayoutBuilder(
           builder: (context, constraints) {
             return TabScrollToTopListener(
+              controller: _scrollController,
               builder: (context, scrollController) => SingleChildScrollView(
                 controller: scrollController,
                 physics: state.isSendingSos

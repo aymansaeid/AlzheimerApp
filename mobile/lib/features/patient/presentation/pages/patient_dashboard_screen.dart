@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../../core/di/injection.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../bloc/patient_dashboard_bloc.dart';
@@ -11,11 +10,7 @@ class PatientDashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) =>
-          getIt<PatientDashboardBloc>()..add(const LoadPatientDashboardEvent()),
-      child: const PatientDashboardView(),
-    );
+    return const PatientDashboardView();
   }
 }
 

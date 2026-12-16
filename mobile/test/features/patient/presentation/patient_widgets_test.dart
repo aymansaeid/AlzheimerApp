@@ -2,9 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/utils/phone_launcher.dart';
+import 'package:mobile/core/widgets/app_bottom_nav_bar.dart';
 import 'package:mobile/core/widgets/section_title.dart';
 import 'package:mobile/features/patient/domain/entities/loved_one.dart';
+import 'package:mobile/features/patient/domain/entities/patient_dashboard.dart';
+import 'package:mobile/features/patient/presentation/bloc/patient_dashboard_bloc.dart';
 import 'package:mobile/features/patient/presentation/widgets/loved_ones_grid.dart';
+import 'package:mobile/features/patient/presentation/widgets/patient_dashboard_loaded_view.dart';
 import 'package:mobile/features/patient/presentation/widgets/patient_medication_card.dart';
 
 void main() {
@@ -144,5 +148,82 @@ void main() {
     await tester.tap(find.text('İptal'));
     await tester.pumpAndSettle();
     expect(find.text('Ahmet Yılmaz aransın mı?'), findsNothing);
+  });
+
+  testWidgets('PatientDashboardLoadedView scrolls to top when isSendingSos becomes true', (
+    tester,
+  ) async {
+    final lovedOnes = List.generate(
+      6,
+      (i) => LovedOne(
+        followerId: 'f$i',
+        fullName: 'Yakın $i',
+        relationshipType: 'Aile',
+        phone: '0555123456$i',
+        isPrimary: i == 0,
+        joinedAt: '2026-12-01T10:00:00Z',
+      ),
+    );
+    final dashboard = PatientDashboard(
+      patientName: 'Ayşe Demir',
+      todayMedicines: const [],
+      lovedOnes: lovedOnes,
+    );
+
+    Widget buildView(bool isSendingSos) {
+      return MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: PatientDashboardLoadedView(
+          state: PatientDashboardLoaded(
+            dashboard,
+            isSendingSos: isSendingSos,
+          ),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(buildView(false));
+    await tester.pumpAndSettle();
+
+    final scrollFinder = find.byType(SingleChildScrollView);
+    await tester.drag(scrollFinder, const Offset(0, -300));
+    await tester.pumpAndSettle();
+
+    final controller =
+        tester.widget<SingleChildScrollView>(scrollFinder).controller!;
+    expect(controller.offset, greaterThan(0));
+
+    await tester.pumpWidget(buildView(true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(controller.offset, 0);
+  });
+
+  testWidgets('AppBottomNavBar blocks tab taps when isEnabled is false', (
+    tester,
+  ) async {
+    int? tappedIndex;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          bottomNavigationBar: AppBottomNavBar(
+            currentIndex: 0,
+            isEnabled: false,
+            items: const [
+              AppNavItem(icon: Icons.home_rounded, label: 'Ana Sayfa'),
+              AppNavItem(icon: Icons.medication_rounded, label: 'İlaçlarım'),
+            ],
+            onTap: (index) => tappedIndex = index,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('İlaçlarım'), warnIfMissed: false);
+    await tester.pump();
+    expect(tappedIndex, isNull);
   });
 }

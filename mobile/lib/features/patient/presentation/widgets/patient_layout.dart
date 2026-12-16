@@ -12,6 +12,7 @@ import 'package:mobile/features/medication/presentation/bloc/medicine_bloc.dart'
 import 'package:mobile/features/medication/presentation/bloc/medicine_event.dart';
 import 'package:mobile/features/notifications/domain/entities/notification_payload.dart';
 import 'package:mobile/features/notifications/service/notification_service.dart';
+import 'package:mobile/features/patient/presentation/bloc/patient_dashboard_bloc.dart';
 import '../../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../../core/widgets/tab_scroll_to_top_scope.dart';
 
@@ -105,6 +106,12 @@ class _PatientLayoutState extends State<PatientLayout>
           bloc.state is AuthAuthenticated &&
           (bloc.state as AuthAuthenticated).isLoggingOut,
     );
+    final isSendingSos = context.select<PatientDashboardBloc, bool>(
+      (bloc) =>
+          bloc.state is PatientDashboardLoaded &&
+          (bloc.state as PatientDashboardLoaded).isSendingSos,
+    );
+    final isNavEnabled = !isLoggingOut && !isSendingSos;
 
     return Scaffold(
       body: TabScrollToTopScope(
@@ -113,7 +120,7 @@ class _PatientLayoutState extends State<PatientLayout>
       ), // go_router arka planda IndexedStack'i kendi yönetir
       bottomNavigationBar: AppBottomNavBar(
         currentIndex: widget.navigationShell.currentIndex,
-        isEnabled: !isLoggingOut,
+        isEnabled: isNavEnabled,
         items: const [
           AppNavItem(icon: Icons.home_rounded, label: 'Ana Sayfa'),
           AppNavItem(icon: Icons.medication_rounded, label: 'İlaçlarım'),
@@ -121,7 +128,7 @@ class _PatientLayoutState extends State<PatientLayout>
           AppNavItem(icon: Icons.person, label: 'Profil'),
         ],
         onTap: (index) {
-          if (isLoggingOut) return;
+          if (!isNavEnabled) return;
           // Path'leri bilmemize gerek yok, go_router index'e göre Branch'e (dallanmaya) gider.
           // initialLocation parametresi ile o sekmeye tıklandığında sekmenin ilk haline sıfırlanmasını tetikleriz.
           final wasAlreadyOnTab = index == widget.navigationShell.currentIndex;
