@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/tab_scroll_to_top_scope.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../medication/domain/usecases/get_medicines_usecase.dart';
@@ -41,40 +42,43 @@ class PatientDashboardLoadedView extends StatelessWidget {
       child: Scaffold(
         body: LayoutBuilder(
           builder: (context, constraints) {
-            return SingleChildScrollView(
-              physics: state.isSendingSos
-                  ? const NeverScrollableScrollPhysics()
-                  : const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 8),
-                  PatientDashboardHeader(
-                    patientName: dashboard.patientName,
-                    profilePhotoUrl: dashboard.profilePhotoUrl,
-                  ),
-                  const SizedBox(height: 20),
-                  SlideToSosButton(
-                    isSendingSos: state.isSendingSos,
-                    onTriggered: () {
-                      context.read<PatientDashboardBloc>().add(
-                        const TriggerEmergencySosEvent(),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  PatientMedicationsSection(
-                    todayMedicines: dashboard.todayMedicines,
-                    isSendingSos: state.isSendingSos,
-                  ),
-                  const SizedBox(height: 20),
-                  PatientLovedOnesSection(
-                    lovedOnes: dashboard.lovedOnes,
-                    constraints: constraints,
-                    isSendingSos: state.isSendingSos,
-                  ),
-                ],
+            return TabScrollToTopListener(
+              builder: (context, scrollController) => SingleChildScrollView(
+                controller: scrollController,
+                physics: state.isSendingSos
+                    ? const NeverScrollableScrollPhysics()
+                    : const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 8),
+                    PatientDashboardHeader(
+                      patientName: dashboard.patientName,
+                      profilePhotoUrl: dashboard.profilePhotoUrl,
+                    ),
+                    const SizedBox(height: 20),
+                    SlideToSosButton(
+                      isSendingSos: state.isSendingSos,
+                      onTriggered: () {
+                        context.read<PatientDashboardBloc>().add(
+                          const TriggerEmergencySosEvent(),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    PatientMedicationsSection(
+                      todayMedicines: dashboard.todayMedicines,
+                      isSendingSos: state.isSendingSos,
+                    ),
+                    const SizedBox(height: 20),
+                    PatientLovedOnesSection(
+                      lovedOnes: dashboard.lovedOnes,
+                      constraints: constraints,
+                      isSendingSos: state.isSendingSos,
+                    ),
+                  ],
+                ),
               ),
             );
           },

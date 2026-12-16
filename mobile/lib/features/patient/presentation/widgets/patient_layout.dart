@@ -13,6 +13,7 @@ import 'package:mobile/features/medication/presentation/bloc/medicine_event.dart
 import 'package:mobile/features/notifications/domain/entities/notification_payload.dart';
 import 'package:mobile/features/notifications/service/notification_service.dart';
 import '../../../../core/widgets/app_bottom_nav_bar.dart';
+import '../../../../core/widgets/tab_scroll_to_top_scope.dart';
 
 class PatientLayout extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
@@ -27,6 +28,7 @@ class _PatientLayoutState extends State<PatientLayout>
     with WidgetsBindingObserver {
   StreamSubscription<NotificationPayload>? _tapSubscription;
   DateTime? _lastMedicationSyncAt;
+  final TabScrollToTopNotifier _tabScrollNotifier = TabScrollToTopNotifier();
 
   @override
   void initState() {
@@ -53,6 +55,7 @@ class _PatientLayoutState extends State<PatientLayout>
   @override
   void dispose() {
     _tapSubscription?.cancel();
+    _tabScrollNotifier.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -104,8 +107,10 @@ class _PatientLayoutState extends State<PatientLayout>
     );
 
     return Scaffold(
-      body: widget
-          .navigationShell, // go_router arka planda IndexedStack'i kendi yönetir
+      body: TabScrollToTopScope(
+        notifier: _tabScrollNotifier,
+        child: widget.navigationShell,
+      ), // go_router arka planda IndexedStack'i kendi yönetir
       bottomNavigationBar: AppBottomNavBar(
         currentIndex: widget.navigationShell.currentIndex,
         isEnabled: !isLoggingOut,
@@ -124,6 +129,9 @@ class _PatientLayoutState extends State<PatientLayout>
             index,
             initialLocation: wasAlreadyOnTab,
           );
+          if (wasAlreadyOnTab) {
+            _tabScrollNotifier.notifyTabReselected();
+          }
           if (index == 1 && !wasAlreadyOnTab) {
             final authState = context.read<AuthBloc>().state;
             if (authState is AuthAuthenticated) {

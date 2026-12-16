@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile/core/di/injection.dart';
 import 'package:mobile/core/theme/theme_cubit.dart';
+import 'package:mobile/core/widgets/tab_scroll_to_top_scope.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_event.dart';
 import 'package:mobile/features/auth/presentation/bloc/auth_state.dart';
@@ -83,9 +84,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 builder: (context, profileState) {
                   return AbsorbPointer(
                     absorbing: authState.isLoggingOut,
-                    child: SingleChildScrollView(
+                    child: TabScrollToTopListener(
                       controller: _scrollController,
-                      physics: const AlwaysScrollableScrollPhysics(),
+                      builder: (context, scrollController) =>
+                          SingleChildScrollView(
+                            controller: scrollController,
+                            physics: const AlwaysScrollableScrollPhysics(),
                       child: Column(
                         children: [
                           ProfileHeaderSection(
@@ -119,7 +123,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ],
                       ),
                     ),
-                  );
+                  ),
+                );
                 },
               );
             },

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/widgets/app_error_view.dart';
+import '../../../../core/widgets/tab_scroll_to_top_scope.dart';
 import '../../domain/entities/dashboard_summary.dart';
 import '../../domain/entities/followed_patient.dart';
 import '../../../medication/domain/entities/medicine_log.dart';
@@ -75,8 +76,10 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                   LoadDashboard(_selectedPatientId),
                 );
               },
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
+              child: TabScrollToTopListener(
+                builder: (context, scrollController) => SingleChildScrollView(
+                  controller: scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -144,8 +147,9 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                   ],
                 ),
               ),
-            );
-          },
+            ),
+          );
+        },
         ),
       ),
     );

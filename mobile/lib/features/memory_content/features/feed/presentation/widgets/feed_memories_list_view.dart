@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/widgets/tab_scroll_to_top_scope.dart';
 
 import '../../../../../care_network/domain/entities/care_team_member.dart';
 import '../../../../../care_network/presentation/bloc/care_network_bloc.dart';
@@ -31,12 +32,15 @@ class FeedMemoriesListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 80, top: 4),
-      itemCount: state.memories.length,
-      itemBuilder: (context, index) =>
-          _buildPostCard(context, state.memories[index]),
+    return TabScrollToTopListener(
+      builder: (context, scrollController) => ListView.builder(
+        controller: scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 80, top: 4),
+        itemCount: state.memories.length,
+        itemBuilder: (context, index) =>
+            _buildPostCard(context, state.memories[index]),
+      ),
     );
   }
 

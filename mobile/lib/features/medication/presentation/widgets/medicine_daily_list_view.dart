@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/widgets/tab_scroll_to_top_scope.dart';
 
 import '../../domain/entities/medicine_log.dart';
 import 'medication_card.dart';
@@ -26,18 +27,21 @@ class MedicineDailyListView extends StatelessWidget {
         return a.scheduledAt.toLocal().compareTo(b.scheduledAt.toLocal());
       });
 
-    return ListView.builder(
-      physics: const AlwaysScrollableScrollPhysics(),
-      itemCount: sortedMedicines.length,
-      itemBuilder: (context, index) {
-        final medication = sortedMedicines[index];
-        return MedicationCard(
-          medication: medication,
-          isPatient: !isCaregiver,
-          onTap: () => onMedicationTap(medication),
-          onMarkAsTaken: () => onMarkAsTaken(medication),
-        );
-      },
+    return TabScrollToTopListener(
+      builder: (context, scrollController) => ListView.builder(
+        controller: scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        itemCount: sortedMedicines.length,
+        itemBuilder: (context, index) {
+          final medication = sortedMedicines[index];
+          return MedicationCard(
+            medication: medication,
+            isPatient: !isCaregiver,
+            onTap: () => onMedicationTap(medication),
+            onMarkAsTaken: () => onMarkAsTaken(medication),
+          );
+        },
+      ),
     );
   }
 }

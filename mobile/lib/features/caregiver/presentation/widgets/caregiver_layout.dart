@@ -23,6 +23,7 @@ import 'package:mobile/features/memory_content/features/feed/presentation/bloc/m
 import 'package:mobile/features/notifications/domain/entities/notification_payload.dart';
 import 'package:mobile/features/notifications/service/notification_service.dart';
 import '../../../../core/widgets/app_bottom_nav_bar.dart';
+import '../../../../core/widgets/tab_scroll_to_top_scope.dart';
 
 class CaregiverLayout extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
@@ -37,6 +38,7 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
     with WidgetsBindingObserver {
   StreamSubscription<NotificationPayload>? _tapSubscription;
   StreamSubscription<NotificationPayload>? _careTeamSubscription;
+  final TabScrollToTopNotifier _tabScrollNotifier = TabScrollToTopNotifier();
 
   @override
   void initState() {
@@ -58,6 +60,7 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
     unawaited(getIt<ITrackingRepository>().disconnectRealtime());
     _tapSubscription?.cancel();
     _careTeamSubscription?.cancel();
+    _tabScrollNotifier.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -315,7 +318,10 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
         }
       },
       child: Scaffold(
-        body: widget.navigationShell,
+        body: TabScrollToTopScope(
+          notifier: _tabScrollNotifier,
+          child: widget.navigationShell,
+        ),
         bottomNavigationBar: AppBottomNavBar(
           currentIndex: widget.navigationShell.currentIndex,
           isEnabled: !isLoggingOut,
@@ -335,6 +341,9 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
               index,
               initialLocation: wasAlreadyOnTab,
             );
+            if (wasAlreadyOnTab) {
+              _tabScrollNotifier.notifyTabReselected();
+            }
 
             if (index == 0) {
               context.read<DashboardBloc>().add(
@@ -358,7 +367,7 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
               }
             } else if (index == 3) {
               _refreshMemoriesIfStale();
-            } else if (index == 4) {
+            } else if (index == 4 && !wasAlreadyOnTab) {
               final authState = context.read<AuthBloc>().state;
               final currentUserId = authState is AuthAuthenticated
                   ? authState.user.id
