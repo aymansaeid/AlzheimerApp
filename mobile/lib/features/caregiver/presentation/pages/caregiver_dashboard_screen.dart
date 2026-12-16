@@ -70,6 +70,9 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
               patients = state.patients;
             }
 
+            final bool showSkeleton =
+                state is DashboardLoading && activeSummary == null;
+
             return RefreshIndicator(
               onRefresh: () async {
                 context.read<DashboardBloc>().add(
@@ -80,76 +83,78 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                 builder: (context, scrollController) => SingleChildScrollView(
                   controller: scrollController,
                   physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 8),
-                    DashboardHeader(
-                      unreadAlertCount: state is DashboardLoaded
-                          ? state.summary.unreadAlertCount
-                          : 0,
-                      onNotificationsTap: () =>
-                          _openNotifications(context, state),
-                    ),
-                    const SizedBox(height: 16),
-
-                    if (patients != null && patients.length > 1) ...[
-                      PatientSelector(
-                        patients: patients,
-                        selectedPatientId:
-                            activePatientId ?? patients.first.patientId,
-                        onPatientSelected: (patientId) {
-                          final String currentActive =
-                              activePatientId ?? patients!.first.patientId;
-                          if (currentActive == patientId) return;
-
-                          setState(() {
-                            _selectedPatientId = patientId;
-                          });
-                          context.read<DashboardBloc>().add(
-                            SelectPatient(patientId),
-                          );
-                        },
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 8),
+                      DashboardHeader(
+                        unreadAlertCount: state is DashboardLoaded
+                            ? state.summary.unreadAlertCount
+                            : 0,
+                        onNotificationsTap: () =>
+                            _openNotifications(context, state),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
+
+                      if (!showSkeleton &&
+                          patients != null &&
+                          patients.length > 1) ...[
+                        PatientSelector(
+                          patients: patients,
+                          selectedPatientId:
+                              activePatientId ?? patients.first.patientId,
+                          onPatientSelected: (patientId) {
+                            final String currentActive =
+                                activePatientId ?? patients!.first.patientId;
+                            if (currentActive == patientId) return;
+
+                            setState(() {
+                              _selectedPatientId = patientId;
+                            });
+                            context.read<DashboardBloc>().add(
+                              SelectPatient(patientId),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+
+                      if (isSwitchingPatient) const PatientSwitchingIndicator(),
+
+                      if (showSkeleton)
+                        const DashboardSkeleton()
+                      else if (state is DashboardNoPatients ||
+                          state is DashboardEmptyPatients)
+                        DashboardNoPatientsCard(
+                          onAddPatientTap: () => context.go('/caregiver_setup'),
+                        )
+                      else if (activeSummary != null)
+                        DashboardContentView(
+                          summary: activeSummary,
+                          patients: patients ?? const [],
+                          isSwitchingPatient: isSwitchingPatient,
+                          onAlertTap: () => _openNotifications(context, state),
+                          onSafetyCardTap: (patientId) =>
+                              _openMapTab(context, patientId),
+                          onViewAllMedsTap: (patientId) =>
+                              _openMedicationsTab(context, patientId),
+                          onMedicationTap: (patientId, med) =>
+                              _openMedicationDetail(
+                                context,
+                                patientId,
+                                isCurrentAdmin,
+                                med,
+                              ),
+                        )
+                      else if (state is DashboardError)
+                        _buildErrorView(state.message),
                     ],
-
-                    if (isSwitchingPatient) const PatientSwitchingIndicator(),
-
-                    if (state is DashboardLoading && activeSummary == null)
-                      const DashboardSkeleton()
-                    else if (state is DashboardNoPatients ||
-                        state is DashboardEmptyPatients)
-                      DashboardNoPatientsCard(
-                        onAddPatientTap: () => context.go('/caregiver_setup'),
-                      )
-                    else if (activeSummary != null)
-                      DashboardContentView(
-                        summary: activeSummary,
-                        patients: patients ?? const [],
-                        isSwitchingPatient: isSwitchingPatient,
-                        onAlertTap: () => _openNotifications(context, state),
-                        onSafetyCardTap: (patientId) =>
-                            _openMapTab(context, patientId),
-                        onViewAllMedsTap: (patientId) =>
-                            _openMedicationsTab(context, patientId),
-                        onMedicationTap: (patientId, med) =>
-                            _openMedicationDetail(
-                              context,
-                              patientId,
-                              isCurrentAdmin,
-                              med,
-                            ),
-                      )
-                    else if (state is DashboardError)
-                      _buildErrorView(state.message),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
         ),
       ),
     );
