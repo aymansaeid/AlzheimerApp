@@ -202,7 +202,7 @@ class NotificationPayload extends Equatable {
     return base;
   }
 
-  String? resolveRouteForRole(String role) {
+  String? resolveRouteForRole(String role, {DateTime? now}) {
     if (role == 'caregiver') {
       return switch (actionType) {
         NotificationActionType.safeZoneExit ||
@@ -214,9 +214,7 @@ class NotificationPayload extends Equatable {
               ? '/caregiver/map?patientId=${Uri.encodeQueryComponent(patientId!)}'
               : '/caregiver/map',
         NotificationActionType.medicationMissed =>
-          patientId != null
-              ? '/caregiver/medications?patientId=${Uri.encodeQueryComponent(patientId!)}'
-              : '/caregiver/medications',
+          _resolveCaregiverMissedMedicationRoute(now: now),
         NotificationActionType.roleUpdated ||
         NotificationActionType.careTeamJoined => '/caregiver/network',
         NotificationActionType.careTeamRemoved ||
@@ -234,6 +232,55 @@ class NotificationPayload extends Equatable {
     }
 
     return null;
+  }
+
+  /// `MEDICATION_MISSED` push bildiriminde `medicineLogId` ve `patientId`
+  /// mevcutsa doğrudan ilgili dozun detay sayfasına yönlendirir.
+  ///
+  /// Payload tarih içermediği için `scheduledTime` (`HH:mm`) ile mevcut saat
+  /// karşılaştırılır: doz saati şu andan büyükse (ör. 23:00 dozu için ertesi
+  /// gün 00:00'da tıklanması) bir önceki gün seçilir. Detay ekranı yine de
+  /// `fallbackPrevDay=true` ile bir gün öncesini kontrol edip bulamazsa ilaçlar
+  /// listesine düşer.
+  String _resolveCaregiverMissedMedicationRoute({DateTime? now}) {
+    if (medicineLogId != null &&
+        medicineLogId!.isNotEmpty &&
+        patientId != null &&
+        patientId!.isNotEmpty) {
+      final referenceNow = (now ?? DateTime.now()).toLocal();
+      final targetDate = _estimateMissedDoseDate(referenceNow);
+      final dateParam =
+          '${targetDate.year}-${targetDate.month.toString().padLeft(2, '0')}-${targetDate.day.toString().padLeft(2, '0')}';
+
+      return '/caregiver/notifications/medication-detail/'
+          '${Uri.encodeComponent(medicineLogId!)}'
+          '?patientId=${Uri.encodeQueryComponent(patientId!)}'
+          '&date=$dateParam'
+          '&fallbackPrevDay=true';
+    }
+
+    return patientId != null
+        ? '/caregiver/medications?patientId=${Uri.encodeQueryComponent(patientId!)}'
+        : '/caregiver/medications';
+  }
+
+  DateTime _estimateMissedDoseDate(DateTime referenceNow) {
+    final timeStr = scheduledTime?.trim();
+    if (timeStr != null && timeStr.isNotEmpty) {
+      final match = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(timeStr);
+      if (match != null) {
+        final hour = int.tryParse(match.group(1)!);
+        final minute = int.tryParse(match.group(2)!);
+        if (hour != null && minute != null) {
+          final scheduledMinutes = hour * 60 + minute;
+          final nowMinutes = referenceNow.hour * 60 + referenceNow.minute;
+          if (scheduledMinutes > nowMinutes) {
+            return referenceNow.subtract(const Duration(days: 1));
+          }
+        }
+      }
+    }
+    return referenceNow;
   }
 
   @override

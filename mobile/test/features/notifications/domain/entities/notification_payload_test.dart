@@ -123,7 +123,37 @@ void main() {
       expect(missed.actionType, NotificationActionType.medicationMissed);
       expect(missed.isAlertCenterEvent, isTrue);
       expect(
-        missed.resolveRouteForRole('caregiver'),
+        missed.resolveRouteForRole(
+          'caregiver',
+          now: DateTime(2026, 12, 16, 10, 0),
+        ),
+        '/caregiver/notifications/medication-detail/log1'
+        '?patientId=p1&date=2026-12-16&fallbackPrevDay=true',
+      );
+
+      final missedMidnight = NotificationPayload.fromMap({
+        'type': 'MEDICATION_MISSED',
+        'patientId': 'p1',
+        'medicineLogId': 'log2',
+        'medicineName': 'İlaç 2',
+        'scheduledTime': '23:00',
+      });
+      expect(
+        missedMidnight.resolveRouteForRole(
+          'caregiver',
+          now: DateTime(2026, 12, 16, 0, 5),
+        ),
+        '/caregiver/notifications/medication-detail/log2'
+        '?patientId=p1&date=2026-12-15&fallbackPrevDay=true',
+      );
+
+      final missedWithoutLogId = NotificationPayload.fromMap({
+        'type': 'MEDICATION_MISSED',
+        'patientId': 'p1',
+        'medicineName': 'Aspirin',
+      });
+      expect(
+        missedWithoutLogId.resolveRouteForRole('caregiver'),
         '/caregiver/medications?patientId=p1',
       );
 

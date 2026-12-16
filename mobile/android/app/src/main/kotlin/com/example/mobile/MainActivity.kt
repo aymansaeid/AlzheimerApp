@@ -1,4 +1,4 @@
-package com.example.mobile
+package com.ekrembas.alzcare
 
 import io.flutter.embedding.android.FlutterActivity
 

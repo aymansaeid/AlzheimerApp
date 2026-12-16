@@ -25,6 +25,7 @@ class MedicineDetailScreen extends StatefulWidget {
   final bool? isPrimaryAdminOverride;
   final String? patientIdOverride;
   final bool useRootFormRoute;
+  final bool fallbackPrevDay;
 
   const MedicineDetailScreen({
     super.key,
@@ -33,6 +34,7 @@ class MedicineDetailScreen extends StatefulWidget {
     this.isPrimaryAdminOverride,
     this.patientIdOverride,
     this.useRootFormRoute = false,
+    this.fallbackPrevDay = false,
   });
 
   @override
@@ -41,6 +43,8 @@ class MedicineDetailScreen extends StatefulWidget {
 
 class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
   Medicine? _medicine;
+  bool _didTryPreviousDayFallback = false;
+  bool _didRedirectToListFallback = false;
 
   @override
   void initState() {
@@ -104,6 +108,46 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                   _medicine = state.medicine;
                 });
               } else if (state is MedicineLoaded) {
+                final hasMatchedLog = state.medicines.any(
+                  (m) => m.id == widget.medicationId,
+                );
+
+                // Push bildiriminden açılışta tahmin edilen günde log bulunamazsa
+                // (ör. ertesi gün aynı saatten sonra tıklandıysa) bir önceki günü
+                // kontrol et; orada da yoksa güvenli olarak ilaç listesine düş.
+                if (widget.fallbackPrevDay &&
+                    widget.initialMedicationLog == null &&
+                    !hasMatchedLog) {
+                  if (!_didTryPreviousDayFallback) {
+                    _didTryPreviousDayFallback = true;
+                    final patientId =
+                        widget.patientIdOverride ?? state.patientId ?? '';
+                    if (patientId.isNotEmpty) {
+                      context.read<MedicineBloc>().add(
+                        LoadDailyMedicinesEvent(
+                          patientId,
+                          state.selectedDate.subtract(const Duration(days: 1)),
+                          loadMedicinesList: true,
+                        ),
+                      );
+                      return;
+                    }
+                  }
+                  if (!_didRedirectToListFallback) {
+                    _didRedirectToListFallback = true;
+                    final patientId =
+                        widget.patientIdOverride ?? state.patientId;
+                    context.goNamed(
+                      'caregiver_medications',
+                      queryParameters: {
+                        if (patientId != null && patientId.isNotEmpty)
+                          'patientId': patientId,
+                      },
+                    );
+                    return;
+                  }
+                }
+
                 try {
                   final log = state.medicines.firstWhere(
                     (m) => m.id == widget.medicationId,
@@ -164,7 +208,8 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
               medication ??= widget.initialMedicationLog;
 
               if (medication == null) {
-                if (state is MedicineLoading) {
+                if (state is MedicineLoading ||
+                    (widget.fallbackPrevDay && !_didRedirectToListFallback)) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (state is MedicineLoaded || state is MedicineDetailsLoaded) {

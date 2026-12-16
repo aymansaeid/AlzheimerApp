@@ -224,7 +224,7 @@ class TrackerFlutterMap extends StatelessWidget {
         ExpandablePatientMarker.markerHeight(patient),
       ),
       alignment: Alignment.bottomCenter,
-      rotate: true,
+      rotate: false,
       child: RepaintBoundary(
         child: ValueListenableBuilder<double>(
           valueListenable: mapZoomNotifier,

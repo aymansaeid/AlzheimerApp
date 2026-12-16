@@ -171,8 +171,15 @@ final appRouter = GoRouter(
       builder: (context, state) {
         final id = state.pathParameters['id']!;
         final patientId = state.uri.queryParameters['patientId'] ?? '';
-        final isPrimaryAdmin =
-            state.uri.queryParameters['isPrimaryAdmin'] == 'true';
+        // Push bildiriminden açıldığında query parametresi gelmeyebilir;
+        // null bırakılarak DashboardBloc üzerinden yetki okunmasına izin verilir.
+        final isPrimaryAdmin = state.uri.queryParameters.containsKey(
+          'isPrimaryAdmin',
+        )
+            ? state.uri.queryParameters['isPrimaryAdmin'] == 'true'
+            : null;
+        final fallbackPrevDay =
+            state.uri.queryParameters['fallbackPrevDay'] == 'true';
         final dateStr = state.uri.queryParameters['date'];
         final initialLog = state.extra is MedicineLog
             ? state.extra as MedicineLog
@@ -197,6 +204,7 @@ final appRouter = GoRouter(
             isPrimaryAdminOverride: isPrimaryAdmin,
             patientIdOverride: patientId,
             useRootFormRoute: true,
+            fallbackPrevDay: fallbackPrevDay,
           ),
         );
       },
