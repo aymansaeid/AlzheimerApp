@@ -1,4 +1,4 @@
-import 'package:dartz/dartz.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import '../../../../core/errors/failures.dart';
 import '../repositories/alert_repository.dart';
@@ -9,7 +9,7 @@ class DeleteAlert {
 
   DeleteAlert(this.repository);
 
-  Future<Either<Failure, Unit>> call(String alertId) {
+  Future<Either<Failure, void>> call(String alertId) {
     return repository.deleteAlert(alertId);
   }
 }

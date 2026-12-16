@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:dartz/dartz.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/errors/failures.dart';
 import 'package:mobile/features/care_network/domain/repositories/care_network_repository.dart';

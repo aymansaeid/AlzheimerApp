@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dartz/dartz.dart' as dartz;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mobile/core/errors/failures.dart';
@@ -81,15 +80,15 @@ class _FakeLogoutUseCase implements LogoutUseCase {
 }
 
 class _FakeGetFollowedPatients implements GetFollowedPatients {
-  final List<dartz.Either<Failure, List<FollowedPatient>>> responses;
+  final List<Either<Failure, List<FollowedPatient>>> responses;
   int calls = 0;
 
   _FakeGetFollowedPatients({
-    this.responses = const [dartz.Right([])],
+    this.responses = const [Right([])],
   });
 
   @override
-  Future<dartz.Either<Failure, List<FollowedPatient>>> call() async {
+  Future<Either<Failure, List<FollowedPatient>>> call() async {
     final index = calls < responses.length ? calls : responses.length - 1;
     calls++;
     return responses[index];
@@ -184,13 +183,13 @@ void main() {
       final authRepo = _FakeAuthRepository(caregiver);
       final getFollowedPatients = _FakeGetFollowedPatients(
         responses: [
-          const dartz.Left(
+          const Left(
             ServerFailure(
               'Bağlantı zaman aşımına uğradı. Lütfen tekrar deneyin.',
               isConnectionError: true,
             ),
           ),
-          dartz.Right([patient]),
+          Right([patient]),
         ],
       );
 
@@ -243,7 +242,7 @@ void main() {
       final authRepo = _FakeAuthRepository(caregiver);
       final getFollowedPatients = _FakeGetFollowedPatients(
         responses: const [
-          dartz.Left(
+          Left(
             ServerFailure(
               'Sunucu hatası oluştu.',
               statusCode: 500,
@@ -289,7 +288,7 @@ void main() {
       final authRepo = _FakeAuthRepository(caregiver);
       final getFollowedPatients = _FakeGetFollowedPatients(
         responses: const [
-          dartz.Left(UnauthorizedFailure('Yetkisiz erişim.')),
+          Left(UnauthorizedFailure('Yetkisiz erişim.')),
         ],
       );
 
