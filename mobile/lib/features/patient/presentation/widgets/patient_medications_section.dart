@@ -15,7 +15,7 @@ import '../../../medication/presentation/bloc/medicine_state.dart';
 import '../bloc/patient_dashboard_bloc.dart';
 import 'patient_medication_card.dart';
 
-class PatientMedicationsSection extends StatelessWidget {
+class PatientMedicationsSection extends StatefulWidget {
   final List<MedicineLogModel> todayMedicines;
   final bool isSendingSos;
 
@@ -26,18 +26,41 @@ class PatientMedicationsSection extends StatelessWidget {
   });
 
   @override
+  State<PatientMedicationsSection> createState() =>
+      _PatientMedicationsSectionState();
+}
+
+class _PatientMedicationsSectionState extends State<PatientMedicationsSection> {
+  static const int _collapsedMaxCount = 3;
+  bool _isExpanded = false;
+
+  @override
+  void didUpdateWidget(covariant PatientMedicationsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final untakenCount = widget.todayMedicines.where((m) => m.status != 1).length;
+    if (_isExpanded && untakenCount <= _collapsedMaxCount) {
+      _isExpanded = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     // Only show un-taken medicines on the dashboard, sorted by local schedule time.
-    final sortedMedicines = todayMedicines.where((m) => m.status != 1).toList()
-      ..sort(
-        (a, b) => a.scheduledAt.toLocal().compareTo(b.scheduledAt.toLocal()),
-      );
+    final sortedMedicines =
+        widget.todayMedicines.where((m) => m.status != 1).toList()..sort(
+          (a, b) => a.scheduledAt.toLocal().compareTo(b.scheduledAt.toLocal()),
+        );
 
-    final totalCount = todayMedicines.length;
-    final takenCount = todayMedicines.where((m) => m.status == 1).length;
+    final totalCount = widget.todayMedicines.length;
+    final takenCount = widget.todayMedicines.where((m) => m.status == 1).length;
     final allTaken = totalCount > 0 && takenCount >= totalCount;
+    final hasOverflow = sortedMedicines.length > _collapsedMaxCount;
+    final visibleMedicines = hasOverflow && !_isExpanded
+        ? sortedMedicines.take(_collapsedMaxCount).toList()
+        : sortedMedicines;
+    final remainingCount = sortedMedicines.length - _collapsedMaxCount;
     final now = DateTime.now();
 
     return Column(
@@ -55,32 +78,58 @@ class PatientMedicationsSection extends StatelessWidget {
         ),
         if (sortedMedicines.isEmpty)
           EmptyMedicationsCard(hasScheduledToday: totalCount > 0, theme: theme)
-        else
-          ...sortedMedicines.map((medicine) {
-            final scheduledLocal = medicine.scheduledAt.toLocal();
-            return Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: PatientMedicationCard(
-                name: medicine.medicineName,
-                time: DateFormat('HH:mm').format(scheduledLocal),
-                dosage: medicine.dosage,
-                instructions: medicine.instructions,
-                isTaken: medicine.status == 1,
-                isMissed: medicine.status == 2,
-                isFuture: scheduledLocal.isAfter(now),
-                onTap: isSendingSos
+        else ...[
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: Column(
+              children: visibleMedicines.map((medicine) {
+                final scheduledLocal = medicine.scheduledAt.toLocal();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: PatientMedicationCard(
+                    name: medicine.medicineName,
+                    time: DateFormat('HH:mm').format(scheduledLocal),
+                    dosage: medicine.dosage,
+                    instructions: medicine.instructions,
+                    isTaken: medicine.status == 1,
+                    isMissed: medicine.status == 2,
+                    isFuture: scheduledLocal.isAfter(now),
+                    onTap: widget.isSendingSos
+                        ? null
+                        : () => _openMedicationDetail(context, medicine),
+                    onMarkAsTaken: widget.isSendingSos
+                        ? null
+                        : () {
+                            context.read<PatientDashboardBloc>().add(
+                              DashboardMedicineTakenEvent(medicine.id, 1),
+                            );
+                          },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          if (hasOverflow)
+            Center(
+              child: TextButton.icon(
+                onPressed: widget.isSendingSos
                     ? null
-                    : () => _openMedicationDetail(context, medicine),
-                onMarkAsTaken: isSendingSos
-                    ? null
-                    : () {
-                        context.read<PatientDashboardBloc>().add(
-                          DashboardMedicineTakenEvent(medicine.id, 1),
-                        );
-                      },
+                    : () => setState(() => _isExpanded = !_isExpanded),
+                icon: Icon(
+                  _isExpanded
+                      ? Icons.keyboard_arrow_up
+                      : Icons.keyboard_arrow_down,
+                ),
+                label: Text(
+                  _isExpanded
+                      ? 'Daralt'
+                      : 'Devamını göster ($remainingCount)',
+                ),
               ),
-            );
-          }),
+            ),
+        ],
       ],
     );
   }
