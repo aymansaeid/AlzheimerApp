@@ -341,7 +341,7 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
               index,
               initialLocation: wasAlreadyOnTab,
             );
-            if (wasAlreadyOnTab) {
+            if (wasAlreadyOnTab && ModalRoute.of(context)?.isCurrent == true) {
               _tabScrollNotifier.notifyTabReselected();
             }
 

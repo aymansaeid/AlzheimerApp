@@ -129,7 +129,7 @@ class _PatientLayoutState extends State<PatientLayout>
             index,
             initialLocation: wasAlreadyOnTab,
           );
-          if (wasAlreadyOnTab) {
+          if (wasAlreadyOnTab && ModalRoute.of(context)?.isCurrent == true) {
             _tabScrollNotifier.notifyTabReselected();
           }
           if (index == 1 && !wasAlreadyOnTab) {

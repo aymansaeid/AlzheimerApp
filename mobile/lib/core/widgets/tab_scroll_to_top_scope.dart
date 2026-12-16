@@ -84,6 +84,7 @@ class _TabScrollToTopListenerState extends State<TabScrollToTopListener> {
 
   void _handleTabReselected() {
     if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
     final controller = _effectiveController;
     if (!controller.hasClients || controller.offset <= 0) return;
 
