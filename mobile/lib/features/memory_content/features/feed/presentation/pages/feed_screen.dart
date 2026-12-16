@@ -101,6 +101,9 @@ class _FeedScreenState extends State<FeedScreen> {
   }
 
   void _refreshMemories() {
+    // Manuel yenileme veya yeni anı ekleme/güncelleme sonrası aktif sesi durdur
+    // ve tüm ses kartlarının kaldığı pozisyonları 00:00'a sıfırla.
+    unawaited(getIt<AppAudioPlayerService>().stop(clearSavedPositions: true));
     final resolved = _resolveMemoryContext();
     context.read<MemoryBloc>().add(
       RefreshMemories(

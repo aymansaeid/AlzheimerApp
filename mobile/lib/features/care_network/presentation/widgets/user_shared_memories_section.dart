@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/di/injection.dart';
+import '../../../../core/services/app_audio_player_service.dart';
 
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
@@ -155,6 +160,10 @@ class _UserSharedMemoriesSectionState extends State<UserSharedMemoriesSection> {
         extra: memory,
       );
       if (result == true && mounted) {
+        // Anı güncellendikten sonraki yenilemede ses pozisyonlarını sıfırla.
+        unawaited(
+          getIt<AppAudioPlayerService>().stop(clearSavedPositions: true),
+        );
         widget.userMemoryBloc.add(const RefreshMemories(silent: true));
       }
     }

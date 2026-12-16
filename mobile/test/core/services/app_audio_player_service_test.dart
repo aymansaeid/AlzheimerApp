@@ -48,6 +48,13 @@ class _FakeAudioPlayer extends Fake implements AudioPlayer {
   Stream<Duration> get positionStream => _positionController.stream;
 
   @override
+  Stream<Duration> createPositionStream({
+    int steps = 800,
+    Duration minPeriod = const Duration(milliseconds: 200),
+    Duration maxPeriod = const Duration(milliseconds: 200),
+  }) => _positionController.stream;
+
+  @override
   Stream<Duration?> get durationStream => _durationController.stream;
 
   @override
@@ -100,10 +107,18 @@ class _FakeAudioPlayer extends Fake implements AudioPlayer {
     _stateController.add(PlayerState(_playing, _processingState));
   }
 
+  /// Gerçek iOS/Android native oynatıcıların pause anında önceki frame
+  /// zamanına geri dönmesini simüle etmek için opsiyonel değer.
+  Duration? snapBackPositionOnPause;
+
   @override
   Future<void> pause() async {
     pauseCalls++;
     _playing = false;
+    if (snapBackPositionOnPause != null) {
+      _position = snapBackPositionOnPause!;
+      _positionController.add(_position);
+    }
     _stateController.add(PlayerState(_playing, _processingState));
   }
 
@@ -356,6 +371,64 @@ void main() {
         await service.stop(clearSavedPositions: true);
         expect(service.currentTrack.status, AudioPlaybackStatus.idle);
         expect(service.savedPositionFor('mem_b'), Duration.zero);
+      },
+    );
+
+    test(
+      'Duraklatma anında native oynatıcı önceki saniyeye geri düşse bile slider olduğu milisaniyede sabit kalır ve devam ederken geri sıçramaz',
+      () async {
+        final fakePlayer = _FakeAudioPlayer()
+          ..durationToReturn = const Duration(seconds: 3)
+          ..snapBackPositionOnPause = const Duration(seconds: 2);
+        final service = AppAudioPlayerService.forTesting(
+          playerFactory: () => fakePlayer,
+        );
+        addTearDown(service.dispose);
+
+        await service.playOrResume(
+          id: 'short_clip',
+          source: '/tmp/short.m4a',
+          isLocalFile: true,
+        );
+
+        // 3 saniyelik kaydın 2.80 saniyesindeyken duraklat.
+        fakePlayer.emitPosition(const Duration(milliseconds: 2800));
+        await Future<void>.delayed(Duration.zero);
+        expect(service.currentPosition, const Duration(milliseconds: 2800));
+
+        // Pause sırasında native oynatıcı 2.00 saniyesini yayınlasa bile slider 2.80'de sabit kalmalı.
+        await service.pause();
+        await Future<void>.delayed(Duration.zero);
+        expect(service.currentPosition, const Duration(milliseconds: 2800));
+        expect(
+          service.savedPositionFor('short_clip'),
+          const Duration(milliseconds: 2800),
+        );
+
+        // Devam ettirildiğinde native drift (>150ms) telafi edilmeli ve geride kalan event'ler yok sayılmalı.
+        fakePlayer.seekHistory.clear();
+        await service.playOrResume(
+          id: 'short_clip',
+          source: '/tmp/short.m4a',
+          isLocalFile: true,
+        );
+        expect(
+          fakePlayer.seekHistory,
+          contains(const Duration(milliseconds: 2800)),
+        );
+
+        fakePlayer.emitPosition(const Duration(milliseconds: 2100));
+        await Future<void>.delayed(Duration.zero);
+        expect(service.currentPosition, const Duration(milliseconds: 2800));
+
+        // İlerleyen yeni pozisyon normal şekilde yansıtılmalı.
+        fakePlayer.emitPosition(const Duration(milliseconds: 2860));
+        await Future<void>.delayed(Duration.zero);
+        expect(service.currentPosition, const Duration(milliseconds: 2860));
+
+        // Kullanıcının elle geriye sarması (seek) anında çalışmalı.
+        await service.seek('short_clip', const Duration(milliseconds: 500));
+        expect(service.currentPosition, const Duration(milliseconds: 500));
       },
     );
   });

@@ -96,6 +96,12 @@ class AppAudioPlayerService with WidgetsBindingObserver {
   bool _isHandlingCompletion = false;
   bool _disposed = false;
 
+  /// Duraklatma sonrası devam ederken native oynatıcının (AVPlayer/ExoPlayer)
+  /// bir önceki frame zamanını yayınlayarak slider'ı geriye zıplatmasını
+  /// engelleyen taban pozisyon. Elle seek yapıldığında veya native pozisyon
+  /// bu değere ulaştığında temizlenir.
+  Duration? _positionFloorOnResume;
+
   /// Asenkron yükleme yarışlarını (ör. A yüklenirken B'ye basılması veya
   /// sekmeye geçilmesi) iptal etmek için artan istek sayacı.
   int _requestToken = 0;
@@ -188,13 +194,23 @@ class AppAudioPlayerService with WidgetsBindingObserver {
         _player != null) {
       await _ensureAudioSessionActive();
       final total = _player!.duration ?? current.duration;
+      final frozenPosition = _positionNotifier.value;
       if (_player!.processingState == ProcessingState.completed ||
           (total > Duration.zero &&
-              _positionNotifier.value >=
-                  total - const Duration(milliseconds: 50))) {
+              frozenPosition >= total - const Duration(milliseconds: 50))) {
         await _player!.seek(Duration.zero);
         _positionNotifier.value = Duration.zero;
+        _positionFloorOnResume = null;
         _savedPositions.remove(id);
+      } else {
+        // Pause sırasında native oynatıcı önceki frame'e kaydıysa (ör. 2.8s -> 2.0s),
+        // hem sesin tekrar etmemesi hem slider'ın geri düşmemesi için dondurulan
+        // milisaniyeye hizala ve taban korumasını etkinleştir.
+        final nativeDrift = frozenPosition - _player!.position;
+        if (nativeDrift > const Duration(milliseconds: 150)) {
+          await _player!.seek(frozenPosition);
+        }
+        _positionFloorOnResume = frozenPosition;
       }
       _trackNotifier.value = current.copyWith(
         status: AudioPlaybackStatus.playing,
@@ -205,10 +221,10 @@ class AppAudioPlayerService with WidgetsBindingObserver {
     }
 
     // Başka bir kayıt aktifse önce mevcut pozisyonunu koruyarak anında duraklat.
-    if (current.activeId != null && current.activeId != id) {
-      _savePosition(current.activeId!, _positionNotifier.value);
-      await _player?.pause();
-    }
+    // State'i pause() öncesinde loading'e çekerek native pause event'inin eski
+    // kaydın pozisyonunu geriye çekmesini engelle.
+    final previousId = current.activeId;
+    final previousPosition = _positionNotifier.value;
 
     final token = ++_requestToken;
     final resumePosition = _savedPositions[id] ?? Duration.zero;
@@ -217,6 +233,11 @@ class AppAudioPlayerService with WidgetsBindingObserver {
         : (AppAudioCacheManager.getCachedDuration(trimmedSource) ??
               Duration.zero);
 
+    if (previousId != null && previousId != id) {
+      _savePosition(previousId, previousPosition);
+    }
+
+    _positionFloorOnResume = null;
     _positionNotifier.value = resumePosition;
     _trackNotifier.value = AudioPlaybackTrackState(
       activeId: id,
@@ -224,6 +245,11 @@ class AppAudioPlayerService with WidgetsBindingObserver {
       status: AudioPlaybackStatus.loading,
       duration: cachedDuration,
     );
+
+    if (previousId != null && previousId != id) {
+      await _player?.pause();
+      if (_isStaleRequest(token)) return;
+    }
 
     try {
       final player = await _ensurePlayerReady();
@@ -366,18 +392,22 @@ class AppAudioPlayerService with WidgetsBindingObserver {
       return;
     }
 
+    final frozenPosition = _positionNotifier.value;
     if (current.activeId != null) {
-      _savePosition(current.activeId!, _positionNotifier.value);
+      _savePosition(current.activeId!, frozenPosition);
     }
 
-    if (_player != null && _player!.playing) {
-      await _player!.pause();
-    }
-
+    // State'i _player.pause() öncesinde paused yap ki native oynatıcının
+    // duraklatma anında yayınlayacağı önceki frame zamanı slider'ı geri çekmesin.
+    _positionFloorOnResume = null;
     if (current.status == AudioPlaybackStatus.playing) {
       _trackNotifier.value = current.copyWith(
         status: AudioPlaybackStatus.paused,
       );
+    }
+
+    if (_player != null && _player!.playing) {
+      await _player!.pause();
     }
   }
 
@@ -395,6 +425,8 @@ class AppAudioPlayerService with WidgetsBindingObserver {
     if (_disposed) return;
 
     final clamped = position < Duration.zero ? Duration.zero : position;
+    // Kullanıcının elle ileri veya geri sarması her zaman doğrudan uygulanır.
+    _positionFloorOnResume = null;
     _savePosition(id, clamped);
 
     if (_trackNotifier.value.activeId == id && _player != null) {
@@ -423,6 +455,7 @@ class AppAudioPlayerService with WidgetsBindingObserver {
 
     // State'i player.stop() öncesinde sıfırla ki player'dan dönen idle/paused
     // event'i eski activeId için pozisyonu tekrar yazmasın.
+    _positionFloorOnResume = null;
     _positionNotifier.value = Duration.zero;
     _trackNotifier.value = const AudioPlaybackTrackState.idle();
 
@@ -464,7 +497,16 @@ class AppAudioPlayerService with WidgetsBindingObserver {
     _player = player;
 
     _playerStateSub = player.playerStateStream.listen(_handlePlayerState);
-    _positionSub = player.positionStream.listen(_handlePositionUpdate);
+    // ~60 FPS (16ms) akıcı slider hareketi: just_audio bu akışı native kanala
+    // gitmeden saf Dart tarafında hesaplar ve oynatma durduğunda timer'ı
+    // otomatik kapatır (boştayken batarya tüketimi sıfırdır).
+    _positionSub = player
+        .createPositionStream(
+          steps: 1000,
+          minPeriod: const Duration(milliseconds: 16),
+          maxPeriod: const Duration(milliseconds: 16),
+        )
+        .listen(_handlePositionUpdate);
     _durationSub = player.durationStream.listen(_handleDurationUpdate);
 
     return player;
@@ -510,6 +552,7 @@ class AppAudioPlayerService with WidgetsBindingObserver {
       if (_isHandlingCompletion) return;
       _isHandlingCompletion = true;
       final activeId = current.activeId!;
+      _positionFloorOnResume = null;
       _savedPositions.remove(activeId);
       _positionNotifier.value = Duration.zero;
       _trackNotifier.value = current.copyWith(
@@ -520,6 +563,12 @@ class AppAudioPlayerService with WidgetsBindingObserver {
     }
 
     if (current.status == AudioPlaybackStatus.loading) {
+      return;
+    }
+
+    // Play'in hemen ardından Pause çağrıldığında kuyrukta kalmış eski
+    // playing=true event'inin durumu tekrar playing'e çevirmesini engelle.
+    if (state.playing && !(_player?.playing ?? false)) {
       return;
     }
 
@@ -549,9 +598,22 @@ class AppAudioPlayerService with WidgetsBindingObserver {
     if (_disposed) return;
 
     final current = _trackNotifier.value;
+    // Yalnızca aktif olarak oynatılırken gelen pozisyonları yansıt;
+    // paused/loading/idle durumlarında native oynatıcının gecikmeli veya
+    // bir önceki frame'e yuvarlanmış event'leri slider'ı geri çekemesin.
     if (current.activeId == null ||
-        current.status == AudioPlaybackStatus.loading) {
+        current.status != AudioPlaybackStatus.playing) {
       return;
+    }
+
+    // Duraklatma sonrası devam ederken native pozisyon dondurulan değere
+    // yetişene kadar geriye düşen event'leri yok say.
+    final floor = _positionFloorOnResume;
+    if (floor != null) {
+      if (position < floor) {
+        return;
+      }
+      _positionFloorOnResume = null;
     }
 
     final clamped =

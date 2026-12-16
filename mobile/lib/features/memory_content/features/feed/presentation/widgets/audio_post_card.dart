@@ -141,36 +141,17 @@ class _AudioPostCardState extends State<AudioPostCard> {
                     isActive && trackState.status == AudioPlaybackStatus.error;
                 final total = _resolveTotalDuration(trackState, isActive);
 
-                // Yalnızca bu kart aktifse canlı pozisyon akışına bağlan;
-                // pasif kartlar kendi saklı pozisyonunu statik olarak gösterir.
-                if (isActive) {
-                  return ValueListenableBuilder<Duration>(
-                    valueListenable: _audioService.positionListenable,
-                    builder: (context, livePosition, _) {
-                      return _buildControls(
-                        context: context,
-                        position: livePosition,
-                        total: total,
-                        isPlaying: isPlaying,
-                        isLoading: isLoading,
-                        hasError: hasError,
-                        errorMessage: trackState.errorMessage,
-                      );
-                    },
-                  );
-                }
-
-                final savedPosition = _audioService.savedPositionFor(
-                  widget.memory.id,
-                );
+                // Play/Pause butonu yalnızca durum değişiminde çizilir; 60 FPS
+                // pozisyon akışı sadece aktif karttaki slider ve süre metnini
+                // günceller.
                 return _buildControls(
                   context: context,
-                  position: savedPosition,
+                  isActive: isActive,
                   total: total,
-                  isPlaying: false,
-                  isLoading: false,
-                  hasError: false,
-                  errorMessage: null,
+                  isPlaying: isPlaying,
+                  isLoading: isLoading,
+                  hasError: hasError,
+                  errorMessage: hasError ? trackState.errorMessage : null,
                 );
               },
             ),
@@ -182,7 +163,7 @@ class _AudioPostCardState extends State<AudioPostCard> {
 
   Widget _buildControls({
     required BuildContext context,
-    required Duration position,
+    required bool isActive,
     required Duration total,
     required bool isPlaying,
     required bool isLoading,
@@ -192,13 +173,63 @@ class _AudioPostCardState extends State<AudioPostCard> {
     final theme = Theme.of(context);
     final totalMs = total.inMilliseconds.toDouble();
     final maxMs = totalMs > 0 ? totalMs : 1.0;
-    final posMs = position.inMilliseconds.toDouble();
-    final safeCurrent = totalMs > 0 ? posMs.clamp(0.0, maxMs) : 0.0;
-    final current = _isDragging ? _dragValue.clamp(0.0, maxMs) : safeCurrent;
-    final displayedDuration = _isDragging
-        ? Duration(milliseconds: current.toInt())
-        : position;
     final totalLabel = total > Duration.zero ? _formatDuration(total) : '--:--';
+
+    Widget buildSlider(Duration position) {
+      final posMs = position.inMilliseconds.toDouble();
+      final safeCurrent = totalMs > 0 ? posMs.clamp(0.0, maxMs) : 0.0;
+      final current = _isDragging ? _dragValue.clamp(0.0, maxMs) : safeCurrent;
+
+      return Slider(
+        value: current,
+        max: maxMs,
+        onChangeStart: totalMs <= 0
+            ? null
+            : (val) {
+                _wasPlayingBeforeDrag = isPlaying;
+                _isDragging = true;
+                _dragValue = val;
+                if (_wasPlayingBeforeDrag) {
+                  unawaited(_audioService.pauseIfActive(widget.memory.id));
+                }
+                setState(() {});
+              },
+        onChanged: totalMs <= 0
+            ? null
+            : (val) {
+                setState(() => _dragValue = val);
+              },
+        onChangeEnd: totalMs <= 0
+            ? null
+            : (val) async {
+                final target = Duration(milliseconds: val.toInt());
+                await _audioService.seek(widget.memory.id, target);
+                if (mounted) {
+                  setState(() => _isDragging = false);
+                }
+                if (_wasPlayingBeforeDrag && mounted) {
+                  await _audioService.playOrResume(
+                    id: widget.memory.id,
+                    source: widget.memory.fileUrl,
+                  );
+                }
+              },
+      );
+    }
+
+    Widget buildTimestamp(Duration position) {
+      final displayedDuration = _isDragging
+          ? Duration(milliseconds: _dragValue.clamp(0.0, maxMs).toInt())
+          : position;
+      return Text(
+        '${_formatDuration(displayedDuration)} / $totalLabel',
+        style: AppTextStyles.metaCaption(context),
+      );
+    }
+
+    final savedPosition = isActive
+        ? _audioService.currentPosition
+        : _audioService.savedPositionFor(widget.memory.id);
 
     return Column(
       children: [
@@ -240,43 +271,15 @@ class _AudioPostCardState extends State<AudioPostCard> {
                     overlayRadius: 12,
                   ),
                 ),
-                child: Slider(
-                  value: current,
-                  max: maxMs,
-                  onChangeStart: totalMs <= 0
-                      ? null
-                      : (val) {
-                          _wasPlayingBeforeDrag = isPlaying;
-                          _isDragging = true;
-                          _dragValue = val;
-                          if (_wasPlayingBeforeDrag) {
-                            unawaited(
-                              _audioService.pauseIfActive(widget.memory.id),
-                            );
-                          }
-                          setState(() {});
-                        },
-                  onChanged: totalMs <= 0
-                      ? null
-                      : (val) {
-                          setState(() => _dragValue = val);
-                        },
-                  onChangeEnd: totalMs <= 0
-                      ? null
-                      : (val) async {
-                          final target = Duration(milliseconds: val.toInt());
-                          await _audioService.seek(widget.memory.id, target);
-                          if (mounted) {
-                            setState(() => _isDragging = false);
-                          }
-                          if (_wasPlayingBeforeDrag && mounted) {
-                            await _audioService.playOrResume(
-                              id: widget.memory.id,
-                              source: widget.memory.fileUrl,
-                            );
-                          }
-                        },
-                ),
+                // Yalnızca aktif kart 60 FPS pozisyon dinleyicisine bağlanır;
+                // pasif kartlar kendi saklı pozisyonunu statik olarak çizer.
+                child: isActive
+                    ? ValueListenableBuilder<Duration>(
+                        valueListenable: _audioService.positionListenable,
+                        builder: (context, livePosition, _) =>
+                            buildSlider(livePosition),
+                      )
+                    : buildSlider(savedPosition),
               ),
             ),
           ],
@@ -298,10 +301,13 @@ class _AudioPostCardState extends State<AudioPostCard> {
                     )?.copyWith(color: theme.colorScheme.error),
                   ),
                 ),
-              Text(
-                '${_formatDuration(displayedDuration)} / $totalLabel',
-                style: AppTextStyles.metaCaption(context),
-              ),
+              isActive
+                  ? ValueListenableBuilder<Duration>(
+                      valueListenable: _audioService.positionListenable,
+                      builder: (context, livePosition, _) =>
+                          buildTimestamp(livePosition),
+                    )
+                  : buildTimestamp(savedPosition),
             ],
           ),
         ),

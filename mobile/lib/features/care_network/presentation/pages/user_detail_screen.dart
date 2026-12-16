@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/services/app_audio_player_service.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../memory_content/features/feed/presentation/bloc/memory_bloc.dart';
@@ -200,6 +203,10 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     return SafeArea(
       child: RefreshIndicator(
         onRefresh: () async {
+          // Manuel yenilemede aktif sesi durdur ve kayıtlı süreleri 00:00'a sıfırla.
+          unawaited(
+            getIt<AppAudioPlayerService>().stop(clearSavedPositions: true),
+          );
           if (resolvedPatientId != null && resolvedPatientId.isNotEmpty) {
             _userMemoryBloc.add(
               RefreshMemories(
