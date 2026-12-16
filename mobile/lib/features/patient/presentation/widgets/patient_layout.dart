@@ -84,11 +84,18 @@ class _PatientLayoutState extends State<PatientLayout>
 
   @override
   Widget build(BuildContext context) {
+    final isLoggingOut = context.select<AuthBloc, bool>(
+      (bloc) =>
+          bloc.state is AuthAuthenticated &&
+          (bloc.state as AuthAuthenticated).isLoggingOut,
+    );
+
     return Scaffold(
       body: widget
           .navigationShell, // go_router arka planda IndexedStack'i kendi yönetir
       bottomNavigationBar: AppBottomNavBar(
         currentIndex: widget.navigationShell.currentIndex,
+        isEnabled: !isLoggingOut,
         items: const [
           AppNavItem(icon: Icons.home_rounded, label: 'Ana Sayfa'),
           AppNavItem(icon: Icons.medication_rounded, label: 'İlaçlarım'),
@@ -96,6 +103,7 @@ class _PatientLayoutState extends State<PatientLayout>
           AppNavItem(icon: Icons.person, label: 'Profil'),
         ],
         onTap: (index) {
+          if (isLoggingOut) return;
           // Path'leri bilmemize gerek yok, go_router index'e göre Branch'e (dallanmaya) gider.
           // initialLocation parametresi ile o sekmeye tıklandığında sekmenin ilk haline sıfırlanmasını tetikleriz.
           final wasAlreadyOnTab = index == widget.navigationShell.currentIndex;

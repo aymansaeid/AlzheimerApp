@@ -296,8 +296,15 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
 
   @override
   Widget build(BuildContext context) {
+    final isLoggingOut = context.select<AuthBloc, bool>(
+      (bloc) =>
+          bloc.state is AuthAuthenticated &&
+          (bloc.state as AuthAuthenticated).isLoggingOut,
+    );
+
     return BlocListener<DashboardBloc, DashboardState>(
       listener: (context, state) {
+        if (isLoggingOut) return;
         if (state is DashboardEmptyPatients) {
           context.go('/caregiver_setup');
         }
@@ -306,6 +313,7 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
         body: widget.navigationShell,
         bottomNavigationBar: AppBottomNavBar(
           currentIndex: widget.navigationShell.currentIndex,
+          isEnabled: !isLoggingOut,
           items: const [
             AppNavItem(icon: Icons.dashboard_rounded, label: 'Özet'),
             AppNavItem(icon: Icons.medication_rounded, label: 'İlaçlar'),
@@ -315,6 +323,7 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
             AppNavItem(icon: Icons.person, label: 'Profil'),
           ],
           onTap: (index) {
+            if (isLoggingOut) return;
             final wasAlreadyOnTab =
                 index == widget.navigationShell.currentIndex;
             widget.navigationShell.goBranch(

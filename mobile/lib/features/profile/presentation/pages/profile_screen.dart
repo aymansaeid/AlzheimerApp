@@ -48,68 +48,82 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isLoggingOut = context.select<AuthBloc, bool>(
+      (bloc) =>
+          bloc.state is AuthAuthenticated &&
+          (bloc.state as AuthAuthenticated).isLoggingOut,
+    );
+
     return BlocProvider(
       create: (_) => getIt<ProfileBloc>(),
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Profil'), centerTitle: true),
-        body: BlocBuilder<AuthBloc, AuthState>(
-          buildWhen: (previous, current) =>
-              current is AuthAuthenticated || previous is! AuthAuthenticated,
-          builder: (context, authState) {
-            if (authState is AuthLoading ||
-                authState is AuthUnauthenticated ||
-                authState is AuthInitial) {
-              return const Center(child: CircularProgressIndicator());
-            }
+      child: PopScope(
+        canPop: !isLoggingOut,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Profil'), centerTitle: true),
+          body: BlocBuilder<AuthBloc, AuthState>(
+            buildWhen: (previous, current) =>
+                current is AuthAuthenticated || previous is! AuthAuthenticated,
+            builder: (context, authState) {
+              if (authState is AuthLoading ||
+                  authState is AuthUnauthenticated ||
+                  authState is AuthInitial) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-            if (authState is! AuthAuthenticated) {
-              return const Center(
-                child: Text('Kullanıcı bilgisi yüklenemedi.'),
-              );
-            }
-
-            final user = authState.user;
-
-            return BlocConsumer<ProfileBloc, ProfileState>(
-              listener: handleProfileBlocCommonSideEffects,
-              builder: (context, profileState) {
-                return SingleChildScrollView(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  child: Column(
-                    children: [
-                      ProfileHeaderSection(
-                        user: user,
-                        isAvatarLoading: profileState.isAvatarLoading,
-                      ),
-                      const SizedBox(height: 32),
-                      BlocBuilder<ThemeCubit, ThemeMode>(
-                        builder: (context, themeMode) {
-                          return ProfileInfoCard(
-                            user: user,
-                            themeMode: themeMode,
-                            onThemeTap: () =>
-                                showThemeModeSelectorSheet(context),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 32),
-                      ProfileActionButtons(
-                        isLoggingOut: authState.isLoggingOut,
-                        onEditProfile: _openEditProfile,
-                        onLogout: authState.isLoggingOut
-                            ? null
-                            : () => context.read<AuthBloc>().add(
-                                AuthLogoutRequested(),
-                              ),
-                      ),
-                      const SizedBox(height: 32),
-                    ],
-                  ),
+              if (authState is! AuthAuthenticated) {
+                return const Center(
+                  child: Text('Kullanıcı bilgisi yüklenemedi.'),
                 );
-              },
-            );
-          },
+              }
+
+              final user = authState.user;
+
+              return BlocConsumer<ProfileBloc, ProfileState>(
+                listener: handleProfileBlocCommonSideEffects,
+                builder: (context, profileState) {
+                  return AbsorbPointer(
+                    absorbing: authState.isLoggingOut,
+                    child: SingleChildScrollView(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      child: Column(
+                        children: [
+                          ProfileHeaderSection(
+                            user: user,
+                            isAvatarLoading: profileState.isAvatarLoading,
+                          ),
+                          const SizedBox(height: 32),
+                          BlocBuilder<ThemeCubit, ThemeMode>(
+                            builder: (context, themeMode) {
+                              return ProfileInfoCard(
+                                user: user,
+                                themeMode: themeMode,
+                                onThemeTap: () =>
+                                    showThemeModeSelectorSheet(context),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 32),
+                          ProfileActionButtons(
+                            isLoggingOut: authState.isLoggingOut,
+                            onEditProfile: authState.isLoggingOut
+                                ? null
+                                : _openEditProfile,
+                            onLogout: authState.isLoggingOut
+                                ? null
+                                : () => context.read<AuthBloc>().add(
+                                    AuthLogoutRequested(),
+                                  ),
+                          ),
+                          const SizedBox(height: 32),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
     );

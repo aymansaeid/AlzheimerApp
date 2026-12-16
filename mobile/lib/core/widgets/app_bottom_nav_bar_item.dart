@@ -6,7 +6,7 @@ class NavBarItem extends StatelessWidget {
   final AppNavItem item;
   final bool isSelected;
   final bool isCompact;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const NavBarItem({
     super.key,
