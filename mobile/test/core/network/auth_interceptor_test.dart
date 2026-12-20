@@ -200,4 +200,37 @@ void main() {
     expect(storage.deleteAllCalls, 0);
     expect(storage.store['jwt_token'], 'new-jwt-token');
   });
+
+  for (final path in [
+    '/api/Auth/forgot-password',
+    '/api/Auth/verify-reset-code',
+    '/api/Auth/reset-password',
+  ]) {
+    test(
+      'skips auth header and does not refresh/logout on 401 for $path',
+      () async {
+        String? sentAuthHeader;
+        int refreshCalls = 0;
+
+        dio.httpClientAdapter = _MockHttpClientAdapter((options) async {
+          if (options.path == '/api/Auth/refresh-my-token') {
+            refreshCalls++;
+            return _jsonBody({'token': 'should-not-happen'}, 200);
+          }
+          sentAuthHeader = options.headers['Authorization']?.toString();
+          return _jsonBody({'error': 'bad request'}, 401);
+        });
+
+        await expectLater(
+          dio.post(path, data: {'email': 'test@example.com'}),
+          throwsA(isA<DioException>()),
+        );
+
+        expect(sentAuthHeader, isNull);
+        expect(refreshCalls, 0);
+        expect(storage.deleteAllCalls, 0);
+        expect(storage.store['jwt_token'], 'old-jwt-token');
+      },
+    );
+  }
 }

@@ -27,10 +27,18 @@ import '../../features/auth/data/datasources/auth_remote_data_source.dart'
 import '../../features/auth/data/repositories/auth_repository_impl.dart'
     as _i153;
 import '../../features/auth/domain/repositories/auth_repository.dart' as _i787;
+import '../../features/auth/domain/usecases/forgot_password_usecase.dart'
+    as _i560;
 import '../../features/auth/domain/usecases/login_usecase.dart' as _i188;
 import '../../features/auth/domain/usecases/logout_usecase.dart' as _i48;
 import '../../features/auth/domain/usecases/register_usecase.dart' as _i941;
+import '../../features/auth/domain/usecases/reset_password_usecase.dart'
+    as _i474;
+import '../../features/auth/domain/usecases/verify_reset_code_usecase.dart'
+    as _i694;
 import '../../features/auth/presentation/bloc/auth_bloc.dart' as _i797;
+import '../../features/auth/presentation/cubit/forgot_password_cubit.dart'
+    as _i104;
 import '../../features/auth/presentation/cubit/register_cubit.dart' as _i759;
 import '../../features/care_network/data/datasources/care_network_remote_data_source.dart'
     as _i485;
@@ -522,6 +530,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i690.TriggerEmergencyAlert>(
       () => _i690.TriggerEmergencyAlert(gh<_i376.AlertRepository>()),
     );
+    gh.lazySingleton<_i560.ForgotPasswordUseCase>(
+      () => _i560.ForgotPasswordUseCase(gh<_i787.AuthRepository>()),
+    );
     gh.lazySingleton<_i188.LoginUseCase>(
       () => _i188.LoginUseCase(gh<_i787.AuthRepository>()),
     );
@@ -530,6 +541,12 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i941.RegisterUseCase>(
       () => _i941.RegisterUseCase(gh<_i787.AuthRepository>()),
+    );
+    gh.lazySingleton<_i474.ResetPasswordUseCase>(
+      () => _i474.ResetPasswordUseCase(gh<_i787.AuthRepository>()),
+    );
+    gh.lazySingleton<_i694.VerifyResetCodeUseCase>(
+      () => _i694.VerifyResetCodeUseCase(gh<_i787.AuthRepository>()),
     );
     gh.lazySingleton<_i233.PatientRepository>(
       () => _i814.PatientRepositoryImpl(gh<_i1012.PatientRemoteDataSource>()),
@@ -585,6 +602,13 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i670.MarkMedicineAsTakenUseCase>(
       () =>
           _i670.MarkMedicineAsTakenUseCase(gh<_i1048.MedicineLogRepository>()),
+    );
+    gh.factory<_i104.ForgotPasswordCubit>(
+      () => _i104.ForgotPasswordCubit(
+        gh<_i560.ForgotPasswordUseCase>(),
+        gh<_i694.VerifyResetCodeUseCase>(),
+        gh<_i474.ResetPasswordUseCase>(),
+      ),
     );
     gh.lazySingleton<_i55.AddProfilePictureUseCase>(
       () => _i55.AddProfilePictureUseCase(gh<_i894.ProfileRepository>()),

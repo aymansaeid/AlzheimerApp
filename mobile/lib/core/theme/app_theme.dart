@@ -1115,6 +1115,20 @@ class AppSizes {
   static const double patientActionHeight = 52.0;
   static const double compactButtonHeight = 40.0;
   static const double buttonHeight = 56.0;
+  static const double sheetMaxWidth = 520.0;
+  static const double otpBoxHeight = 56.0;
+  static const double progressIndicatorSm = 22.0;
+  static const double progressStrokeWidth = 2.0;
+  static const double iconSm = 20.0;
+  static const double iconMd = 24.0;
+  static const double stepIndicatorHeight = 4.0;
+  static const double borderWidthThin = 1.0;
+  static const double borderWidthFocused = 2.0;
+}
+
+class AppDurations {
+  static const Duration short = Duration(milliseconds: 200);
+  static const Duration medium = Duration(milliseconds: 250);
 }
 
 class AppRadius {

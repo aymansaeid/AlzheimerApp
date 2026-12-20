@@ -258,6 +258,68 @@ class AuthRepositoryImpl implements AuthRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, void>> forgotPassword(String email) async {
+    try {
+      await remoteDataSource.forgotPassword(email: email);
+      return const Right(null);
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AuthRepositoryImpl.forgotPassword',
+          stackTrace: stack,
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<Either<Failure, bool>> verifyResetCode({
+    required String email,
+    required String code,
+  }) async {
+    try {
+      final isValid = await remoteDataSource.verifyResetCode(
+        email: email,
+        code: code,
+      );
+      return Right(isValid);
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AuthRepositoryImpl.verifyResetCode',
+          stackTrace: stack,
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    try {
+      await remoteDataSource.resetPassword(
+        email: email,
+        code: code,
+        newPassword: newPassword,
+      );
+      return const Right(null);
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'AuthRepositoryImpl.resetPassword',
+          stackTrace: stack,
+        ),
+      );
+    }
+  }
+
   Future<void> _syncFcmToken() async {
     try {
       final fcmToken = await fcmRemoteDataSource.getToken();

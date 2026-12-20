@@ -19,6 +19,14 @@ class AuthInterceptor extends Interceptor {
   static const String _accessTokenKey = 'jwt_token';
   static const String _refreshPath = '/api/Auth/refresh-my-token';
 
+  bool _isPublicAuthPath(String lowerPath) {
+    return lowerPath.contains('/api/auth/login') ||
+        lowerPath.contains('/api/auth/register') ||
+        lowerPath.contains('/api/auth/forgot-password') ||
+        lowerPath.contains('/api/auth/verify-reset-code') ||
+        lowerPath.contains('/api/auth/reset-password');
+  }
+
   @override
   Future<void> onRequest(
     RequestOptions options,
@@ -26,11 +34,9 @@ class AuthInterceptor extends Interceptor {
   ) async {
     final path = options.path.toLowerCase();
     final isAuthPath =
-        path.contains('/api/auth/login') ||
-        path.contains('/api/auth/register') ||
-        path.contains(_refreshPath.toLowerCase());
+        _isPublicAuthPath(path) || path.contains(_refreshPath.toLowerCase());
 
-    // Refresh isteği ve login/register dışındaki isteklere token ekle
+    // Refresh isteği ve public auth yolları dışındaki isteklere token ekle
     if (!isAuthPath) {
       final token = await _secureStorage.read(key: _accessTokenKey);
       if (token != null && token.isNotEmpty) {
@@ -44,8 +50,7 @@ class AuthInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
     final path = err.requestOptions.path.toLowerCase();
-    final isAuthRequest =
-        path.contains('/api/auth/login') || path.contains('/api/auth/register');
+    final isAuthRequest = _isPublicAuthPath(path);
     if (isAuthRequest) {
       return handler.next(err);
     }

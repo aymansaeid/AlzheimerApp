@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_event.dart';
 import '../bloc/auth_state.dart';
 import '../widgets/auth_layout.dart';
+import '../widgets/forgot_password/forgot_password_bottom_sheet.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -164,6 +166,39 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Center(
+                    child: TextButton(
+                      onPressed: state is AuthLoading
+                          ? null
+                          : () async {
+                              FocusScope.of(context).unfocus();
+                              final resetEmail =
+                                  await showForgotPasswordBottomSheet(
+                                    context,
+                                    initialEmail: _emailController.text.trim(),
+                                  );
+
+                              if (!context.mounted || resetEmail == null) {
+                                return;
+                              }
+
+                              _emailController.text = resetEmail;
+                              _passwordController.clear();
+                              AppSnackBar.showSuccess(
+                                context,
+                                'Şifreniz başarıyla güncellendi. Yeni şifrenizle giriş yapabilirsiniz.',
+                              );
+                            },
+                      child: Text(
+                        'Şifremi Unuttum',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
