@@ -102,4 +102,28 @@ class CareNetworkRepositoryImpl implements CareNetworkRepository {
       );
     }
   }
+
+  @override
+  Future<Either<Failure, CareTeamMember>> updateMemberRelationship({
+    required String patientId,
+    required String followerId,
+    required String relationship,
+  }) async {
+    try {
+      final updatedMember = await remoteDataSource.updateMemberRelationship(
+        patientId: patientId,
+        followerId: followerId,
+        relationship: relationship,
+      );
+      return Right(updatedMember);
+    } catch (e, stack) {
+      return Left(
+        ErrorHandler.toFailure(
+          e,
+          source: 'CareNetworkRepositoryImpl.updateMemberRelationship',
+          stackTrace: stack,
+        ),
+      );
+    }
+  }
 }

@@ -19,6 +19,7 @@ class CareNetworkLoaded extends CareNetworkState {
   final Map<String, bool> isAdminForPatient;
   final String? generatedCode;
   final bool isGeneratingCode;
+  final bool isUpdatingRelationship;
 
   const CareNetworkLoaded({
     required this.patients,
@@ -26,6 +27,7 @@ class CareNetworkLoaded extends CareNetworkState {
     required this.isAdminForPatient,
     this.generatedCode,
     this.isGeneratingCode = false,
+    this.isUpdatingRelationship = false,
   });
 
   CareNetworkLoaded copyWith({
@@ -34,6 +36,7 @@ class CareNetworkLoaded extends CareNetworkState {
     Map<String, bool>? isAdminForPatient,
     String? generatedCode,
     bool? isGeneratingCode,
+    bool? isUpdatingRelationship,
     bool clearCode = false,
   }) {
     return CareNetworkLoaded(
@@ -42,6 +45,8 @@ class CareNetworkLoaded extends CareNetworkState {
       isAdminForPatient: isAdminForPatient ?? this.isAdminForPatient,
       generatedCode: clearCode ? null : (generatedCode ?? this.generatedCode),
       isGeneratingCode: isGeneratingCode ?? this.isGeneratingCode,
+      isUpdatingRelationship:
+          isUpdatingRelationship ?? this.isUpdatingRelationship,
     );
   }
 
@@ -52,6 +57,7 @@ class CareNetworkLoaded extends CareNetworkState {
         isAdminForPatient,
         generatedCode,
         isGeneratingCode,
+        isUpdatingRelationship,
       ];
 }
 

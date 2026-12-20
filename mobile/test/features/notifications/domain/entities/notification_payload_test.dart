@@ -211,5 +211,23 @@ void main() {
       expect(removed.isCareTeamEvent, isTrue);
       expect(removed.resolveRouteForRole('caregiver'), '/caregiver/dashboard');
     });
+
+    test('parses NETWORK_UPDATED as silent care-team event for both roles', () {
+      final updated = NotificationPayload.fromMap({
+        'type': 'NETWORK_UPDATED',
+        'patientId': 'p1',
+        'change': 'RELATIONSHIP_UPDATED',
+      });
+
+      expect(updated.actionType, NotificationActionType.networkUpdated);
+      expect(updated.patientId, 'p1');
+      expect(updated.change, 'RELATIONSHIP_UPDATED');
+      expect(updated.isCareTeamEvent, isTrue);
+      expect(updated.isCaregiverAction, isFalse);
+      expect(updated.isPatientAction, isFalse);
+      expect(updated.isAlertCenterEvent, isFalse);
+      expect(updated.resolveRouteForRole('caregiver'), isNull);
+      expect(updated.resolveRouteForRole('patient'), isNull);
+    });
   });
 }

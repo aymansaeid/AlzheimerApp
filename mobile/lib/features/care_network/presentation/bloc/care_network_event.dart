@@ -85,3 +85,18 @@ class RefreshPatientTeam extends CareNetworkEvent {
   @override
   List<Object?> get props => [patientId];
 }
+
+class UpdateMemberRelationshipClicked extends CareNetworkEvent {
+  final String patientId;
+  final String followerId;
+  final String relationship;
+
+  const UpdateMemberRelationshipClicked({
+    required this.patientId,
+    required this.followerId,
+    required this.relationship,
+  });
+
+  @override
+  List<Object?> get props => [patientId, followerId, relationship];
+}

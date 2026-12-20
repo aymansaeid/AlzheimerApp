@@ -1119,6 +1119,7 @@ class AppSizes {
   static const double otpBoxHeight = 56.0;
   static const double progressIndicatorSm = 22.0;
   static const double progressStrokeWidth = 2.0;
+  static const double iconXs = 14.0;
   static const double iconSm = 20.0;
   static const double iconMd = 24.0;
   static const double stepIndicatorHeight = 4.0;

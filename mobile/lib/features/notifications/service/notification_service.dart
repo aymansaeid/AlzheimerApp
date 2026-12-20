@@ -373,6 +373,9 @@ class NotificationService {
           channel: LocalNotificationChannel.careTeam,
         );
 
+      case NotificationActionType.networkUpdated:
+        _emitCareTeam(payload);
+
       case NotificationActionType.unknown:
         if (message.notification != null) {
           await _repository.showLocalNotification(

@@ -10,6 +10,7 @@ import 'package:mobile/features/auth/presentation/bloc/auth_state.dart';
 import 'package:mobile/features/medication/domain/usecases/get_medicines_usecase.dart';
 import 'package:mobile/features/medication/presentation/bloc/medicine_bloc.dart';
 import 'package:mobile/features/medication/presentation/bloc/medicine_event.dart';
+import 'package:mobile/features/notifications/data/datasources/network_sync_flag_storage.dart';
 import 'package:mobile/features/notifications/domain/entities/notification_payload.dart';
 import 'package:mobile/features/notifications/service/notification_service.dart';
 import 'package:mobile/features/patient/presentation/bloc/patient_dashboard_bloc.dart';
@@ -28,6 +29,7 @@ class PatientLayout extends StatefulWidget {
 class _PatientLayoutState extends State<PatientLayout>
     with WidgetsBindingObserver {
   StreamSubscription<NotificationPayload>? _tapSubscription;
+  StreamSubscription<NotificationPayload>? _careTeamSubscription;
   DateTime? _lastMedicationSyncAt;
   final TabScrollToTopNotifier _tabScrollNotifier = TabScrollToTopNotifier();
 
@@ -35,8 +37,12 @@ class _PatientLayoutState extends State<PatientLayout>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _tapSubscription = getIt<NotificationService>().onNotificationTap.listen(
+    final notificationService = getIt<NotificationService>();
+    _tapSubscription = notificationService.onNotificationTap.listen(
       _handleNotificationTap,
+    );
+    _careTeamSubscription = notificationService.onCareTeamEvent.listen(
+      _handleCareTeamEvent,
     );
     _syncMedicationAlarms(force: true);
   }
@@ -56,6 +62,7 @@ class _PatientLayoutState extends State<PatientLayout>
   @override
   void dispose() {
     _tapSubscription?.cancel();
+    _careTeamSubscription?.cancel();
     _tabScrollNotifier.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -65,7 +72,25 @@ class _PatientLayoutState extends State<PatientLayout>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _syncMedicationAlarms();
+      unawaited(_consumeBackgroundNetworkSync());
     }
+  }
+
+  void _handleCareTeamEvent(NotificationPayload payload) {
+    if (!mounted) return;
+    if (payload.actionType == NotificationActionType.networkUpdated) {
+      context.read<PatientDashboardBloc>().add(
+        const LoadPatientDashboardEvent(silent: true),
+      );
+    }
+  }
+
+  Future<void> _consumeBackgroundNetworkSync() async {
+    final pending = await NetworkSyncFlagStorage.consumePending();
+    if (!mounted || !pending.hasPending) return;
+    context.read<PatientDashboardBloc>().add(
+      const LoadPatientDashboardEvent(silent: true),
+    );
   }
 
   void _syncMedicationAlarms({bool force = false}) {

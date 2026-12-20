@@ -14,6 +14,7 @@ import '../../domain/entities/care_team_member.dart';
 import '../bloc/care_network_bloc.dart';
 import '../bloc/care_network_event.dart';
 import '../bloc/care_network_state.dart';
+import '../widgets/edit_relationship_dialog.dart';
 import '../widgets/remove_member_dialog.dart';
 import '../widgets/transfer_admin_confirm_dialog.dart';
 import '../widgets/user_admin_actions.dart';
@@ -105,6 +106,10 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       body: (_careNetworkBloc != null && !_isPatientView)
           ? BlocBuilder<CareNetworkBloc, CareNetworkState>(
               bloc: _careNetworkBloc,
+              buildWhen: (_, state) =>
+                  state is CareNetworkLoaded ||
+                  state is CareNetworkLoading ||
+                  state is CareNetworkInitial,
               builder: (context, state) {
                 if (state is CareNetworkLoaded) {
                   return _buildNetworkLoaded(state, context, currentUserId);
@@ -182,6 +187,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       resolvedPatientId: resolvedPatientId,
       isCurrentUserAdmin: isCurrentUserAdmin,
       currentUserId: currentUserId,
+      isUpdatingRelationship: state.isUpdatingRelationship,
     );
   }
 
@@ -191,8 +197,14 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     required String? resolvedPatientId,
     required bool isCurrentUserAdmin,
     required String currentUserId,
+    bool isUpdatingRelationship = false,
   }) {
     final isMe = currentUserId.isNotEmpty && currentUserId == user.id;
+    final canEditRelationship =
+        !_isPatientView &&
+        _careNetworkBloc != null &&
+        resolvedPatientId != null &&
+        (isMe || isCurrentUserAdmin);
 
     _loadUserMemoriesIfNeeded(
       resolvedPatientId,
@@ -233,6 +245,23 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                       user: user,
                       isMe: isMe,
                       isPatientView: _isPatientView,
+                      canEditRelationship: canEditRelationship,
+                      isUpdatingRelationship: isUpdatingRelationship,
+                      onEditRelationship: canEditRelationship
+                          ? () => EditRelationshipDialog.show(
+                              context,
+                              currentRelationship: user.relationshipType,
+                              onSave: (relationship) {
+                                _careNetworkBloc!.add(
+                                  UpdateMemberRelationshipClicked(
+                                    patientId: resolvedPatientId,
+                                    followerId: user.id,
+                                    relationship: relationship,
+                                  ),
+                                );
+                              },
+                            )
+                          : null,
                     ),
                     if (!_isPatientView &&
                         !isMe &&

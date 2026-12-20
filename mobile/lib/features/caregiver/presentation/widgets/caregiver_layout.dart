@@ -20,6 +20,7 @@ import 'package:mobile/features/medication/presentation/bloc/medicine_bloc.dart'
 import 'package:mobile/features/medication/presentation/bloc/medicine_event.dart';
 import 'package:mobile/features/memory_content/features/feed/presentation/bloc/memory_bloc.dart';
 import 'package:mobile/features/memory_content/features/feed/presentation/bloc/memory_event.dart';
+import 'package:mobile/features/notifications/data/datasources/network_sync_flag_storage.dart';
 import 'package:mobile/features/notifications/domain/entities/notification_payload.dart';
 import 'package:mobile/features/notifications/service/notification_service.dart';
 import '../../../../core/widgets/app_bottom_nav_bar.dart';
@@ -137,6 +138,7 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
 
       case NotificationActionType.careTeamRemoved:
       case NotificationActionType.medicationReminder:
+      case NotificationActionType.networkUpdated:
       case NotificationActionType.unknown:
         break;
     }
@@ -157,6 +159,25 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
       final cnBloc = context.read<CareNetworkBloc>();
       if (cnBloc.state is CareNetworkLoaded && payload.patientId != null) {
         cnBloc.add(RefreshPatientTeam(payload.patientId!));
+      }
+      return;
+    }
+
+    if (payload.actionType == NotificationActionType.networkUpdated) {
+      final cnBloc = context.read<CareNetworkBloc>();
+      final cnState = cnBloc.state;
+      if (cnState is CareNetworkLoaded) {
+        if (payload.patientId != null && payload.patientId!.isNotEmpty) {
+          cnBloc.add(RefreshPatientTeam(payload.patientId!));
+        } else {
+          final authState = context.read<AuthBloc>().state;
+          final currentUserId = authState is AuthAuthenticated
+              ? authState.user.id
+              : '';
+          cnBloc.add(
+            FetchCareNetwork(currentUserId, patients: cnState.patients),
+          );
+        }
       }
       return;
     }
@@ -259,6 +280,7 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
 
     final currentIndex = widget.navigationShell.currentIndex;
     final dashBloc = context.read<DashboardBloc>();
+    unawaited(_consumeBackgroundNetworkSync());
     if (currentIndex == 0) {
       dashBloc.add(const SetDashboardRealtimeActive(true));
       dashBloc.add(
@@ -277,6 +299,30 @@ class _CaregiverLayoutState extends State<CaregiverLayout>
       dashBloc.add(const RefreshFollowedPatients());
       if (currentIndex == 3) {
         _refreshMemoriesIfStale();
+      }
+    }
+  }
+
+  Future<void> _consumeBackgroundNetworkSync() async {
+    final pending = await NetworkSyncFlagStorage.consumePending();
+    if (!mounted || !pending.hasPending) return;
+
+    context.read<DashboardBloc>().add(const RefreshFollowedPatients());
+    final cnBloc = context.read<CareNetworkBloc>();
+    final cnState = cnBloc.state;
+    if (cnState is CareNetworkLoaded) {
+      if (pending.patientIds.isNotEmpty) {
+        for (final patientId in pending.patientIds) {
+          cnBloc.add(RefreshPatientTeam(patientId));
+        }
+      } else {
+        final authState = context.read<AuthBloc>().state;
+        final currentUserId = authState is AuthAuthenticated
+            ? authState.user.id
+            : '';
+        cnBloc.add(
+          FetchCareNetwork(currentUserId, patients: cnState.patients),
+        );
       }
     }
   }

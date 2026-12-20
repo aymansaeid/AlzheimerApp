@@ -10,5 +10,10 @@ abstract class CareNetworkRepository {
   Future<Either<Failure, void>> removeTeamMember(String patientId, String followerId);
   Future<Either<Failure, void>> leaveTeam(String patientId);
   Future<Either<Failure, void>> transferAdminRights(String patientId, String newAdminId);
+  Future<Either<Failure, CareTeamMember>> updateMemberRelationship({
+    required String patientId,
+    required String followerId,
+    required String relationship,
+  });
 }
 

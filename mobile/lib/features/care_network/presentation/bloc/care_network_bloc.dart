@@ -11,6 +11,7 @@ import '../../../caregiver/domain/entities/followed_patient.dart';
 import '../../domain/entities/care_team_member.dart';
 import '../../../onboarding/domain/usecases/accept_invite_usecase.dart';
 import '../../domain/usecases/transfer_admin_usecase.dart';
+import '../../domain/usecases/update_member_relationship_usecase.dart';
 
 @injectable
 class CareNetworkBloc extends Bloc<CareNetworkEvent, CareNetworkState> {
@@ -20,6 +21,7 @@ class CareNetworkBloc extends Bloc<CareNetworkEvent, CareNetworkState> {
   final LeaveTeamUseCase leaveTeamUseCase;
   final AcceptInviteUseCase acceptInviteUseCase;
   final TransferAdminUseCase transferAdminUseCase;
+  final UpdateMemberRelationshipUseCase updateMemberRelationshipUseCase;
 
   String? _currentUserId;
   List<FollowedPatient> _patients = [];
@@ -31,6 +33,7 @@ class CareNetworkBloc extends Bloc<CareNetworkEvent, CareNetworkState> {
     required this.leaveTeamUseCase,
     required this.acceptInviteUseCase,
     required this.transferAdminUseCase,
+    required this.updateMemberRelationshipUseCase,
   }) : super(CareNetworkInitial()) {
     on<FetchCareNetwork>(_onFetchCareNetwork);
     on<GenerateInviteClicked>(_onGenerateInviteClicked);
@@ -40,6 +43,7 @@ class CareNetworkBloc extends Bloc<CareNetworkEvent, CareNetworkState> {
     on<AcceptInviteClicked>(_onAcceptInviteClicked);
     on<TransferAdminClicked>(_onTransferAdminClicked);
     on<RefreshPatientTeam>(_onRefreshPatientTeam);
+    on<UpdateMemberRelationshipClicked>(_onUpdateMemberRelationshipClicked);
   }
 
   Future<void> _onFetchCareNetwork(
@@ -305,6 +309,63 @@ class CareNetworkBloc extends Bloc<CareNetworkEvent, CareNetworkState> {
           latestState.copyWith(
             patientTeams: updatedTeams,
             isAdminForPatient: updatedAdminMap,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _onUpdateMemberRelationshipClicked(
+    UpdateMemberRelationshipClicked event,
+    Emitter<CareNetworkState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is! CareNetworkLoaded) return;
+
+    emit(currentState.copyWith(isUpdatingRelationship: true));
+
+    final result = await updateMemberRelationshipUseCase(
+      patientId: event.patientId,
+      followerId: event.followerId,
+      relationship: event.relationship,
+    );
+
+    final latestState = state is CareNetworkLoaded
+        ? state as CareNetworkLoaded
+        : currentState;
+
+    result.fold(
+      (failure) {
+        emit(
+          CareNetworkError(
+            failure.message,
+            patients: latestState.patients,
+            patientTeams: latestState.patientTeams,
+            isAdminForPatient: latestState.isAdminForPatient,
+          ),
+        );
+        emit(latestState.copyWith(isUpdatingRelationship: false));
+      },
+      (updatedMember) {
+        final updatedTeams = Map<String, List<CareTeamMember>>.from(
+          latestState.patientTeams,
+        );
+        final team = updatedTeams[event.patientId];
+        if (team != null) {
+          updatedTeams[event.patientId] = team.map((member) {
+            if (member.id == event.followerId ||
+                member.id == updatedMember.id) {
+              return updatedMember;
+            }
+            return member;
+          }).toList();
+        }
+
+        emit(const CareNetworkActionSuccess('Yakınlık bilgisi güncellendi.'));
+        emit(
+          latestState.copyWith(
+            patientTeams: updatedTeams,
+            isUpdatingRelationship: false,
           ),
         );
       },

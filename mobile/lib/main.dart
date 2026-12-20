@@ -15,6 +15,7 @@ import 'core/di/injection.dart';
 import 'core/router/app_router.dart';
 import 'core/widgets/keyboard_dismiss_scope.dart';
 import 'features/location_tracking/data/services/location_bg_service.dart';
+import 'features/notifications/data/datasources/network_sync_flag_storage.dart';
 import 'features/notifications/data/datasources/notification_local_data_source.dart';
 import 'features/notifications/service/notification_service.dart';
 import 'features/onboarding/domain/repositories/app_onboarding_repository.dart';
@@ -32,6 +33,11 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   // Backend tüm push bildirimlerinde `notification` + `data` gönderdiği için
   // arka planda/kapalı durumda banner sistem tarafından otomatik gösterilir;
   // burada tekrar yerel bildirim göstermeyerek çift bildirimi önleriz.
+  if (message.data['type']?.toString().trim() == 'NETWORK_UPDATED') {
+    await NetworkSyncFlagStorage.markPending(
+      patientId: message.data['patientId']?.toString(),
+    );
+  }
   debugPrint(
     'Arka plan bildirimi: ${message.messageId} (type=${message.data['type']})',
   );

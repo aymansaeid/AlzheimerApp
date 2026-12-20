@@ -10,6 +10,11 @@ abstract class CareNetworkRemoteDataSource {
   Future<void> removeTeamMember(String patientId, String followerId);
   Future<void> leaveTeam(String patientId);
   Future<void> transferAdminRights(String patientId, String newAdminId);
+  Future<CareTeamMemberModel> updateMemberRelationship({
+    required String patientId,
+    required String followerId,
+    required String relationship,
+  });
 }
 
 @LazySingleton(as: CareNetworkRemoteDataSource)
@@ -95,6 +100,32 @@ class CareNetworkRemoteDataSourceImpl implements CareNetworkRemoteDataSource {
       throw ErrorHandler.handle(
         e,
         source: 'CareNetworkRemoteDataSource.transferAdminRights',
+        stackTrace: stack,
+      );
+    }
+  }
+
+  @override
+  Future<CareTeamMemberModel> updateMemberRelationship({
+    required String patientId,
+    required String followerId,
+    required String relationship,
+  }) async {
+    try {
+      final response = await dio.put(
+        '/api/Follower/patient/$patientId/members/$followerId/relationship',
+        data: {'relationship': relationship},
+      );
+      if (response.data is Map<String, dynamic>) {
+        return CareTeamMemberModel.fromJson(
+          response.data as Map<String, dynamic>,
+        );
+      }
+      throw ServerException(message: 'Sunucudan geçersiz bir yanıt alındı.');
+    } catch (e, stack) {
+      throw ErrorHandler.handle(
+        e,
+        source: 'CareNetworkRemoteDataSource.updateMemberRelationship',
         stackTrace: stack,
       );
     }

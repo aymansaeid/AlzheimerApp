@@ -8,7 +8,12 @@ abstract class PatientDashboardEvent extends Equatable {
 }
 
 class LoadPatientDashboardEvent extends PatientDashboardEvent {
-  const LoadPatientDashboardEvent();
+  final bool silent;
+
+  const LoadPatientDashboardEvent({this.silent = false});
+
+  @override
+  List<Object?> get props => [silent];
 }
 
 class DashboardMedicineTakenEvent extends PatientDashboardEvent {

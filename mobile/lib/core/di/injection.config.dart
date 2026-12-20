@@ -56,6 +56,8 @@ import '../../features/care_network/domain/usecases/remove_team_member_usecase.d
     as _i477;
 import '../../features/care_network/domain/usecases/transfer_admin_usecase.dart'
     as _i754;
+import '../../features/care_network/domain/usecases/update_member_relationship_usecase.dart'
+    as _i674;
 import '../../features/care_network/presentation/bloc/care_network_bloc.dart'
     as _i100;
 import '../../features/caregiver/data/datasources/dashboard_remote_data_source.dart'
@@ -486,6 +488,11 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i754.TransferAdminUseCase>(
       () => _i754.TransferAdminUseCase(gh<_i83.CareNetworkRepository>()),
     );
+    gh.lazySingleton<_i674.UpdateMemberRelationshipUseCase>(
+      () => _i674.UpdateMemberRelationshipUseCase(
+        gh<_i83.CareNetworkRepository>(),
+      ),
+    );
     gh.lazySingleton<_i105.NotificationService>(
       () => _i105.NotificationService(
         gh<_i1068.NotificationRepository>(),
@@ -749,12 +756,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i470.GenerateInviteUseCase>(),
       ),
     );
-    gh.factoryParam<_i429.AppOnboardingCubit, int?, dynamic>(
-      (totalPages, _) => _i429.AppOnboardingCubit(
-        gh<_i360.CompleteOnboardingUseCase>(),
-        totalPages: totalPages,
-      ),
-    );
     gh.factory<_i100.CareNetworkBloc>(
       () => _i100.CareNetworkBloc(
         getCareTeamUseCase: gh<_i240.GetCareTeamUseCase>(),
@@ -763,6 +764,14 @@ extension GetItInjectableX on _i174.GetIt {
         leaveTeamUseCase: gh<_i1027.LeaveTeamUseCase>(),
         acceptInviteUseCase: gh<_i702.AcceptInviteUseCase>(),
         transferAdminUseCase: gh<_i754.TransferAdminUseCase>(),
+        updateMemberRelationshipUseCase:
+            gh<_i674.UpdateMemberRelationshipUseCase>(),
+      ),
+    );
+    gh.factoryParam<_i429.AppOnboardingCubit, int?, dynamic>(
+      (totalPages, _) => _i429.AppOnboardingCubit(
+        gh<_i360.CompleteOnboardingUseCase>(),
+        totalPages: totalPages,
       ),
     );
     gh.lazySingleton<_i920.PermissionOverlayCubit>(

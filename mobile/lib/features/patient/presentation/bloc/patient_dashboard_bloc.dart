@@ -31,10 +31,15 @@ class PatientDashboardBloc
     LoadPatientDashboardEvent event,
     Emitter<PatientDashboardState> emit,
   ) async {
-    emit(const PatientDashboardLoading());
+    if (!event.silent) {
+      emit(const PatientDashboardLoading());
+    }
     final result = await getPatientDashboardUseCase();
     result.fold(
-      (failure) => emit(PatientDashboardError(failure.message)),
+      (failure) {
+        if (event.silent && state is PatientDashboardLoaded) return;
+        emit(PatientDashboardError(failure.message));
+      },
       (dashboardData) {
         for (final lo in dashboardData.lovedOnes) {
           AppImageCacheManager.trackProfilePhotoUrl(

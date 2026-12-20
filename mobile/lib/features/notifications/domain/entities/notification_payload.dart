@@ -12,6 +12,7 @@ enum NotificationActionType {
   roleUpdated,
   careTeamJoined,
   careTeamRemoved,
+  networkUpdated,
   unknown,
 }
 
@@ -27,6 +28,7 @@ class NotificationPayload extends Equatable {
   final String? scheduledTime;
   final String? alertId;
   final String? memberName;
+  final String? change;
   final String? message;
   final double? latitude;
   final double? longitude;
@@ -49,6 +51,7 @@ class NotificationPayload extends Equatable {
     this.scheduledTime,
     this.alertId,
     this.memberName,
+    this.change,
     this.message,
     this.latitude,
     this.longitude,
@@ -75,6 +78,7 @@ class NotificationPayload extends Equatable {
       'ROLE_UPDATED' || 'ADMIN_GRANTED' => NotificationActionType.roleUpdated,
       'CARE_TEAM_JOINED' => NotificationActionType.careTeamJoined,
       'CARE_TEAM_REMOVED' => NotificationActionType.careTeamRemoved,
+      'NETWORK_UPDATED' => NotificationActionType.networkUpdated,
       _ => NotificationActionType.unknown,
     };
 
@@ -92,6 +96,7 @@ class NotificationPayload extends Equatable {
           _readNonEmptyString(data['scheduleTime']),
       alertId: _readNonEmptyString(data['alertId']),
       memberName: _readNonEmptyString(data['memberName']),
+      change: _readNonEmptyString(data['change']),
       message: _readNonEmptyString(data['message']),
       latitude: _parseDouble(data['latitude']),
       longitude: _parseDouble(data['longitude']),
@@ -186,7 +191,8 @@ class NotificationPayload extends Equatable {
   bool get isCareTeamEvent => switch (actionType) {
     NotificationActionType.roleUpdated ||
     NotificationActionType.careTeamJoined ||
-    NotificationActionType.careTeamRemoved => true,
+    NotificationActionType.careTeamRemoved ||
+    NotificationActionType.networkUpdated => true,
     _ => false,
   };
 
@@ -219,6 +225,7 @@ class NotificationPayload extends Equatable {
         NotificationActionType.careTeamJoined => '/caregiver/network',
         NotificationActionType.careTeamRemoved ||
         NotificationActionType.unknown => '/caregiver/dashboard',
+        NotificationActionType.networkUpdated ||
         NotificationActionType.medicationReminder => null,
       };
     }
@@ -227,6 +234,7 @@ class NotificationPayload extends Equatable {
       return switch (actionType) {
         NotificationActionType.medicationReminder => '/patient/medications',
         NotificationActionType.unknown => '/patient/home',
+        NotificationActionType.networkUpdated => null,
         _ => null,
       };
     }
@@ -296,6 +304,7 @@ class NotificationPayload extends Equatable {
     scheduledTime,
     alertId,
     memberName,
+    change,
     message,
     latitude,
     longitude,

@@ -4,17 +4,24 @@ import '../../../../core/utils/phone_launcher.dart';
 import '../../../../core/widgets/avatar_circle.dart';
 import '../../../../core/widgets/image_preview_dialog.dart';
 import '../../domain/entities/care_team_member.dart';
+import 'relationship_badge.dart';
 
 class UserDetailCard extends StatelessWidget {
   final CareTeamMember user;
   final bool isMe;
   final bool isPatientView;
+  final bool canEditRelationship;
+  final bool isUpdatingRelationship;
+  final VoidCallback? onEditRelationship;
 
   const UserDetailCard({
     super.key,
     required this.user,
     required this.isMe,
     this.isPatientView = false,
+    this.canEditRelationship = false,
+    this.isUpdatingRelationship = false,
+    this.onEditRelationship,
   });
 
   String _getInitials(String fullName) {
@@ -76,12 +83,12 @@ class UserDetailCard extends StatelessWidget {
           style: theme.textTheme.headlineMedium,
         ),
         const SizedBox(height: AppSpacing.md),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            if (!isPatientView)
+        if (!isPatientView)
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
@@ -103,44 +110,35 @@ class UserDetailCard extends StatelessWidget {
                   ),
                 ),
               ),
-            if (hasRelationship)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.secondaryContainer,
-                  borderRadius: AppRadius.full,
-                ),
-                child: Text(
-                  user.relationshipType!.trim(),
-                  style: AppTextStyles.badgeLabel(
-                    context,
-                    color: colorScheme.onSecondaryContainer,
+              if (isMe)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary,
+                    borderRadius: AppRadius.full,
+                  ),
+                  child: Text(
+                    'Bu sizin profiliniz',
+                    style: AppTextStyles.badgeLabel(
+                      context,
+                      color: colorScheme.onPrimary,
+                    ),
                   ),
                 ),
-              ),
-            if (!isPatientView && isMe)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.primary,
-                  borderRadius: AppRadius.full,
-                ),
-                child: Text(
-                  'Bu sizin profiliniz',
-                  style: AppTextStyles.badgeLabel(
-                    context,
-                    color: colorScheme.onPrimary,
-                  ),
-                ),
-              ),
-          ],
-        ),
+            ],
+          ),
+        if (hasRelationship || canEditRelationship) ...[
+          if (!isPatientView) const SizedBox(height: AppSpacing.sm),
+          RelationshipBadge(
+            relationshipType: user.relationshipType,
+            canEdit: canEditRelationship,
+            isUpdating: isUpdatingRelationship,
+            onTap: onEditRelationship,
+          ),
+        ],
         if (!isMe && hasPhone) ...[
           const SizedBox(height: AppSpacing.xl),
           ElevatedButton.icon(
