@@ -39,4 +39,32 @@ public class FirebaseNotificationService : INotificationService
 
         return response.SuccessCount > 0;
     }
+
+
+    public async Task<bool> SendSilentAsync(List<string> fcmTokens, IReadOnlyDictionary<string, string> data)
+    {
+        var tokens = fcmTokens?.Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().ToList();
+        if (tokens == null || tokens.Count == 0) return false;
+
+        // No Notification block = nothing is displayed; the app's FCM handlers get the data.
+        var message = new MulticastMessage()
+        {
+            Tokens = tokens,
+            Data = new Dictionary<string, string>(data),
+            Android = new AndroidConfig { Priority = Priority.High },
+            Apns = new ApnsConfig
+            {
+                // iOS background (silent) push
+                Aps = new Aps { ContentAvailable = true },
+                Headers = new Dictionary<string, string>
+                {
+                    ["apns-push-type"] = "background",
+                    ["apns-priority"] = "5"
+                }
+            }
+        };
+
+        var response = await FirebaseMessaging.DefaultInstance.SendEachForMulticastAsync(message);
+        return response.SuccessCount > 0;
+    }
 }

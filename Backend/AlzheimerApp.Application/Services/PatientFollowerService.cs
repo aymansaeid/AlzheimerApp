@@ -23,6 +23,14 @@ public class PatientFollowerService : IPatientFollowerService
     // FCM data "type" values for care team changes. The app only needs to re-fetch /api/Follower/my-patients.
     public const string PushTypeRoleUpdated = "ROLE_UPDATED";
     public const string PushTypeCareTeamRemoved = "CARE_TEAM_REMOVED";
+
+
+    /// <summary>
+    /// Silent push to the whole care team (and the patient) after ANY team change, so open screens refresh:
+    /// data <c>{ type: NETWORK_UPDATED, patientId, change }</c>. Nothing is shown to the user.
+    /// </summary>
+    public const string PushTypeNetworkUpdated = "NETWORK_UPDATED";
+    private const int MaxRelationshipLength = 50;
     public const string PushTypeCareTeamJoined = "CARE_TEAM_JOINED";
 
     public PatientFollowerService(
@@ -63,6 +71,39 @@ public class PatientFollowerService : IPatientFollowerService
     private async Task<string> PatientNameAsync(Guid patientId) =>
         (await _userRepository.GetByIdAsync(patientId))?.FullName ?? "Hasta";
 
+    /// <summary>
+    /// Silent NETWORK_UPDATED push to the patient and every care team member except <paramref name="actorId"/>
+    /// (who already has the result). Best effort: never fails the team operation.
+    /// </summary>
+    private async Task NotifyNetworkUpdatedAsync(Guid patientId, string change, Guid? actorId)
+    {
+        try
+        {
+            var members = await _followerRepository.GetFollowersByPatientIdAsync(patientId);
+            var tokens = members
+                .Where(m => m.FollowerId != actorId)
+                .Select(m => m.Follower?.FcmToken)
+                .ToList();
+
+            if (patientId != actorId)
+                tokens.Add((await _userRepository.GetByIdAsync(patientId))?.FcmToken);
+
+            var validTokens = tokens.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t!).ToList();
+            if (validTokens.Count == 0) return;
+
+            await _notificationService.SendSilentAsync(validTokens, new Dictionary<string, string>
+            {
+                ["type"] = PushTypeNetworkUpdated,
+                ["patientId"] = patientId.ToString(),
+                ["change"] = change
+            });
+        }
+        catch
+        {
+            // Swallowed on purpose: the change is saved; the app also refreshes on next open.
+        }
+    }
+
     public async Task<FollowerResponse> AddFollowerAsync(FollowerRequest request)
     {
         bool exists = await _followerRepository.RelationshipExistsAsync(request.PatientId, request.FollowerId);
@@ -81,6 +122,8 @@ public class PatientFollowerService : IPatientFollowerService
         };
 
         var savedEntity = await _followerRepository.AddAsync(relationship);
+
+        await NotifyNetworkUpdatedAsync(request.PatientId, "MEMBER_JOINED", actorId: null);
 
         return new FollowerResponse
         {
@@ -174,6 +217,8 @@ public class PatientFollowerService : IPatientFollowerService
             }
         }
 
+        await NotifyNetworkUpdatedAsync(invite.PatientId, "MEMBER_JOINED", actorId: newFollowerId);
+
         return new FollowerResponse
         {
             Id = savedEntity.Id,
@@ -217,6 +262,7 @@ public class PatientFollowerService : IPatientFollowerService
                 ["patientName"] = patientName,
                 ["isPrimaryAdmin"] = "true"
             });
+        await NotifyNetworkUpdatedAsync(patientId, "ADMIN_TRANSFERRED", actorId: currentAdminId);
     }
     public async Task<bool> CheckHasAdminAsync(Guid patientId)
     {
@@ -382,6 +428,7 @@ public async Task RemoveFollowerAsync(Guid patientId, Guid adminId, Guid followe
                 ["patientId"] = patientId.ToString(),
                 ["patientName"] = patientName
             });
+        await NotifyNetworkUpdatedAsync(patientId, "MEMBER_REMOVED", actorId: adminId);
     }
     public async Task LeavePatientAsync(Guid patientId, Guid followerId)
     {
@@ -400,6 +447,38 @@ public async Task RemoveFollowerAsync(Guid patientId, Guid adminId, Guid followe
 
         // If they are a standard follower, let them leave cleanly
         await _followerRepository.RemoveAsync(relationship);
+        await NotifyNetworkUpdatedAsync(patientId, "MEMBER_LEFT", actorId: followerId);
+    }
+
+
+    public async Task<CareTeamMemberResponse> UpdateRelationshipAsync(Guid patientId, Guid followerId, string? relationship, Guid requesterId)
+    {
+        var value = relationship?.Trim() ?? string.Empty;
+        if (value.Length == 0) throw new ArgumentException("Relationship is required.");
+        if (value.Length > MaxRelationshipLength)
+            throw new ArgumentException($"Relationship can be at most {MaxRelationshipLength} characters.");
+
+        var member = await _followerRepository.GetRelationshipAsync(patientId, followerId)
+            ?? throw new KeyNotFoundException("The specified member is not linked to this patient's care team.");
+
+        if (member.Relationship != value)
+        {
+            member.Relationship = value;
+            await _followerRepository.UpdateAsync(member);
+            await NotifyNetworkUpdatedAsync(patientId, "RELATIONSHIP_UPDATED", actorId: requesterId);
+        }
+
+        var user = await _userRepository.GetByIdAsync(followerId);
+        return new CareTeamMemberResponse
+        {
+            FollowerId = member.FollowerId,
+            FullName = user?.FullName ?? "Unknown Member",
+            Phone = user?.Phone ?? "No Phone Linked",
+            ProfilePhotoUrl = user?.ProfilePhotoUrl,
+            RelationshipType = member.Relationship,
+            IsPrimary = member.IsPrimary,
+            JoinedAt = member.CreatedAt
+        };
     }
 
     public async Task<List<TrackedPatientResponse>> GetTrackedPatientsAsync(Guid followerId)

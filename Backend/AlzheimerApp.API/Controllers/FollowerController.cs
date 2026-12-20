@@ -237,6 +237,50 @@ public class FollowerController : ControllerBase
     }
 
     /// <summary>
+    /// Changes how a care team member is related to the patient (e.g. "Kızı" chosen by mistake -> "Oğlu").
+    /// </summary>
+    /// <remarks>
+    /// **Who:** the member themself (their own relationship), the patient's primary caregiver (anyone's), or a system admin.
+    ///
+    /// Everyone else in the care team (and the patient) gets a silent push `type = NETWORK_UPDATED`
+    /// (`change = RELATIONSHIP_UPDATED`) so their screens refresh.
+    ///
+    ///     PUT /api/Follower/patient/{patientId}/members/{followerId}/relationship
+    ///     { "relationship": "Oğlu" }
+    /// </remarks>
+    /// <param name="patientId">The patient.</param>
+    /// <param name="followerId">The member whose relationship changes (your own id to change yours).</param>
+    /// <param name="request">The new relationship.</param>
+    /// <response code="200">Saved. Returns the member as in `/team`.</response>
+    /// <response code="400">Empty or longer than 50 characters.</response>
+    /// <response code="403">Neither this member nor the primary caregiver.</response>
+    /// <response code="404">The user is not in this patient's care team.</response>
+    [HttpPut("patient/{patientId}/members/{followerId}/relationship")]
+    [ProducesResponseType(typeof(CareTeamMemberResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateRelationship(Guid patientId, Guid followerId, [FromBody] UpdateRelationshipRequest request)
+    {
+        var requesterId = User.GetUserId();
+        if (requesterId != followerId && !(await _access.GetPermissionsAsync(User, patientId)).CanManageCareTeam)
+            return this.NoPermission("Only the member themself or the primary caregiver can change this relationship.");
+
+        try
+        {
+            return Ok(await _followerService.UpdateRelationshipAsync(patientId, followerId, request.Relationship, requesterId));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { Error = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { Error = ex.Message });
+        }
+    }
+
+    /// <summary>
     /// Allows the Primary Caregiver to evict a family member from the care team.
     /// </summary>
     /// <param name="patientId">The unique Guid of the Patient.</param>
