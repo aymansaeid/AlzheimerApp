@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 
 class ProfileActionButtons extends StatelessWidget {
-  final VoidCallback onEditProfile;
+  final VoidCallback? onEditProfile;
   final VoidCallback? onLogout;
   final bool isLoggingOut;
 

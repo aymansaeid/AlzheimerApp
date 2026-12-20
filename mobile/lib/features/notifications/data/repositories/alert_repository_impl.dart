@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:dartz/dartz.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import '../../../../core/errors/error_handler.dart';
 import '../../../../core/errors/failures.dart';
@@ -37,11 +37,11 @@ class AlertRepositoryImpl implements AlertRepository {
   }
 
   @override
-  Future<Either<Failure, Unit>> markAlertAsRead(String alertId) async {
+  Future<Either<Failure, void>> markAlertAsRead(String alertId) async {
     try {
       await remoteDataSource.markAlertAsRead(alertId);
       _alertsChangedController.add(alertId);
-      return const Right(unit);
+      return const Right(null);
     } catch (e, stack) {
       return Left(
         ErrorHandler.toFailure(
@@ -71,11 +71,11 @@ class AlertRepositoryImpl implements AlertRepository {
   }
 
   @override
-  Future<Either<Failure, Unit>> deleteAlert(String alertId) async {
+  Future<Either<Failure, void>> deleteAlert(String alertId) async {
     try {
       await remoteDataSource.deleteAlert(alertId);
       _alertsChangedController.add('deleted:$alertId');
-      return const Right(unit);
+      return const Right(null);
     } catch (e, stack) {
       return Left(
         ErrorHandler.toFailure(
@@ -105,7 +105,7 @@ class AlertRepositoryImpl implements AlertRepository {
   }
 
   @override
-  Future<Either<Failure, Unit>> triggerEmergencyAlert({
+  Future<Either<Failure, void>> triggerEmergencyAlert({
     double? latitude,
     double? longitude,
     String? message,
@@ -116,7 +116,7 @@ class AlertRepositoryImpl implements AlertRepository {
         longitude: longitude,
         message: message,
       );
-      return const Right(unit);
+      return const Right(null);
     } catch (e, stack) {
       return Left(
         ErrorHandler.toFailure(

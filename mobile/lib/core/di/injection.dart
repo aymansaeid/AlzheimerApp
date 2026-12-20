@@ -1,4 +1,5 @@
 import 'package:battery_plus/battery_plus.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
@@ -78,6 +79,9 @@ void configureBackgroundDependencies() {
   }
   if (!bgGetIt.isRegistered<Battery>()) {
     bgGetIt.registerLazySingleton<Battery>(() => Battery());
+  }
+  if (!bgGetIt.isRegistered<Connectivity>()) {
+    bgGetIt.registerLazySingleton<Connectivity>(() => Connectivity());
   }
 
   // Arka plandaki izole alanda DioClient'ın interceptor ve ayarlarının

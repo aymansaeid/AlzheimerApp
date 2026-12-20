@@ -89,6 +89,43 @@ abstract final class ErrorHandler {
     return fallbackMessage ?? _defaultUnexpectedMessage;
   }
 
+  /// Hatanın sunucuya bağlanma / geçici erişim sorunu (timeout, ağ kopması,
+  /// Render cold start 502/503/504 vb.) olup olmadığını belirler.
+  static bool isTransientConnectionError(Object error) {
+    if (error is ServerException) {
+      return error.isConnectionError;
+    }
+    if (error is ServerFailure) {
+      return error.isConnectionError;
+    }
+    if (error is SocketException || error is TimeoutException) {
+      return true;
+    }
+    if (error is DioException) {
+      switch (error.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.sendTimeout:
+        case DioExceptionType.receiveTimeout:
+        case DioExceptionType.transformTimeout:
+        case DioExceptionType.connectionError:
+          return true;
+        case DioExceptionType.badResponse:
+          final statusCode = error.response?.statusCode;
+          return statusCode == 502 || statusCode == 503 || statusCode == 504;
+        case DioExceptionType.unknown:
+          return error.error is SocketException ||
+              error.error is TimeoutException ||
+              error.error is HandshakeException ||
+              error.error is HttpException ||
+              error.response == null;
+        case DioExceptionType.badCertificate:
+        case DioExceptionType.cancel:
+          return false;
+      }
+    }
+    return false;
+  }
+
   /// Teknik ayrıntıyı yalnızca debug modda loglar ve temiz [ServerException] döner.
   static ServerException handle(
     Object error, {
@@ -111,6 +148,7 @@ abstract final class ErrorHandler {
     return ServerException(
       message: message,
       statusCode: error is DioException ? error.response?.statusCode : null,
+      isConnectionError: isTransientConnectionError(error),
     );
   }
 
@@ -122,7 +160,14 @@ abstract final class ErrorHandler {
     String? fallbackMessage,
   }) {
     if (error is ServerException) {
-      return ServerFailure(error.message);
+      if (error.statusCode == 401) {
+        return UnauthorizedFailure(error.message);
+      }
+      return ServerFailure(
+        error.message,
+        statusCode: error.statusCode,
+        isConnectionError: error.isConnectionError,
+      );
     }
     if (error is CacheException) {
       return CacheFailure(error.message);
@@ -137,7 +182,14 @@ abstract final class ErrorHandler {
       stackTrace: stackTrace,
       fallbackMessage: fallbackMessage,
     );
-    return ServerFailure(handled.message);
+    if (handled.statusCode == 401) {
+      return UnauthorizedFailure(handled.message);
+    }
+    return ServerFailure(
+      handled.message,
+      statusCode: handled.statusCode,
+      isConnectionError: handled.isConnectionError,
+    );
   }
 
   static String? _extractResponseMessage(dynamic data) {

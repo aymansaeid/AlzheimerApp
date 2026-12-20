@@ -6,9 +6,8 @@ import '../../domain/entities/medicine.dart';
 import '../bloc/medicine_bloc.dart';
 import '../bloc/medicine_event.dart';
 import '../bloc/medicine_state.dart';
-import '../widgets/days_selector.dart';
-import '../widgets/date_picker_group.dart';
 import '../widgets/dosage_selector.dart';
+import '../widgets/medicine_form_body.dart';
 import '../widgets/times_selector.dart';
 
 class MedicineFormScreen extends StatefulWidget {
@@ -280,163 +279,66 @@ class _MedicineFormScreenState extends State<MedicineFormScreen> {
           body: SafeArea(
             child: isLoadingDetails
                 ? const Center(child: CircularProgressIndicator())
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.all(24.0),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildTextField(
-                            controller: _nameController,
-                            label: 'İlaç Adı',
-                            icon: Icons.medication,
-                            validator: (value) => value == null || value.isEmpty
-                                ? 'İlaç adı boş olamaz'
-                                : null,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Varsayılan Dozaj',
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 12),
-                          DosageSelector(
-                            amountController: _dosageAmountController,
-                            customUnitController: _customUnitController,
-                            selectedUnit: _selectedDosageUnit,
-                            isCustomUnit: _isCustomDosageUnit,
-                            onUnitChanged: (unit) {
-                              setState(() {
-                                _selectedDosageUnit = unit;
-                              });
-                            },
-                            onCustomUnitModeChanged: (isCustom) {
-                              setState(() {
-                                _isCustomDosageUnit = isCustom;
-                              });
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                          _buildTextField(
-                            controller: _instructionsController,
-                            label: 'Talimatlar (Örn: Tok karnına)',
-                            icon: Icons.info,
-                            maxLines: 3,
-                          ),
-                          const SizedBox(height: 12),
-                          // Days Picker
-                          Text(
-                            'Hangi Günler?',
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 8),
-                          DaysSelector(
-                            selectedDays: _selectedDays,
-                            onChanged: (days) {
-                              setState(() {
-                                _selectedDays = days;
-                              });
-                            },
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Date Picker
-                          DatePickerGroup(
-                            startDate: _startDate,
-                            endDate: _endDate,
-                            onStartDateChanged: (date) {
-                              setState(() {
-                                _startDate = date;
-                              });
-                            },
-                            onEndDateChanged: (date) {
-                              setState(() {
-                                _endDate = date;
-                              });
-                            },
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Time Picker
-                          Text(
-                            'İlaç Saati',
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 8),
-                          TimesSelector(
-                            entries: _timeEntries,
-                            defaultDosage: _currentDefaultDosage,
-                            onChanged: (entries) {
-                              if (entries.length == 1 &&
-                                  entries.first.customDosage != null) {
-                                _applyDefaultDosage(
-                                  entries.first.customDosage!,
-                                );
-                                setState(() {
-                                  _timeEntries = [
-                                    entries.first.copyWith(
-                                      clearCustomDosage: true,
-                                    ),
-                                  ];
-                                });
-                              } else {
-                                setState(() {
-                                  _timeEntries = entries;
-                                });
-                              }
-                            },
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Save Button
-                          SizedBox(
-                            width: double.infinity,
-                            height: 60,
-                            child: ElevatedButton(
-                              onPressed: isSaving ? null : _saveForm,
-                              child: isSaving
-                                  ? SizedBox(
-                                      height: 24,
-                                      width: 24,
-                                      child: CircularProgressIndicator(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onPrimary,
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : Text(isEditing ? 'Güncelle' : 'Kaydet'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                : MedicineFormBody(
+                    formKey: _formKey,
+                    nameController: _nameController,
+                    dosageAmountController: _dosageAmountController,
+                    customUnitController: _customUnitController,
+                    instructionsController: _instructionsController,
+                    selectedDosageUnit: _selectedDosageUnit,
+                    isCustomDosageUnit: _isCustomDosageUnit,
+                    selectedDays: _selectedDays,
+                    startDate: _startDate,
+                    endDate: _endDate,
+                    timeEntries: _timeEntries,
+                    currentDefaultDosage: _currentDefaultDosage,
+                    isEditing: isEditing,
+                    isSaving: isSaving,
+                    onUnitChanged: (unit) {
+                      setState(() {
+                        _selectedDosageUnit = unit;
+                      });
+                    },
+                    onCustomUnitModeChanged: (isCustom) {
+                      setState(() {
+                        _isCustomDosageUnit = isCustom;
+                      });
+                    },
+                    onDaysChanged: (days) {
+                      setState(() {
+                        _selectedDays = days;
+                      });
+                    },
+                    onStartDateChanged: (date) {
+                      setState(() {
+                        _startDate = date;
+                      });
+                    },
+                    onEndDateChanged: (date) {
+                      setState(() {
+                        _endDate = date;
+                      });
+                    },
+                    onTimeEntriesChanged: (entries) {
+                      if (entries.length == 1 &&
+                          entries.first.customDosage != null) {
+                        _applyDefaultDosage(entries.first.customDosage!);
+                        setState(() {
+                          _timeEntries = [
+                            entries.first.copyWith(clearCustomDosage: true),
+                          ];
+                        });
+                      } else {
+                        setState(() {
+                          _timeEntries = entries;
+                        });
+                      }
+                    },
+                    onSave: _saveForm,
                   ),
           ),
         );
       },
-    );
-  }
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    int maxLines = 1,
-    String? Function(String?)? validator,
-  }) {
-    return TextFormField(
-      controller: controller,
-      validator: validator,
-      maxLines: maxLines,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon),
-      ),
     );
   }
 }

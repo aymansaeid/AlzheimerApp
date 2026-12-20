@@ -4,18 +4,16 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/services/permission_service.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
-import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/image_preview_dialog.dart';
 import '../../../../core/widgets/profile_picture_options_sheet.dart';
-import '../../../../core/widgets/profile_picture_widget.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_event.dart';
 import '../bloc/auth_state.dart';
 import '../cubit/register_cubit.dart';
 import '../cubit/register_state.dart';
 import '../widgets/auth_layout.dart';
+import '../widgets/register_form.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -98,6 +96,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
 
     if (!context.mounted) return;
+
     context.read<AuthBloc>().add(
       AuthRegisterRequested(
         fullName: _fullNameController.text,
@@ -138,8 +137,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: getIt<AuthBloc>()),
@@ -193,257 +190,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   titleInAppBar: true,
                   onBack: () => _goToLogin(context),
                   isBackEnabled: !isBusy,
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 8),
-                        Center(
-                          child: Column(
-                            children: [
-                              ProfilePictureWidget(
-                                imageFile: registerState.selectedAvatarFile,
-                                size: 100,
-                                showAddBadge:
-                                    registerState.selectedAvatarFile == null,
-                                isLoading: registerState.isLoading,
-                                onTap: () => _onAvatarTap(
-                                  context,
-                                  registerCubit,
-                                  registerState.selectedAvatarFile != null,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                registerState.selectedAvatarFile == null
-                                    ? 'Profil Fotoğrafı Ekle (İsteğe Bağlı)'
-                                    : 'Fotoğrafı Değiştir',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        AppTextField(
-                          label: 'Ad Soyad',
-                          icon: Icons.person_outline,
-                          controller: _fullNameController,
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Lütfen ad ve soyadınızı giriniz';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        AppTextField(
-                          label: 'E-posta',
-                          icon: Icons.email_outlined,
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Bu alan boş bırakılamaz';
-                            }
-                            if (!RegExp(
-                              r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
-                            ).hasMatch(value)) {
-                              return 'Geçerli bir e-posta adresi giriniz';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        AppTextField(
-                          label: 'Şifre',
-                          icon: Icons.lock_outline,
-                          controller: _passwordController,
-                          obscureText: true,
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Şifre alanı boş bırakılamaz';
-                            }
-                            if (value.length < 6) {
-                              return 'Şifre en az 6 karakter olmalıdır';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        AppTextField(
-                          label: 'Telefon',
-                          icon: Icons.phone_outlined,
-                          controller: _phoneController,
-                          keyboardType: TextInputType.phone,
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Telefon alanı boş bırakılamaz';
-                            }
-                            if (!RegExp(
-                              r'^(?:\+90|0)?\d{10}$',
-                            ).hasMatch(value)) {
-                              return 'Geçerli bir Türkiye telefon numarası giriniz';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        _buildRoleSelector(
-                          theme,
-                          registerState.selectedRole,
-                          registerCubit,
-                        ),
-                        const SizedBox(height: 32),
-                        ElevatedButton(
-                          onPressed: isBusy
-                              ? null
-                              : () => _onSubmit(
-                                  context,
-                                  registerCubit,
-                                  registerState,
-                                ),
-                          child: isBusy
-                              ? const SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Text('Kayıt Ol'),
-                        ),
-                        const SizedBox(height: 24),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'Zaten hesabınız var mı?',
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: isBusy
-                                  ? null
-                                  : () => _goToLogin(context),
-                              child: Text(
-                                'Giriş Yap',
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  color: theme.colorScheme.primary,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                  child: RegisterForm(
+                    formKey: _formKey,
+                    fullNameController: _fullNameController,
+                    emailController: _emailController,
+                    passwordController: _passwordController,
+                    phoneController: _phoneController,
+                    selectedAvatarFile: registerState.selectedAvatarFile,
+                    selectedRole: registerState.selectedRole,
+                    isAvatarLoading: registerState.isLoading,
+                    isBusy: isBusy,
+                    onAvatarTap: () => _onAvatarTap(
+                      context,
+                      registerCubit,
+                      registerState.selectedAvatarFile != null,
                     ),
+                    onRoleSelected: registerCubit.selectRole,
+                    onSubmit: () => _onSubmit(
+                      context,
+                      registerCubit,
+                      registerState,
+                    ),
+                    onLoginTap: () => _goToLogin(context),
                   ),
                 ),
               );
             },
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildRoleSelector(
-    ThemeData theme,
-    String selectedRole,
-    RegisterCubit registerCubit,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Rolünüz',
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _RoleCard(
-                title: 'Hasta',
-                icon: '👴',
-                isSelected: selectedRole == 'patient',
-                onTap: () => registerCubit.selectRole('patient'),
-                theme: theme,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: _RoleCard(
-                title: 'Takipçi',
-                icon: '👩‍⚕️',
-                isSelected: selectedRole == 'caregiver',
-                onTap: () => registerCubit.selectRole('caregiver'),
-                theme: theme,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _RoleCard extends StatelessWidget {
-  final String title;
-  final String icon;
-  final bool isSelected;
-  final VoidCallback onTap;
-  final ThemeData theme;
-
-  const _RoleCard({
-    required this.title,
-    required this.icon,
-    required this.isSelected,
-    required this.onTap,
-    required this.theme,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? theme.colorScheme.primaryContainer
-              : theme.colorScheme.surface,
-          borderRadius: AppRadius.lg,
-          border: Border.all(
-            color: isSelected
-                ? theme.colorScheme.primary
-                : theme.colorScheme.outlineVariant,
-            width: isSelected ? 2 : 1,
-          ),
-        ),
-        child: Column(
-          children: [
-            Text(icon, style: AppTextStyles.heroDisplay(context)),
-            const SizedBox(height: 6),
-            Text(
-              title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: isSelected
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

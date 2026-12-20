@@ -7,6 +7,25 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:511431808324:android:e9b4da7b941ce79ba6f311",
+        "android_client_info": {
+          "package_name": "com.ekrembas.alzcare"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBKkqmyeS6FfkR6lPF73xwFYmrTm35eJ58"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:511431808324:android:2171244e67013a2da6f311",
         "android_client_info": {
           "package_name": "com.example.mobile"

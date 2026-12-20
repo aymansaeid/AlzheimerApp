@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../medication/domain/entities/medicine.dart';
+import '../../../medication/presentation/bloc/medicine_bloc.dart';
+import '../../../medication/presentation/pages/medicine_detail_screen.dart';
+import '../bloc/dashboard_bloc.dart';
 
 class MedicineSummary extends StatelessWidget {
   final List<Medicine> medicines;
@@ -65,13 +69,20 @@ class MedicineSummary extends StatelessWidget {
           shape: AppCardStyles.surfaceShape(context, borderRadius: AppRadius.lg),
           child: InkWell(
             onTap: () {
+              final medicineBloc = context.read<MedicineBloc>();
+              final dashboardState = context.read<DashboardBloc>().state;
+              final isPrimaryAdmin =
+                  dashboardState is DashboardLoaded &&
+                  dashboardState.isCurrentPatientAdmin;
               context.pushNamed(
                 'caregiver_medication_detail',
                 pathParameters: {'id': med.id},
                 queryParameters: {
                   'patientId': med.patientId,
                   'date': DateTime.now().toIso8601String(),
+                  'isPrimaryAdmin': isPrimaryAdmin.toString(),
                 },
+                extra: MedicineDetailRouteArgs(bloc: medicineBloc),
               );
             },
             borderRadius: AppRadius.lg,

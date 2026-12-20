@@ -5,6 +5,7 @@ import 'package:injectable/injectable.dart';
 import 'package:mobile/core/cache/app_audio_cache_manager.dart';
 import 'package:mobile/core/cache/app_image_cache_manager.dart';
 import 'package:mobile/core/errors/error_handler.dart';
+import 'package:mobile/core/services/app_audio_player_service.dart';
 import '../../domain/entities/memory_content.dart';
 import '../../domain/usecases/create_memory_usecase.dart';
 import '../../domain/usecases/delete_memory_usecase.dart';
@@ -19,6 +20,7 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
   final DeleteMemoryUseCase _deleteMemoryUseCase;
   final CreateMemoryUseCase _createMemoryUseCase;
   final UpdateMemoryUseCase _updateMemoryUseCase;
+  final AppAudioPlayerService _audioPlayerService;
 
   DateTime? _lastFetchedAt;
   bool _isRefreshing = false;
@@ -29,6 +31,7 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
     this._deleteMemoryUseCase,
     this._createMemoryUseCase,
     this._updateMemoryUseCase,
+    this._audioPlayerService,
   ) : super(MemoryInitial()) {
     on<LoadMemories>(_onLoadMemories);
     on<RefreshMemories>(_onRefreshMemories);
@@ -192,6 +195,8 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
     RemoveMemoryLocally event,
     Emitter<MemoryState> emit,
   ) {
+    // Listeden yerel olarak kaldırılan anı o sırada çalıyorsa sesi durdur.
+    unawaited(_audioPlayerService.stopIfActive(event.memoryId));
     if (state is MemoryLoaded) {
       final currentState = state as MemoryLoaded;
       final updatedMemories = currentState.memories
@@ -210,6 +215,8 @@ class MemoryBloc extends Bloc<MemoryEvent, MemoryState> {
       emit(currentState.copyWith(isActionInProgress: true));
       try {
         await _deleteMemoryUseCase(event.memoryId);
+        // Silinen anı o sırada çalıyorsa sesi durdur ve kayıtlı pozisyonunu temizle.
+        unawaited(_audioPlayerService.stopIfActive(event.memoryId));
 
         for (final m in currentState.memories) {
           if (m.id == event.memoryId) {

@@ -5,6 +5,7 @@ import '../../features/memory_content/features/create_audio_post/presentation/pa
 import '../../features/memory_content/features/create_text_post/presentation/pages/create_post_screen.dart';
 import '../../features/memory_content/features/feed/domain/entities/memory_content.dart';
 import '../../features/memory_content/features/feed/presentation/pages/feed_screen.dart';
+import 'audio_route_observer.dart';
 import 'go_router_refresh_stream.dart';
 import '../../features/auth/presentation/pages/login_screen.dart';
 import '../../features/auth/presentation/pages/register_screen.dart';
@@ -12,6 +13,7 @@ import '../../features/auth/presentation/pages/splash_screen.dart';
 import '../../features/profile/presentation/pages/profile_screen.dart';
 import '../../features/caregiver/presentation/pages/caregiver_dashboard_screen.dart';
 import '../../features/caregiver/presentation/widgets/caregiver_layout.dart';
+import '../../features/patient/presentation/bloc/patient_dashboard_bloc.dart';
 import '../../features/patient/presentation/pages/patient_dashboard_screen.dart';
 import '../../features/patient/presentation/widgets/patient_layout.dart';
 import '../../features/care_network/presentation/pages/care_network_screen.dart';
@@ -44,6 +46,8 @@ final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
 final appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
   initialLocation: '/splash',
+  // Sayfa (PageRoute) geçişlerinde çalan ses kaydını otomatik duraklatır.
+  observers: [AudioRouteObserver()],
   refreshListenable: GoRouterRefreshStream(getIt<AuthBloc>().stream),
   redirect: (context, state) {
     final authState = getIt<AuthBloc>().state;
@@ -57,10 +61,12 @@ final appRouter = GoRouter(
       return null;
     }
 
-    // 1. While controling (AuthInitial, AuthLoading)
+    // 1. While controling (AuthInitial, AuthLoading, AuthStartupError)
     // Token is being checked or state of token is getting from backend
     // User must be in the /splash screen
-    if (authState is AuthInitial || authState is AuthLoading) {
+    if (authState is AuthInitial ||
+        authState is AuthLoading ||
+        authState is AuthStartupError) {
       return (currentLocation == '/splash' ||
               isAtAuthPage ||
               currentLocation == '/onboarding')
@@ -169,8 +175,15 @@ final appRouter = GoRouter(
       builder: (context, state) {
         final id = state.pathParameters['id']!;
         final patientId = state.uri.queryParameters['patientId'] ?? '';
-        final isPrimaryAdmin =
-            state.uri.queryParameters['isPrimaryAdmin'] == 'true';
+        // Push bildiriminden açıldığında query parametresi gelmeyebilir;
+        // null bırakılarak DashboardBloc üzerinden yetki okunmasına izin verilir.
+        final isPrimaryAdmin = state.uri.queryParameters.containsKey(
+          'isPrimaryAdmin',
+        )
+            ? state.uri.queryParameters['isPrimaryAdmin'] == 'true'
+            : null;
+        final fallbackPrevDay =
+            state.uri.queryParameters['fallbackPrevDay'] == 'true';
         final dateStr = state.uri.queryParameters['date'];
         final initialLog = state.extra is MedicineLog
             ? state.extra as MedicineLog
@@ -195,6 +208,7 @@ final appRouter = GoRouter(
             isPrimaryAdminOverride: isPrimaryAdmin,
             patientIdOverride: patientId,
             useRootFormRoute: true,
+            fallbackPrevDay: fallbackPrevDay,
           ),
         );
       },
@@ -238,6 +252,11 @@ final appRouter = GoRouter(
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) => MultiBlocProvider(
         providers: [
+          BlocProvider(
+            create: (_) =>
+                getIt<PatientDashboardBloc>()
+                  ..add(const LoadPatientDashboardEvent()),
+          ),
           BlocProvider(create: (_) => getIt<MedicineBloc>()),
           BlocProvider(create: (_) => getIt<MemoryBloc>()),
         ],
@@ -263,16 +282,12 @@ final appRouter = GoRouter(
                 GoRoute(
                   path: 'detail/:id',
                   name: 'patient_medication_detail',
-                  builder: (context, state) {
-                    final id = state.pathParameters['id']!;
-                    final initialLog = state.extra is MedicineLog
-                        ? state.extra as MedicineLog
-                        : null;
-                    return MedicineDetailScreen(
-                      medicationId: id,
-                      initialMedicationLog: initialLog,
-                    );
-                  },
+                  parentNavigatorKey: _rootNavigatorKey,
+                  builder: (context, state) => _buildShellMedicationDetail(
+                    context,
+                    state,
+                    isCaregiver: false,
+                  ),
                 ),
                 GoRoute(
                   path: 'form',
@@ -374,16 +389,12 @@ final appRouter = GoRouter(
                 GoRoute(
                   path: 'detail/:id',
                   name: 'caregiver_medication_detail',
-                  builder: (context, state) {
-                    final id = state.pathParameters['id']!;
-                    final initialLog = state.extra is MedicineLog
-                        ? state.extra as MedicineLog
-                        : null;
-                    return MedicineDetailScreen(
-                      medicationId: id,
-                      initialMedicationLog: initialLog,
-                    );
-                  },
+                  parentNavigatorKey: _rootNavigatorKey,
+                  builder: (context, state) => _buildShellMedicationDetail(
+                    context,
+                    state,
+                    isCaregiver: true,
+                  ),
                 ),
                 GoRoute(
                   path: 'form',
@@ -479,3 +490,61 @@ final appRouter = GoRouter(
     ),
   ],
 );
+
+Widget _buildShellMedicationDetail(
+  BuildContext context,
+  GoRouterState state, {
+  required bool isCaregiver,
+}) {
+  final id = state.pathParameters['id']!;
+  final patientIdParam = state.uri.queryParameters['patientId'] ?? '';
+  final isPrimaryAdmin = state.uri.queryParameters.containsKey('isPrimaryAdmin')
+      ? state.uri.queryParameters['isPrimaryAdmin'] == 'true'
+      : null;
+
+  final args = state.extra is MedicineDetailRouteArgs
+      ? state.extra as MedicineDetailRouteArgs
+      : null;
+  final initialLog =
+      args?.initialLog ??
+      (state.extra is MedicineLog ? state.extra as MedicineLog : null);
+  final existingBloc =
+      args?.bloc ??
+      (state.extra is MedicineBloc ? state.extra as MedicineBloc : null);
+
+  final screen = MedicineDetailScreen(
+    medicationId: id,
+    initialMedicationLog: initialLog,
+    isPrimaryAdminOverride: isPrimaryAdmin,
+    patientIdOverride: patientIdParam.isNotEmpty ? patientIdParam : null,
+  );
+
+  if (existingBloc != null) {
+    return BlocProvider.value(value: existingBloc, child: screen);
+  }
+
+  String resolvedPatientId = patientIdParam;
+  if (!isCaregiver && resolvedPatientId.isEmpty) {
+    final authState = context.read<AuthBloc>().state;
+    if (authState is AuthAuthenticated) {
+      resolvedPatientId = authState.user.id;
+    }
+  }
+  final dateStr = state.uri.queryParameters['date'];
+  final targetDate =
+      initialLog?.scheduledAt.toLocal() ??
+      (dateStr != null ? DateTime.tryParse(dateStr) : null) ??
+      DateTime.now();
+
+  return BlocProvider(
+    create: (_) => getIt<MedicineBloc>()
+      ..add(
+        LoadDailyMedicinesEvent(
+          resolvedPatientId,
+          targetDate,
+          loadMedicinesList: true,
+        ),
+      ),
+    child: screen,
+  );
+}

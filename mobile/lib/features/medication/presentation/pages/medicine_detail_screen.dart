@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/core/di/injection.dart';
-import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_snack_bar.dart';
 import 'package:mobile/features/medication/presentation/bloc/medicine_state.dart';
 import 'package:mobile/features/medication/domain/entities/medicine.dart';
@@ -14,9 +13,19 @@ import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../caregiver/presentation/bloc/dashboard_bloc.dart';
 import '../../domain/entities/medicine_log.dart';
 import '../bloc/medicine_bloc.dart';
-import '../widgets/medicine_info_chip.dart';
-import '../widgets/medicine_status_info_card.dart';
 import '../widgets/medicine_detail_action_buttons.dart';
+import '../widgets/medicine_detail_hero_header.dart';
+import '../widgets/medicine_info_chips_row.dart';
+import '../widgets/medicine_instructions_card.dart';
+import '../widgets/medicine_status_info_card.dart';
+
+/// Extra arguments passed when navigating to [MedicineDetailScreen] on the root navigator.
+class MedicineDetailRouteArgs {
+  final MedicineBloc? bloc;
+  final MedicineLog? initialLog;
+
+  const MedicineDetailRouteArgs({this.bloc, this.initialLog});
+}
 
 class MedicineDetailScreen extends StatefulWidget {
   final String medicationId;
@@ -24,6 +33,7 @@ class MedicineDetailScreen extends StatefulWidget {
   final bool? isPrimaryAdminOverride;
   final String? patientIdOverride;
   final bool useRootFormRoute;
+  final bool fallbackPrevDay;
 
   const MedicineDetailScreen({
     super.key,
@@ -32,6 +42,7 @@ class MedicineDetailScreen extends StatefulWidget {
     this.isPrimaryAdminOverride,
     this.patientIdOverride,
     this.useRootFormRoute = false,
+    this.fallbackPrevDay = false,
   });
 
   @override
@@ -40,6 +51,8 @@ class MedicineDetailScreen extends StatefulWidget {
 
 class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
   Medicine? _medicine;
+  bool _didTryPreviousDayFallback = false;
+  bool _didRedirectToListFallback = false;
 
   @override
   void initState() {
@@ -103,6 +116,46 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                   _medicine = state.medicine;
                 });
               } else if (state is MedicineLoaded) {
+                final hasMatchedLog = state.medicines.any(
+                  (m) => m.id == widget.medicationId,
+                );
+
+                // Push bildiriminden açılışta tahmin edilen günde log bulunamazsa
+                // (ör. ertesi gün aynı saatten sonra tıklandıysa) bir önceki günü
+                // kontrol et; orada da yoksa güvenli olarak ilaç listesine düş.
+                if (widget.fallbackPrevDay &&
+                    widget.initialMedicationLog == null &&
+                    !hasMatchedLog) {
+                  if (!_didTryPreviousDayFallback) {
+                    _didTryPreviousDayFallback = true;
+                    final patientId =
+                        widget.patientIdOverride ?? state.patientId ?? '';
+                    if (patientId.isNotEmpty) {
+                      context.read<MedicineBloc>().add(
+                        LoadDailyMedicinesEvent(
+                          patientId,
+                          state.selectedDate.subtract(const Duration(days: 1)),
+                          loadMedicinesList: true,
+                        ),
+                      );
+                      return;
+                    }
+                  }
+                  if (!_didRedirectToListFallback) {
+                    _didRedirectToListFallback = true;
+                    final patientId =
+                        widget.patientIdOverride ?? state.patientId;
+                    context.goNamed(
+                      'caregiver_medications',
+                      queryParameters: {
+                        if (patientId != null && patientId.isNotEmpty)
+                          'patientId': patientId,
+                      },
+                    );
+                    return;
+                  }
+                }
+
                 try {
                   final log = state.medicines.firstWhere(
                     (m) => m.id == widget.medicationId,
@@ -163,7 +216,8 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
               medication ??= widget.initialMedicationLog;
 
               if (medication == null) {
-                if (state is MedicineLoading) {
+                if (state is MedicineLoading ||
+                    (widget.fallbackPrevDay && !_didRedirectToListFallback)) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (state is MedicineLoaded || state is MedicineDetailsLoaded) {
@@ -205,103 +259,28 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            // Large Pill Icon
-                            Builder(
-                              builder: (context) {
-                                final theme = Theme.of(context);
-                                final appColors = theme.appColors;
-                                final isMissed = medication!.isMissed;
-                                final isWarningState =
-                                    medication.isDelayed ||
-                                    medication.isTakenLate;
-
-                                return Container(
-                                  width: 120,
-                                  height: 120,
-                                  decoration: BoxDecoration(
-                                    color: isMissed
-                                        ? appColors.dangerContainer
-                                        : isWarningState
-                                        ? appColors.warningContainer
-                                        : theme.colorScheme.surface,
-                                    shape: BoxShape.circle,
-                                    border: isMissed
-                                        ? Border.all(
-                                            color: appColors.dangerBorder,
-                                            width: 2,
-                                          )
-                                        : isWarningState
-                                        ? Border.all(
-                                            color: appColors.warningBorder,
-                                            width: 2,
-                                          )
-                                        : Border.all(
-                                            color: theme
-                                                .colorScheme
-                                                .outlineVariant,
-                                          ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: appColors.softShadow,
-                                        blurRadius: 15,
-                                        spreadRadius: 2,
-                                      ),
-                                    ],
-                                  ),
-                                  child: Icon(
-                                    isMissed
-                                        ? Icons.warning_amber_rounded
-                                        : isWarningState
-                                        ? Icons.schedule_rounded
-                                        : Icons.medication,
-                                    size: 64,
-                                    color: isMissed
-                                        ? appColors.danger
-                                        : isWarningState
-                                        ? appColors.warning
-                                        : theme.colorScheme.primary,
-                                  ),
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 12),
-
-                            // Name
-                            Text(
-                              matchedMedicine?.name ?? medication.medicineName,
-                              style: AppTextStyles.detailHeroTitle(context),
-                              textAlign: TextAlign.center,
+                            MedicineDetailHeroHeader(
+                              medicineName:
+                                  matchedMedicine?.name ??
+                                  medication.medicineName,
+                              isMissed: medication.isMissed,
+                              isWarningState:
+                                  medication.isDelayed ||
+                                  medication.isTakenLate,
                             ),
                             const SizedBox(height: 24),
 
                             // Info Chips
-                            Wrap(
-                              alignment: WrapAlignment.center,
-                              spacing: 12,
-                              runSpacing: 12,
-                              children: [
-                                MedicineInfoChip(
-                                  icon: Icons.science,
-                                  label: 'Dozaj',
-                                  value: medication.dosage.trim().isNotEmpty
-                                      ? medication.dosage.trim()
-                                      : (matchedMedicine?.dosageForTime(
-                                              '$timeStr:00',
-                                            ) ??
-                                            matchedMedicine?.dosage ??
-                                            ''),
-                                ),
-                                MedicineInfoChip(
-                                  icon: Icons.calendar_today,
-                                  label: 'Tarih',
-                                  value: dateStr,
-                                ),
-                                MedicineInfoChip(
-                                  icon: Icons.access_time,
-                                  label: 'Saat',
-                                  value: timeStr,
-                                ),
-                              ],
+                            MedicineInfoChipsRow(
+                              dosage: medication.dosage.trim().isNotEmpty
+                                  ? medication.dosage.trim()
+                                  : (matchedMedicine?.dosageForTime(
+                                          '$timeStr:00',
+                                        ) ??
+                                        matchedMedicine?.dosage ??
+                                        ''),
+                              dateText: dateStr,
+                              timeText: timeStr,
                             ),
                             const SizedBox(height: 24),
 
@@ -316,51 +295,8 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                             if (instructions != null &&
                                 instructions.isNotEmpty) ...[
                               const SizedBox(height: 24),
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(20),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.surface,
-                                  borderRadius: AppRadius.xl,
-                                  border: Border.all(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.outlineVariant,
-                                  ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.info_outline,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.primary,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          'Kullanım Talimatı',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      instructions,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(height: 1.4),
-                                    ),
-                                  ],
-                                ),
+                              MedicineInstructionsCard(
+                                instructions: instructions,
                               ),
                             ],
                           ],

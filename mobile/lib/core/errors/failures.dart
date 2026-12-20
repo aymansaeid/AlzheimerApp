@@ -10,7 +10,17 @@ abstract class Failure extends Equatable {
 }
 
 class ServerFailure extends Failure {
-  const ServerFailure(super.message);
+  final int? statusCode;
+  final bool isConnectionError;
+
+  const ServerFailure(
+    super.message, {
+    this.statusCode,
+    this.isConnectionError = false,
+  });
+
+  @override
+  List<Object?> get props => [message, statusCode, isConnectionError];
 }
 
 class CacheFailure extends Failure {

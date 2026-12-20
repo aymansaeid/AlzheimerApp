@@ -51,12 +51,11 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBKkqmyeS6FfkR6lPF73xwFYmrTm35eJ58',
-    appId: '1:511431808324:android:2171244e67013a2da6f311',
+    appId: '1:511431808324:android:e9b4da7b941ce79ba6f311',
     messagingSenderId: '511431808324',
     projectId: 'alz-care-mobile',
     storageBucket: 'alz-care-mobile.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCcRUBvk6BEFcjvCORgFEN9ci86sD-6sDo',
     appId: '1:511431808324:ios:2b09c14706cf4271a6f311',

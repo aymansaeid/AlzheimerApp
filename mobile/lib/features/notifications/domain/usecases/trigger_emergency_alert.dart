@@ -1,4 +1,4 @@
-import 'package:dartz/dartz.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import '../../../../core/errors/failures.dart';
 import '../repositories/alert_repository.dart';
@@ -9,7 +9,7 @@ class TriggerEmergencyAlert {
 
   TriggerEmergencyAlert(this.repository);
 
-  Future<Either<Failure, Unit>> call({
+  Future<Either<Failure, void>> call({
     double? latitude,
     double? longitude,
     String? message,

@@ -13,8 +13,8 @@ class SafeZoneCalculator {
     required double zoom,
     required double circleRadiusInPixels,
   }) {
-    // Ekvatorda zoom 0 seviyesinde 256px tile başına metre sabiti
-    const double earthCircumferencePerTile = 156543.03392;
+    // Ekvatorda zoom 0 seviyesinde 512px vektör tile başına metre sabiti (256px / 2)
+    const double earthCircumferencePerTile = 78271.51696;
 
     final double latRadians = latitude * (math.pi / 180.0);
     final double metersPerPixel =
@@ -32,19 +32,19 @@ class SafeZoneCalculator {
     required double circleRadiusInPixels,
   }) {
     if (radiusInMeters <= 0 || circleRadiusInPixels <= 0) {
-      return 15.0;
+      return 14.0;
     }
 
-    const double earthCircumferencePerTile = 156543.03392;
+    const double earthCircumferencePerTile = 78271.51696;
     final double latRadians = latitude * (math.pi / 180.0);
     final double cosLat = math.cos(latRadians).abs().clamp(0.01, 1.0);
     final double ratio =
         (earthCircumferencePerTile * cosLat * circleRadiusInPixels) /
         radiusInMeters;
-    if (ratio <= 0) return 15.0;
+    if (ratio <= 0) return 14.0;
 
     final double zoom = math.log(ratio) / math.ln2;
-    return zoom.clamp(3.0, 18.0);
+    return zoom.clamp(2.0, 19.0);
   }
 
   /// Metre değerini kullanıcıya okunaklı göstermek için formatlar (Örn: "350 m" veya "1.4 km")
