@@ -55,7 +55,9 @@ class AuthInterceptor extends Interceptor {
     // 1. KRİTİK KURAL: 401 alan istek refresh isteğinin kendisi ise döngüyü kır
     if (isRefreshRequest) {
       _refreshTokenFuture = null;
-      await _handleLogout();
+      if (_isAuthRejectionError(err)) {
+        await _handleLogout();
+      }
       return handler.reject(err);
     }
 
@@ -81,12 +83,22 @@ class AuthInterceptor extends Interceptor {
         }
       } catch (e) {
         _refreshTokenFuture = null;
-        await _handleLogout();
+        if (_isAuthRejectionError(e) || e is _MissingTokenException) {
+          await _handleLogout();
+        }
         return handler.reject(err);
       }
     }
 
     return handler.next(err);
+  }
+
+  bool _isAuthRejectionError(Object error) {
+    if (error is DioException) {
+      final statusCode = error.response?.statusCode;
+      return statusCode == 401 || statusCode == 403;
+    }
+    return false;
   }
 
   Dio _resolveDio() => getIt.isRegistered<Dio>() ? getIt<Dio>() : bgGetIt<Dio>();
@@ -97,7 +109,7 @@ class AuthInterceptor extends Interceptor {
   Future<String?> _performRefreshToken() async {
     final currentToken = await _secureStorage.read(key: _accessTokenKey);
     if (currentToken == null || currentToken.isEmpty) {
-      throw Exception('No token found');
+      throw _MissingTokenException();
     }
 
     // Aktif isolate'teki mevcut Dio'yu çağırıyoruz
@@ -134,3 +146,5 @@ class AuthInterceptor extends Interceptor {
     _resolveAuthBloc()?.add(AuthLogoutRequested());
   }
 }
+
+class _MissingTokenException implements Exception {}
