@@ -160,4 +160,95 @@ public class AuthController : ControllerBase
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
+
+    /// <summary>
+    /// Forgot password, step 1: e-mails a 6-digit code.
+    /// </summary>
+    /// <remarks>
+    /// Always answers 200 with the same message, also for e-mails that have no account (so nobody can probe which
+    /// e-mails are registered). The code is valid for 15 minutes. Asking again within 60 seconds sends no new e-mail
+    /// (the previous code stays valid).
+    ///
+    ///     POST /api/Auth/forgot-password
+    ///     { "email": "ayse@gmail.com" }
+    /// </remarks>
+    /// <response code="200">`{ "message": "..." }`</response>
+    /// <response code="400">If no e-mail was given.</response>
+    /// <response code="503">If the e-mail could not be sent (try again later).</response>
+    [HttpPost("forgot-password")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
+    {
+        try
+        {
+            await _authService.RequestPasswordResetAsync(request);
+            return Ok(new { Message = "If this e-mail is registered, a reset code has been sent." });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { Error = ex.Message });
+        }
+        catch (Exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { Error = "The e-mail could not be sent. Please try again later." });
+        }
+    }
+
+    /// <summary>
+    /// Forgot password, optional step 2: checks the code before showing the new-password screen.
+    /// </summary>
+    /// <remarks>
+    /// Does not use the code up. A wrong code counts as an attempt: after 5 wrong attempts the code is cancelled
+    /// and a new one must be requested.
+    ///
+    ///     POST /api/Auth/verify-reset-code
+    ///     { "email": "ayse@gmail.com", "code": "482913" }
+    /// </remarks>
+    /// <response code="200">`{ "valid": true }`</response>
+    /// <response code="400">Wrong or expired code.</response>
+    [HttpPost("verify-reset-code")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> VerifyResetCode([FromBody] VerifyResetCodeRequest request)
+    {
+        try
+        {
+            await _authService.VerifyResetCodeAsync(request);
+            return Ok(new { Valid = true });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { Error = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Forgot password, step 3: sets the new password with the code.
+    /// </summary>
+    /// <remarks>
+    /// The code works once. After success, log in with the new password.
+    ///
+    ///     POST /api/Auth/reset-password
+    ///     { "email": "ayse@gmail.com", "code": "482913", "newPassword": "yeniSifre123" }
+    /// </remarks>
+    /// <response code="200">`{ "message": "..." }`</response>
+    /// <response code="400">Wrong or expired code, or the new password is shorter than 6 characters.</response>
+    [HttpPost("reset-password")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
+    {
+        try
+        {
+            await _authService.ResetPasswordAsync(request);
+            return Ok(new { Message = "Your password has been changed. You can log in now." });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { Error = ex.Message });
+        }
+    }
 }

@@ -15,6 +15,10 @@ public class User
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    public string? PasswordResetCodeHash { get; set; }
+    public DateTime? PasswordResetCodeExpiresAt { get; set; }
+    public int PasswordResetAttempts { get; set; }
+
     // Navigation Properties
     public ICollection<PatientFollower> FollowedPatients { get; set; } = new List<PatientFollower>();
     public ICollection<PatientFollower> Followers { get; set; } = new List<PatientFollower>();

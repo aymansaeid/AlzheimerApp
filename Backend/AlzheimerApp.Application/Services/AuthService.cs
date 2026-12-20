@@ -5,15 +5,27 @@ using AlzheimerApp.Application.Interfaces.Services;
 using AlzheimerApp.Domain.Entities;
 using BCrypt.Net;
 using AlzheimerApp.Domain.Enums;
+using System.Net;
+using System.Security.Cryptography;
+
 namespace AlzheimerApp.Application.Services;
 
 public class AuthService : IAuthService
 {
     private readonly IUserRepository _userRepository;
+    private readonly IEmailService _emailService;
 
-    public AuthService(IUserRepository userRepository)
+    // Forgot password rules
+    private static readonly TimeSpan ResetCodeLifetime = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan ResetCodeResendCooldown = TimeSpan.FromSeconds(60);
+    private const int MaxResetCodeAttempts = 5;
+    private const int MinPasswordLength = 6;
+    private const string InvalidResetCode = "The code is invalid or has expired.";
+
+    public AuthService(IUserRepository userRepository, IEmailService emailService)
     {
         _userRepository = userRepository;
+        _emailService = emailService;
     }
 
     public async Task<User> RegisterAsync(RegisterDto dto)
@@ -80,5 +92,92 @@ public class AuthService : IAuthService
         if (user == null) throw new Exception("User not found.");
 
         return user;
+    }
+
+    // ------------------------------------------------------------------ forgot password
+
+    public async Task RequestPasswordResetAsync(ForgotPasswordRequest request)
+    {
+        var email = request.Email?.Trim() ?? string.Empty;
+        if (email.Length == 0) throw new ArgumentException("Email is required.");
+
+        // Unknown e-mail: do nothing, but the caller answers the same way (nobody can probe which e-mails exist).
+        var user = await _userRepository.GetByEmailAsync(email);
+        if (user == null || !user.IsActive) return;
+
+        // Double taps / spam: at most one e-mail per minute. The previous code stays valid.
+        var now = DateTime.UtcNow;
+        if (user.PasswordResetCodeExpiresAt is DateTime expiresAt && expiresAt - ResetCodeLifetime > now - ResetCodeResendCooldown)
+            return;
+
+        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        user.PasswordResetCodeHash = BCrypt.Net.BCrypt.HashPassword(code);
+        user.PasswordResetCodeExpiresAt = now + ResetCodeLifetime;
+        user.PasswordResetAttempts = 0;
+        await _userRepository.UpdateAsync(user);
+
+        var name = WebUtility.HtmlEncode(user.FullName);
+        var html = $@"<div style=""font-family:Arial,sans-serif;max-width:480px"">
+  <p>Merhaba {name},</p>
+  <p>AlzheimerApp şifrenizi sıfırlamak için kodunuz:</p>
+  <p style=""font-size:32px;font-weight:bold;letter-spacing:8px"">{code}</p>
+  <p>Kod {(int)ResetCodeLifetime.TotalMinutes} dakika geçerlidir.</p>
+  <p style=""color:#777"">Bu isteği siz yapmadıysanız bu e-postayı dikkate almayın; şifreniz değişmez.</p>
+</div>";
+        var text = $"Merhaba {user.FullName},\n\nAlzheimerApp şifre sıfırlama kodunuz: {code}\n" +
+                   $"Kod {(int)ResetCodeLifetime.TotalMinutes} dakika geçerlidir.\n\n" +
+                   "Bu isteği siz yapmadıysanız bu e-postayı dikkate almayın.";
+
+        await _emailService.SendAsync(user.Email, user.FullName, $"AlzheimerApp şifre sıfırlama kodu: {code}", html, text);
+    }
+
+    public async Task VerifyResetCodeAsync(VerifyResetCodeRequest request)
+    {
+        await CheckResetCodeAsync(request.Email, request.Code);
+    }
+
+    public async Task ResetPasswordAsync(ResetPasswordRequest request)
+    {
+        if (string.IsNullOrEmpty(request.NewPassword) || request.NewPassword.Length < MinPasswordLength)
+            throw new ArgumentException($"The new password must be at least {MinPasswordLength} characters.");
+
+        var user = await CheckResetCodeAsync(request.Email, request.Code);
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        ClearResetCode(user); // one code = one reset
+        await _userRepository.UpdateAsync(user);
+    }
+
+    /// <summary>Returns the user if the code is right; otherwise counts the attempt and throws.</summary>
+    private async Task<User> CheckResetCodeAsync(string? email, string? code)
+    {
+        var user = await _userRepository.GetByEmailAsync(email?.Trim() ?? string.Empty);
+        if (user?.PasswordResetCodeHash == null || user.PasswordResetCodeExpiresAt == null)
+            throw new ArgumentException(InvalidResetCode);
+
+        if (user.PasswordResetCodeExpiresAt < DateTime.UtcNow || user.PasswordResetAttempts >= MaxResetCodeAttempts)
+        {
+            ClearResetCode(user);
+            await _userRepository.UpdateAsync(user);
+            throw new ArgumentException(InvalidResetCode + " Please request a new code.");
+        }
+
+        if (!BCrypt.Net.BCrypt.Verify((code ?? string.Empty).Trim(), user.PasswordResetCodeHash))
+        {
+            // 5 wrong tries burn the code, so a 6-digit code cannot be guessed.
+            user.PasswordResetAttempts++;
+            if (user.PasswordResetAttempts >= MaxResetCodeAttempts) ClearResetCode(user);
+            await _userRepository.UpdateAsync(user);
+            throw new ArgumentException(InvalidResetCode);
+        }
+
+        return user;
+    }
+
+    private static void ClearResetCode(User user)
+    {
+        user.PasswordResetCodeHash = null;
+        user.PasswordResetCodeExpiresAt = null;
+        user.PasswordResetAttempts = 0;
     }
 }

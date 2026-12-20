@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<IPatientInviteRepository, PatientInviteRepository>();
         services.AddSingleton<IFileStorageService, FirebaseStorageService>();
         services.AddSingleton<IMedicineScheduleSettings, MedicineScheduleSettings>();
+        services.AddSingleton<IEmailService, BrevoEmailService>();
 
         return services;
     }
