@@ -399,7 +399,6 @@ class _TrackerMapViewState extends State<_TrackerMapView>
                   if (!state.isEditingSafeZone &&
                       state.selectedPatientId != null) {
                     setState(() => _focusedSafeZoneId = null);
-                    _cameraController.isPatientOverviewMode = false;
                     bloc.add(const PatientSelected(null));
                   }
                 },

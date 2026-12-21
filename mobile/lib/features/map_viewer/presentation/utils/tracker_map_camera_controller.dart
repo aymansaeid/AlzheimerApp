@@ -34,7 +34,6 @@ class TrackerMapCameraController {
   bool hasAutoCentered = false;
   bool hasUserInteracted = false;
   bool isCenteredOnFollower = false;
-  bool isPatientOverviewMode = false;
 
   TrackerMapCameraController({required this.isMounted});
 
@@ -137,9 +136,6 @@ class TrackerMapCameraController {
     hasAutoCentered =
         !resolved.isFallback &&
         resolved.source != InitialCameraSource.dashboardSummaryLocation;
-    isPatientOverviewMode =
-        resolved.source == InitialCameraSource.selectedPatientSafeZones ||
-        resolved.source == InitialCameraSource.patientSafeZones;
     return resolved;
   }
 
@@ -162,7 +158,6 @@ class TrackerMapCameraController {
     isCenteredOnFollower = false;
 
     if (patient.currentLocation != null) {
-      isPatientOverviewMode = false;
       final zoom = currentZoom;
       animatedMapMove(
         patient.currentLocation!,
@@ -170,32 +165,7 @@ class TrackerMapCameraController {
             ? InitialMapCameraResolver.patientFocusZoom
             : zoom,
       );
-      return;
     }
-
-    if (patient.hasSafeZones) {
-      focusOnPatientOverview(patient, topPadding: topPadding);
-    }
-  }
-
-  void focusOnPatientOverview(
-    PatientEntity patient, {
-    required double topPadding,
-  }) {
-    if (!isMapReady) return;
-    isCenteredOnFollower = false;
-
-    final bounds = InitialMapCameraResolver.safeZoneBoundsForPatient(patient);
-    if (bounds != null) {
-      isPatientOverviewMode = true;
-      animatedBoundsMove(
-        bounds,
-        padding: EdgeInsets.fromLTRB(36, topPadding, 36, 236),
-      );
-      return;
-    }
-
-    focusOnPatientLocation(patient, topPadding: topPadding);
   }
 
   void focusOnSafeZone(
@@ -255,9 +225,6 @@ class TrackerMapCameraController {
     }
 
     hasAutoCentered = true;
-    isPatientOverviewMode =
-        target.source == InitialCameraSource.selectedPatientSafeZones ||
-        target.source == InitialCameraSource.patientSafeZones;
 
     if (target.bounds != null) {
       animatedBoundsMove(

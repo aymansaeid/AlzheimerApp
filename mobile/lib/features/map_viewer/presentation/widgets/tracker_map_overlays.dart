@@ -180,40 +180,25 @@ class TrackerMapOverlays extends StatelessWidget {
 
   void _handlePatientTap(BuildContext context, PatientEntity patient) {
     final isAlreadySelected = state.selectedPatientId == patient.id;
-    final wasFocusedOnSafeZone = focusedSafeZoneId != null;
-    if (wasFocusedOnSafeZone) {
+    if (focusedSafeZoneId != null) {
       onFocusedSafeZoneChanged(null);
     }
     if (!isAlreadySelected) {
       bloc.add(PatientSelected(patient.id));
-    }
-    if (patient.currentLocation != null || patient.hasSafeZones) {
-      final canToggleOverview =
-          isAlreadySelected &&
-          !wasFocusedOnSafeZone &&
-          patient.hasSafeZones &&
-          patient.currentLocation != null;
-
-      if (canToggleOverview) {
-        if (cameraController.isPatientOverviewMode) {
-          cameraController.focusOnPatientLocation(
-            patient,
-            topPadding: topPadding,
-          );
-        } else {
-          cameraController.focusOnPatientOverview(
-            patient,
-            topPadding: topPadding,
-          );
-        }
-      } else {
-        cameraController.focusOnPatientLocation(
-          patient,
-          topPadding: topPadding,
+      if (patient.currentLocation == null) {
+        AppSnackBar.showInfo(
+          context,
+          '${patient.name} henüz konum göndermedi.',
         );
       }
+      return;
+    }
+    if (patient.currentLocation != null) {
+      cameraController.focusOnPatientLocation(
+        patient,
+        topPadding: topPadding,
+      );
     } else {
-      cameraController.isPatientOverviewMode = false;
       AppSnackBar.showInfo(context, '${patient.name} henüz konum göndermedi.');
     }
   }
@@ -225,7 +210,7 @@ class TrackerMapOverlays extends StatelessWidget {
     if (state.selectedPatientId != patient.id) {
       bloc.add(PatientSelected(patient.id));
     }
-    if (patient.currentLocation != null || patient.hasSafeZones) {
+    if (patient.currentLocation != null) {
       cameraController.focusOnPatientLocation(
         patient,
         topPadding: topPadding,
@@ -235,7 +220,6 @@ class TrackerMapOverlays extends StatelessWidget {
 
   void _clearPatientSelection() {
     onFocusedSafeZoneChanged(null);
-    cameraController.isPatientOverviewMode = false;
     bloc.add(const PatientSelected(null));
   }
 
@@ -282,17 +266,6 @@ class TrackerMapOverlays extends StatelessWidget {
   ) {
     if (focusedSafeZoneId == zone.id) {
       onFocusedSafeZoneChanged(null);
-      if (cameraController.isPatientOverviewMode) {
-        cameraController.focusOnPatientOverview(
-          selectedPatient,
-          topPadding: topPadding,
-        );
-      } else {
-        cameraController.focusOnPatientLocation(
-          selectedPatient,
-          topPadding: topPadding,
-        );
-      }
     } else {
       onFocusedSafeZoneChanged(zone.id);
       cameraController.focusOnSafeZone(zone, topPadding: topPadding);
