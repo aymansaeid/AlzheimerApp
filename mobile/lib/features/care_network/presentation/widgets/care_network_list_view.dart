@@ -33,6 +33,7 @@ class CareNetworkListView extends StatelessWidget {
       onRefresh: onRefresh,
       child: TabScrollToTopListener(
         builder: (context, scrollController) => ListView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
           controller: scrollController,
           padding: const EdgeInsets.all(16.0),
           itemCount: patients.length,
