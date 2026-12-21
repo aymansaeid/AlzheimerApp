@@ -109,9 +109,17 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     final patientId = payload.patientId;
     if (patientId == null || patientId.isEmpty) return;
 
+    final bloc = context.read<TrackerMapBloc>();
+    if (_focusedSafeZoneId != null) {
+      setState(() => _focusedSafeZoneId = null);
+    }
+    if (bloc.state.selectedPatientId != patientId) {
+      bloc.add(PatientSelected(patientId));
+    }
+
     _pendingNotificationFocusPatientId = patientId;
     _cameraController.focusPatientIfReady(
-      context.read<TrackerMapBloc>().state,
+      bloc.state,
       patientId,
     );
   }

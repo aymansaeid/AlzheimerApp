@@ -9,6 +9,7 @@ import '../bloc/tracker_map_state.dart';
 import '../utils/initial_map_camera_resolver.dart';
 import '../utils/maplibre_geo_adapter.dart';
 import '../utils/maplibre_style_config.dart';
+import '../utils/patient_marker_z_order.dart';
 import 'expandable_patient_marker.dart';
 import 'follower_location_marker.dart';
 
@@ -24,7 +25,8 @@ class TrackerFlutterMap extends StatelessWidget {
     double zoom,
     double bearing,
     bool hasGesture,
-  ) onPositionChanged;
+  )
+  onPositionChanged;
   final VoidCallback onTapEmptyMap;
   final ValueChanged<PatientEntity> onPatientMarkerTap;
 
@@ -109,7 +111,11 @@ class TrackerFlutterMap extends StatelessWidget {
     final appColors = Theme.of(context).appColors;
     final specs = <_SafeZoneCircleSpec>[];
 
-    for (final patient in state.patients) {
+    final orderedPatients = PatientMarkerZOrder.sortForRendering(
+      state.patients,
+      selectedPatientId: state.selectedPatientId,
+    );
+    for (final patient in orderedPatients) {
       if (!patient.hasSafeZones) continue;
 
       final shouldShowAllForPatient =
@@ -161,13 +167,18 @@ class TrackerFlutterMap extends StatelessWidget {
   }
 
   Widget _buildMarkerLayer() {
+    final orderedPatients = PatientMarkerZOrder.sortForRendering(
+      state.patients
+          .where((patient) => patient.currentLocation != null)
+          .toList(growable: false),
+      selectedPatientId: state.selectedPatientId,
+    );
+
     return WidgetLayer(
       allowInteraction: true,
       markers: [
         if (state.followerLocation != null) _buildFollowerMarker(),
-        ...state.patients
-            .where((patient) => patient.currentLocation != null)
-            .map(_buildPatientMarker),
+        ...orderedPatients.map(_buildPatientMarker),
       ],
     );
   }
@@ -191,6 +202,7 @@ class TrackerFlutterMap extends StatelessWidget {
         alignment: Alignment.center,
         rotate: false,
         child: IgnorePointer(
+          key: ValueKey('patient_marker_${patient.id}'),
           child: RepaintBoundary(
             child: ValueListenableBuilder<double>(
               valueListenable: mapZoomNotifier,
@@ -226,6 +238,7 @@ class TrackerFlutterMap extends StatelessWidget {
       alignment: Alignment.bottomCenter,
       rotate: false,
       child: RepaintBoundary(
+        key: ValueKey('patient_marker_${patient.id}'),
         child: ValueListenableBuilder<double>(
           valueListenable: mapZoomNotifier,
           builder: (context, zoom, _) {
@@ -265,8 +278,9 @@ class _SafeZoneCanvasLayer extends StatelessWidget {
 
     for (var i = 0; i < specs.length; i++) {
       final spec = specs[i];
-      final metersPerPixel =
-          controller.getMetersPerPixelAtLatitude(spec.center.lat);
+      final metersPerPixel = controller.getMetersPerPixelAtLatitude(
+        spec.center.lat,
+      );
       if (metersPerPixel <= 0) continue;
 
       final radiusPx = spec.radiusInMeters / metersPerPixel;
