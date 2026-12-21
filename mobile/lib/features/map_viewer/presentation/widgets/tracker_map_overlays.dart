@@ -20,6 +20,7 @@ import 'safe_zone_setup_overlay.dart';
 
 class TrackerMapOverlays extends StatelessWidget {
   static const double _defaultNewSafeZoneRadiusMeters = 150.0;
+  static const double _maxInitialSafeZoneRadiusMeters = 1500.0;
 
   final TrackerMapState state;
   final TrackerMapBloc bloc;
@@ -124,8 +125,7 @@ class TrackerMapOverlays extends StatelessWidget {
         canManageSafeZones: canManageSelectedPatient,
         onClose: _clearPatientSelection,
         onAddSafeZone: () => _handleAddSafeZone(selectedPatient),
-        onFocusSafeZone: (zone) =>
-            _handleFocusSafeZone(selectedPatient, zone),
+        onFocusSafeZone: (zone) => _handleFocusSafeZone(selectedPatient, zone),
         onEditSafeZone: _handleEditSafeZone,
       ),
     );
@@ -242,19 +242,37 @@ class TrackerMapOverlays extends StatelessWidget {
   void _handleAddSafeZone(PatientEntity selectedPatient) {
     if (!canManageSelectedPatient) return;
     onFocusedSafeZoneChanged(null);
-    final target =
-        selectedPatient.currentLocation ??
-        (selectedPatient.hasSafeZones
-            ? selectedPatient.safeZones.last.center
-            : null) ??
-        state.followerLocation ??
-        cameraController.currentCenter;
-    final targetZoom = SafeZoneCalculator.calculateZoomForRadius(
-      latitude: target.latitude,
-      radiusInMeters: _defaultNewSafeZoneRadiusMeters,
-      circleRadiusInPixels: SafeZoneSetupOverlay.circleRadius,
-    );
-    cameraController.animatedMapMove(target, targetZoom);
+
+    final shouldAutoLocate =
+        !selectedPatient.hasSafeZones && !cameraController.hasUserInteracted;
+    if (shouldAutoLocate) {
+      final target =
+          selectedPatient.currentLocation ??
+          state.followerLocation ??
+          cameraController.currentCenter;
+      final targetZoom = SafeZoneCalculator.calculateZoomForRadius(
+        latitude: target.latitude,
+        radiusInMeters: _defaultNewSafeZoneRadiusMeters,
+        circleRadiusInPixels: SafeZoneSetupOverlay.circleRadius,
+      );
+      cameraController.animatedMapMove(target, targetZoom);
+    } else {
+      final currentCenter = cameraController.currentCenter;
+      final currentRadius = SafeZoneCalculator.calculateRadiusInMeters(
+        latitude: currentCenter.latitude,
+        zoom: cameraController.currentZoom,
+        circleRadiusInPixels: SafeZoneSetupOverlay.circleRadius,
+      );
+      if (currentRadius > _maxInitialSafeZoneRadiusMeters) {
+        final targetZoom = SafeZoneCalculator.calculateZoomForRadius(
+          latitude: currentCenter.latitude,
+          radiusInMeters: _defaultNewSafeZoneRadiusMeters,
+          circleRadiusInPixels: SafeZoneSetupOverlay.circleRadius,
+        );
+        cameraController.animatedMapMove(currentCenter, targetZoom);
+      }
+    }
+
     bloc.add(const SafeZoneEditModeToggled(true));
   }
 

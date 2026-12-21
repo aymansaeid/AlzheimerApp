@@ -268,8 +268,14 @@ class _TrackerMapViewState extends State<_TrackerMapView>
 
   void _onBlocStateChanged(BuildContext context, TrackerMapState state) {
     if (state.isEditingSafeZone && !_wasEditingSafeZone) {
-      _safeZoneRadiusNotifier.value =
-          state.editingSafeZone?.radiusInMeters ?? 150.0;
+      final editingZone = state.editingSafeZone;
+      _safeZoneRadiusNotifier.value = editingZone != null
+          ? editingZone.radiusInMeters
+          : SafeZoneCalculator.calculateRadiusInMeters(
+              latitude: _cameraController.currentCenter.latitude,
+              zoom: _cameraController.currentZoom,
+              circleRadiusInPixels: SafeZoneSetupOverlay.circleRadius,
+            );
     }
     _wasEditingSafeZone = state.isEditingSafeZone;
 
