@@ -28,11 +28,20 @@ class PatientLayout extends StatefulWidget {
 
 class _PatientLayoutState extends State<PatientLayout>
     with WidgetsBindingObserver {
+  /// Bildirim tıklama olaylarını dinleyen abonelik.
   StreamSubscription<NotificationPayload>? _tapSubscription;
+
+  /// Bakım ekibi değişiklik bildirimlerini dinleyen abonelik.
   StreamSubscription<NotificationPayload>? _careTeamSubscription;
+
+  /// Son ilaç alarmı senkronizasyonunun yapıldığı zaman (30 sn throttle için).
   DateTime? _lastMedicationSyncAt;
+
+  /// Aynı sekmeye tekrar dokunulduğunda liste başa kaydırmasını tetikleyen bildirimci.
   final TabScrollToTopNotifier _tabScrollNotifier = TabScrollToTopNotifier();
 
+  /// Yaşam döngüsü gözlemcisini ve bildirim dinleyicilerini kurar; uygulama
+  /// açılışında yerel ilaç alarmlarını zorla senkronize eder.
   @override
   void initState() {
     super.initState();
@@ -44,6 +53,7 @@ class _PatientLayoutState extends State<PatientLayout>
     _careTeamSubscription = notificationService.onCareTeamEvent.listen(
       _handleCareTeamEvent,
     );
+    // İlk açılışta hastanın güncel ilaç listesini çekip yerel alarmları hizala.
     _syncMedicationAlarms(force: true);
   }
 
@@ -68,6 +78,8 @@ class _PatientLayoutState extends State<PatientLayout>
     super.dispose();
   }
 
+  /// Uygulama ön plana döndüğünde ilaç alarmlarını (30 sn throttle ile) ve
+  /// arka planda gelen bakım ekibi güncelleme bayrağını kontrol eder.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
@@ -76,6 +88,7 @@ class _PatientLayoutState extends State<PatientLayout>
     }
   }
 
+  /// Ön planda gelen `NETWORK_UPDATED` olayında hasta dashboard'unu sessizce yeniler.
   void _handleCareTeamEvent(NotificationPayload payload) {
     if (!mounted) return;
     if (payload.actionType == NotificationActionType.networkUpdated) {
@@ -85,6 +98,8 @@ class _PatientLayoutState extends State<PatientLayout>
     }
   }
 
+  /// Arka plandayken diske yazılan bakım ekibi yenileme bayrağını tüketir ve
+  /// gerekiyorsa dashboard verisini sessizce günceller.
   Future<void> _consumeBackgroundNetworkSync() async {
     final pending = await NetworkSyncFlagStorage.consumePending();
     if (!mounted || !pending.hasPending) return;
@@ -93,6 +108,11 @@ class _PatientLayoutState extends State<PatientLayout>
     );
   }
 
+  /// Hasta cihazında ilaç listesini backend'den çekerek yerel alarmların
+  /// yeniden senkronize edilmesini tetikler.
+  ///
+  /// [force] değeri `false` ise gereksiz ağ çağrılarını önlemek için son
+  /// senkronizasyondan itibaren 30 saniyelik throttle uygulanır.
   void _syncMedicationAlarms({bool force = false}) {
     if (!force &&
         _lastMedicationSyncAt != null &&
@@ -104,10 +124,12 @@ class _PatientLayoutState extends State<PatientLayout>
     final authState = context.read<AuthBloc>().state;
     if (authState is AuthAuthenticated && authState.user.role == 'patient') {
       _lastMedicationSyncAt = DateTime.now();
+      // `MedicineRepositoryImpl.getMedicines` yanıt geldiğinde yerel alarmları otomatik senkronize eder.
       unawaited(getIt<GetMedicinesUseCase>()(authState.user.id));
     }
   }
 
+  /// İlaç hatırlatıcı bildirimine tıklandığında günlük ilaç ekranı verisini tazeler.
   void _handleNotificationTap(NotificationPayload payload) {
     if (!mounted) return;
     if (payload.actionType == NotificationActionType.medicationReminder) {

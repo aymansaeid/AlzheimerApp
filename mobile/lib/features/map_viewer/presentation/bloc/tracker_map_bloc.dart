@@ -17,6 +17,9 @@ import '../../domain/usecases/watch_tracked_patients_usecase.dart';
 import 'tracker_map_event.dart';
 import 'tracker_map_state.dart';
 
+/// Takipçi haritasının durumunu, REST ilk yüklemesini, SignalR canlı hasta
+/// konum akışını, güvenli bölge düzenleme işlemlerini ve takipçinin kendi GPS
+/// konumunu yöneten BLoC'tur.
 @injectable
 class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
   final WatchTrackedPatientsUseCase _watchTrackedPatientsUseCase;
@@ -63,6 +66,8 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
     });
   }
 
+  /// Ekran kapandığında tüm abonelikleri iptal eder ve SignalR bağlantısını
+  /// önbelleği temizleyerek sonlandırır.
   @override
   Future<void> close() {
     _networkSubscription?.cancel();
@@ -74,6 +79,8 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
     return super.close();
   }
 
+  /// Harita ilk açıldığında takipçi GPS akışını başlatır, REST ile son
+  /// konumları yükler ve SignalR üzerinden gelen canlı hasta listesini dinler.
   Future<void> _onStarted(
     TrackerMapStarted event,
     Emitter<TrackerMapState> emit,
@@ -186,6 +193,8 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
     }
   }
 
+  /// Takipçinin kendi konum akışını başlatır; 3 saniye içinde ilk konum
+  /// gelmezse durumu `unavailable` yaparak harita açılışını bloklamaz.
   void _startFollowerLocationTracking(Emitter<TrackerMapState> emit) {
     if (_followerLocationSubscription != null) return;
     _followerResolutionTimer?.cancel();
@@ -194,6 +203,7 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
       emit(
         state.copyWith(followerLocationStatus: FollowerLocationStatus.resolving),
       );
+      // GPS yavaşsa başlangıç kamerası çözümleyicisinin sonsuza dek beklemesini önle.
       _followerResolutionTimer = Timer(const Duration(seconds: 3), () {
         if (!isClosed &&
             state.followerLocation == null &&
@@ -229,6 +239,8 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
     await _loadPatients(emit, selectPatientId: event.selectPatientId);
   }
 
+  /// REST üzerinden takip edilen hastaların son konumlarını yükler ve SignalR
+  /// bağlantısını kurar.
   Future<void> _loadPatients(
     Emitter<TrackerMapState> emit, {
     String? selectPatientId,
@@ -307,6 +319,7 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
     }
   }
 
+  /// Seçili hasta için yeni bir güvenli bölge ekler veya mevcut bölgeyi günceller.
   Future<void> _onSafeZoneSaved(
     SafeZoneSaved event,
     Emitter<TrackerMapState> emit,
@@ -342,6 +355,7 @@ class TrackerMapBloc extends Bloc<TrackerMapEvent, TrackerMapState> {
     );
   }
 
+  /// Seçili hastaya ait belirtilen güvenli bölgeyi siler.
   Future<void> _onSafeZoneRemoved(
     SafeZoneRemoved event,
     Emitter<TrackerMapState> emit,

@@ -9,19 +9,39 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../../medication/domain/entities/medicine.dart';
 import '../../domain/utils/medication_alarm_calculator.dart';
 
+/// Yerel bildirimlerin önem, ses ve titreşim profillerini belirleyen kanal türleridir.
 enum LocalNotificationChannel {
+  /// Uygulama genelindeki standart yüksek öncelikli bildirimler.
   general,
+
+  /// Hasta SOS butonuna bastığında kullanılan acil alarm kanalı.
   emergencySos,
+
+  /// Güvenli bölge ihlali ve konum kaybı uyarı kanalı.
   safeZone,
+
+  /// Bölgeye dönüş ve konumun geri gelmesi gibi bilgi kanalı.
   statusUpdate,
+
+  /// Yerel ve uzak ilaç hatırlatma/kaçırılma alarm kanalı.
   medication,
+
+  /// Bakım ekibi üyelik ve yönetici yetkisi değişiklik kanalı.
   careTeam,
 }
 
+/// Cihaz içi (local) bildirim ve zamanlanmış ilaç alarmları sözleşmesidir.
 abstract class NotificationLocalDataSource {
+  /// Saat dilimi veritabanını, eklentiyi ve Android bildirim kanallarını kurar.
   Future<void> init();
+
+  /// Kullanıcı bir yerel bildirime tıkladığında JSON payload yayınlayan akış.
   Stream<String> get onNotificationTap;
+
+  /// Uygulama kapalıyken tıklanan ilk yerel bildirimin payload dizgesini döndürür.
   Future<String?> getInitialNotificationPayload();
+
+  /// Belirtilen [channel] profiliyle anlık bir yerel bildirim gösterir.
   Future<void> showNotification({
     required int id,
     required String title,
@@ -29,23 +49,39 @@ abstract class NotificationLocalDataSource {
     String? payload,
     LocalNotificationChannel channel = LocalNotificationChannel.general,
   });
+
+  /// Verilen [medications] listesini bekleyen yerel alarmlarla diff bazlı eşitler.
   Future<void> syncMedicationReminders(List<Medicine> medications);
+
+  /// Belirtilen [medicineId] ilacına ait tüm planlı yerel alarmları iptal eder.
   Future<void> cancelMedicationReminders(String medicineId);
+
+  /// Tüm ilaç hatırlatıcı alarmlarını iptal eder (diğer bildirimlere dokunmaz).
   Future<void> cancelAllMedicationReminders();
+
+  /// Uygulamaya ait tüm yerel bildirim ve alarmları tamamen temizler.
   Future<void> cancelAllNotifications();
 }
 
+/// `FlutterLocalNotificationsPlugin` kullanarak anlık yerel bildirimleri ve
+/// zamanlanmış ilaç alarmlarını yöneten veri kaynağı uygulamasıdır.
 @LazySingleton(as: NotificationLocalDataSource)
 class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
+  /// Yerel bildirim eklentisi örneği.
   final FlutterLocalNotificationsPlugin _localPlugin =
       FlutterLocalNotificationsPlugin();
 
+  /// Bildirim tıklama payload'larını yayınlayan broadcast controller.
   final StreamController<String> _tapController =
       StreamController<String>.broadcast();
+
+  /// `init` metodunun aynı oturumda tekrar çalışmasını önleyen bayrak.
   bool _isInitialized = false;
 
+  /// Yerel ilaç alarmı payload'larını ayırt etmek için kullanılan sabit tür etiketi.
   static const String _medType = 'MED_REMINDER';
 
+  /// Genel yüksek öncelikli Android bildirim kanalı.
   static const _generalChannel = AndroidNotificationChannel(
     'alzcare_high_priority_channel',
     'Önemli Bildirimler',
@@ -55,6 +91,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     playSound: true,
   );
 
+  /// Özel üçlü titreşim desenli acil durum (SOS) Android alarm kanalı.
   static final _emergencySosChannel = AndroidNotificationChannel(
     'emergency_sos_channel',
     'Acil Durum (SOS)',
@@ -65,6 +102,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     playSound: true,
   );
 
+  /// Güvenli bölge ihlali ve konum kaybı için azami önemde Android kanalı.
   static const _safeZoneChannel = AndroidNotificationChannel(
     'safezone_alerts_channel',
     'Güvenli Bölge Bildirimleri',
@@ -72,6 +110,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     importance: Importance.max,
   );
 
+  /// Güvenli bölgeye dönüş veya konum geri gelmesi için varsayılan önemde kanal.
   static const _statusUpdateChannel = AndroidNotificationChannel(
     'status_updates_channel',
     'Durum Güncellemeleri',
@@ -82,6 +121,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     playSound: true,
   );
 
+  /// Zamanı gelen ilaç alarmları için azami önemde Android kanalı.
   static const _medicationChannel = AndroidNotificationChannel(
     'medication_reminders_channel',
     'İlaç Hatırlatıcıları',
@@ -90,6 +130,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     importance: Importance.max,
   );
 
+  /// Bakım ekibi üyelik ve yönetici yetkisi değişiklikleri için Android kanalı.
   static const _careTeamChannel = AndroidNotificationChannel(
     'care_team_channel',
     'Bakım Ekibi Bildirimleri',
@@ -97,14 +138,21 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     importance: Importance.high,
   );
 
+  /// Yerel bildirim tıklama olaylarını ileten broadcast akış.
   @override
   Stream<String> get onNotificationTap => _tapController.stream;
 
+  /// Zaman dilimini (`Europe/Istanbul`), yerel bildirim eklentisini, tıklama
+  /// geri çağırımını ve 6 Android bildirim kanalını idempotent biçimde başlatır.
+  ///
+  /// iOS izin isteme bayrakları `false` bırakılır; izinler kullanıcının rolüne
+  /// göre `PermissionOverlayRepositoryImpl` üzerinden kontrollü istenir.
   @override
   Future<void> init() async {
     if (_isInitialized) return;
     _isInitialized = true;
 
+    // Zamanlanmış ilaç alarmlarının doğru yerel saatte çalması için TZ veritabanını yükle.
     tz.initializeTimeZones();
     try {
       tz.setLocalLocation(tz.getLocation('Europe/Istanbul'));
@@ -131,6 +179,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
       },
     );
 
+    // Android 8+ için 6 bildirim kanalının tamamını sisteme kaydet.
     final androidPlugin = _localPlugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -143,6 +192,8 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     await androidPlugin?.createNotificationChannel(_careTeamChannel);
   }
 
+  /// Uygulama kapalıyken bir yerel bildirime tıklanarak açıldıysa ilgili
+  /// payload dizgesini döndürür.
   @override
   Future<String?> getInitialNotificationPayload() async {
     try {
@@ -159,6 +210,9 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     return null;
   }
 
+  /// Verilen [title], [body] ve opsiyonel [payload] ile [channel] profiline
+  /// uygun Android öncelik/kategori ve iOS `InterruptionLevel` ayarlarıyla
+  /// anlık bildirim gösterir.
   @override
   Future<void> showNotification({
     required int id,
@@ -187,6 +241,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
             ? AndroidNotificationCategory.alarm
             : null;
 
+    // Acil, güvenli bölge ve ilaç bildirimleri iOS Focus modunu aşabilsin.
     final InterruptionLevel iosInterruptionLevel = switch (channel) {
       LocalNotificationChannel.emergencySos ||
       LocalNotificationChannel.safeZone ||
@@ -225,9 +280,15 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     );
   }
 
+  /// Verilen [medications] listesinden beklenen alarmları hesaplar ve cihazda
+  /// kurulu olan yerel ilaç alarmlarıyla diff tabanlı olarak senkronize eder.
+  ///
+  /// Değişmemiş alarmlara dokunulmaz, içeriği değişenler iptal edilip yeniden
+  /// kurulur ve artık aktif olmayan/silinen ilaçların alarmları kaldırılır.
   @override
   Future<void> syncMedicationReminders(List<Medicine> medications) async {
     try {
+      // Yalnızca MED_REMINDER tipindeki mevcut bekleyen alarmları ID'ye göre eşle.
       final pending = await _localPlugin.pendingNotificationRequests();
       final existingMap = <int, PendingNotificationRequest>{
         for (final req in pending)
@@ -258,7 +319,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
         }
       }
 
-      // Güncel listede olmayan eski bildirimleri sil
+      // Güncel ilaç listesinde yer almayan eski alarmları temizle.
       for (final existingId in existingMap.keys) {
         if (!expectedIds.contains(existingId)) {
           await _localPlugin.cancel(id: existingId);
@@ -269,6 +330,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     }
   }
 
+  /// Verilen [medicineId] değerine ait tüm planlı yerel ilaç alarmlarını siler.
   @override
   Future<void> cancelMedicationReminders(String medicineId) async {
     final pending = await _localPlugin.pendingNotificationRequests();
@@ -279,6 +341,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     }
   }
 
+  /// Yalnızca ilaç hatırlatıcı tipindeki tüm planlı yerel alarmları iptal eder.
   @override
   Future<void> cancelAllMedicationReminders() async {
     try {
@@ -293,6 +356,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     }
   }
 
+  /// Uygulamaya ait tüm bekleyen ve gösterilen yerel bildirimleri temizler.
   @override
   Future<void> cancelAllNotifications() async {
     try {
@@ -302,6 +366,11 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     }
   }
 
+  /// Tek bir [alarm] kaydını `zonedSchedule` ile işletim sistemine planlar.
+  ///
+  /// Önce `AndroidScheduleMode.exactAllowWhileIdle` denenir; Android exact
+  /// alarm izni yoksa `PlatformException` yakalanıp güvenli fallback olarak
+  /// `inexactAllowWhileIdle` moduna düşülür.
   Future<void> _scheduleAlarm(PlannedMedicationAlarm alarm) async {
     final DateTimeComponents? matchComponents = switch (alarm.repeatMode) {
       MedicationAlarmRepeatMode.none => null,
@@ -341,6 +410,7 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
         payload: alarm.payloadJson,
       );
     } on PlatformException catch (e) {
+      // Exact alarm izni kısıtlıysa alarmın tamamen kaybolmaması için inexact moda düş.
       debugPrint(
         'Exact alarm scheduling failed ($e), falling back to inexact.',
       );
@@ -357,6 +427,8 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     }
   }
 
+  /// Verilen JSON [payload] dizgesinin bir ilaç hatırlatıcısına (ve opsiyonel
+  /// olarak [targetMedicineId] ilacına) ait olup olmadığını kontrol eder.
   bool _isMedicationPayload(String? payload, {String? targetMedicineId}) {
     if (payload == null) return false;
     try {

@@ -14,25 +14,36 @@ import '../network/interceptors/auth_interceptor.dart';
 import '../network/interceptors/logging_interceptor.dart';
 import 'injection.config.dart';
 
-// 1. Ön plan (Main App) için standart GetIt instance'ınız
+/// Ön plan (ana Flutter UI isolate'ı) için standart `GetIt` servis locator'ı.
 final GetIt getIt = GetIt.instance;
 
-// 2. Arka plan (Background Isolate) için tamamen izole yepyeni GetIt instance'ı
+/// Arka plan konum servisi isolate'ı için ana uygulamadan tamamen yalıtılmış
+/// ayrı `GetIt` örneğidir.
+///
+/// Dart isolate'ları belleği paylaşmadığı için `location_bg_service.dart`
+/// içinde yalnızca konum gönderimi, pil ve ağ kontrolü için gereken hafif
+/// bağımlılıklar bu container'a kaydedilir.
 final GetIt bgGetIt = GetIt.asNewInstance();
 
+/// Ön plan (ana uygulama) için tüm `injectable` bağımlılıklarını kaydeder ve
+/// `DioClient` örneğini uygulama açılışında önceden çözümler.
 @InjectableInit(
   initializerName: 'init',
   preferRelativeImports: true,
   asExtension: true,
 )
-// Ön plan için başlatıcı (main.dart içinden çağrılacak)
 Future<void> configureDependencies() async {
   await getIt.init();
-  // Ön planda DioClient'ı eagerly resolve ediyoruz
+  // Ön planda DioClient'ı interceptor ayarlarıyla birlikte önceden çözümle.
   getIt<DioClient>();
 }
 
-// ARKA PLAN İÇİN HAFİFLETİLMİŞ BAŞLATICI (location_bg_service.dart içinden çağrılacak)
+/// İzole arka plan konum servisi (`onStart` / `onIosBackground`) için
+/// hafifletilmiş bağımlılık grafiğini [bgGetIt] üzerine kaydeder.
+///
+/// Yalnızca `FlutterSecureStorage`, `Dio` + `AuthInterceptor`, konum veri
+/// kaynağı/repository/usecase, `Battery` ve `Connectivity` kayıtlarını açarak
+/// arka plan isolate'ının bellek kullanımını düşük tutar.
 void configureBackgroundDependencies() {
   if (!bgGetIt.isRegistered<FlutterSecureStorage>()) {
     bgGetIt.registerLazySingleton<FlutterSecureStorage>(

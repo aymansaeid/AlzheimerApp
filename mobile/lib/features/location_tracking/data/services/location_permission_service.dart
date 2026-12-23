@@ -2,30 +2,52 @@ import 'package:geolocator/geolocator.dart';
 import 'package:injectable/injectable.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+/// Konum servisi ve izin durumunun uygulama genelindeki sadeleştirilmiş karşılığıdır.
 enum LocationAccessStatus {
-  granted, // İzin verildi, kullanılabilir
-  whileInUseOnly, // Yalnızca uygulama açıkken izin verildi (arka plan eksik)
-  serviceDisabled, // Telefonun GPS'i tamamen kapalı
-  denied, // İzin henüz verilmedi (sorulabilir)
-  deniedForever, // Kalıcı reddedildi (Ayarlara gitmek şart)
+  /// İstenen izin seviyesi verildi ve konum kullanılabilir.
+  granted,
+
+  /// Yalnızca uygulama açıkken izin verildi; hasta için arka plan izni eksiktir.
+  whileInUseOnly,
+
+  /// Cihazın genel konum (GPS) servisi tamamen kapalı.
+  serviceDisabled,
+
+  /// İzin henüz verilmedi; kullanıcıya sistem penceresi gösterilebilir.
+  denied,
+
+  /// İzin kalıcı olarak reddedildi; kullanıcının ayarlara yönlendirilmesi gerekir.
+  deniedForever,
 }
 
+/// Cihazın GPS servisi durumunu ve ön/arka plan konum izinlerini yöneten servistir.
+///
+/// Hasta rolünde güvenli bölge takibi için arka plan ("Her Zaman") izni zorunlu
+/// tutulurken, takipçi rolünde yalnızca haritada kendi konumunu görmek için
+/// uygulama açıkken izni yeterlidir.
 @lazySingleton
 class LocationPermissionService {
   /// Mevcut konum servisi ve izin durumunu kontrol eder.
-  /// Hasta rolü için [requireAlways] true gönderilmelidir.
+  ///
+  /// Hasta rolü için [requireAlways] parametresi `true` gönderilmelidir; bu
+  /// durumda yalnızca ön plan izni varsa [LocationAccessStatus.whileInUseOnly]
+  /// döndürülür.
   Future<LocationAccessStatus> checkStatus({bool requireAlways = false}) async {
+    // Önce cihaz genelindeki GPS servisinin açık olup olmadığını kontrol et.
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       return LocationAccessStatus.serviceDisabled;
     }
 
+    // Mevcut OS iznini rol gereksinimine göre eşleştir.
     final permission = await Geolocator.checkPermission();
     return _mapPermission(permission, requireAlways: requireAlways);
   }
 
-  /// Kullanıcıdan konum izni ister.
-  /// [requireAlways] true ise önce kullanım sırası iznini, ardından her zaman iznini ister.
+  /// Kullanıcıdan konum izni ister ve güncel durumu döndürür.
+  ///
+  /// [requireAlways] değeri `true` ise Android/iOS iki aşamalı izin kuralına
+  /// uygun olarak önce kullanım sırası izni, ardından "Her Zaman" izni istenir.
   Future<LocationAccessStatus> requestPermission({
     bool requireAlways = false,
   }) async {
@@ -39,6 +61,7 @@ class LocationPermissionService {
       permission = await Geolocator.requestPermission();
     }
 
+    // Ön plan izni alındıysa arka plan yükseltmesini ayrı çağrıyla iste.
     if (requireAlways && permission == LocationPermission.whileInUse) {
       await Permission.locationAlways.request();
     }
@@ -46,7 +69,7 @@ class LocationPermissionService {
     return checkStatus(requireAlways: requireAlways);
   }
 
-  /// Kullanıcıdan yalnızca uygulama açıkken konum izni ister.
+  /// Kullanıcıdan yalnızca uygulama açıkken geçerli ön plan konum izni ister.
   Future<LocationAccessStatus> requestForegroundPermission() async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
@@ -62,6 +85,9 @@ class LocationPermissionService {
   }
 
   /// Kullanıcıdan arka plan ("Her Zaman") konum izni ister.
+  ///
+  /// İzin hiç verilmemişse önce ön plan iznini ister; ön plan izni varsa ve
+  /// kalıcı red söz konusu değilse arka plan iznine yükseltme talebi açar.
   Future<LocationAccessStatus> requestBackgroundPermission() async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
@@ -77,6 +103,7 @@ class LocationPermissionService {
     }
 
     if (permission == LocationPermission.whileInUse) {
+      // Kalıcı red veya kısıtlama varsa sistem diyalogu tekrar açılmayacaktır.
       final alwaysStatus = await Permission.locationAlways.status;
       if (alwaysStatus.isPermanentlyDenied || alwaysStatus.isRestricted) {
         return LocationAccessStatus.deniedForever;
@@ -87,13 +114,14 @@ class LocationPermissionService {
     return checkStatus(requireAlways: true);
   }
 
-  /// Arka plan konum izninin kalıcı olarak reddedilip reddedilmediğini döndürür.
+  /// Arka plan konum izninin kalıcı olarak reddedilip reddedilmediğini veya
+  /// ebeveyn/kurum kısıtına takılıp takılmadığını döndürür.
   Future<bool> isBackgroundPermissionPermanentlyDenied() async {
     final status = await Permission.locationAlways.status;
     return status.isPermanentlyDenied || status.isRestricted;
   }
 
-  /// Cihazın uygulama izin ayarlarını veya konum ayarlarını açar.
+  /// GPS kapalıysa konum ayarlarını, açıksa uygulama izin ayarlarını açar.
   Future<void> openSettings() async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
@@ -103,14 +131,18 @@ class LocationPermissionService {
     }
   }
 
+  /// Cihazın genel konum (GPS) ayarları ekranını açar.
   Future<void> openLocationSettings() async {
     await Geolocator.openLocationSettings();
   }
 
+  /// Uygulamanın sistem izin ayarları ekranını açar.
   Future<void> openAppSettingsPage() async {
     await Geolocator.openAppSettings();
   }
 
+  /// `geolocator` paketinden dönen [permission] değerini [requireAlways]
+  /// şartına göre [LocationAccessStatus] karşılığına dönüştürür.
   LocationAccessStatus _mapPermission(
     LocationPermission permission, {
     required bool requireAlways,

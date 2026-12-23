@@ -1,44 +1,112 @@
 import 'dart:convert';
 import 'package:equatable/equatable.dart';
 
+/// Uygulamanın tanıdığı tüm uzak (FCM) ve yerel bildirim eylem türleridir.
 enum NotificationActionType {
+  /// Hasta tanımlı güvenli bölgenin dışına çıktı.
   safeZoneExit,
+
+  /// Hasta güvenli bölgeye geri döndü.
   safeZoneReturn,
+
+  /// Hastadan uzun süredir konum bilgisi alınamıyor.
   locationLost,
+
+  /// Kayıp olan hasta konumu tekrar alınmaya başlandı.
   locationRestored,
+
+  /// Hasta acil durum (SOS) butonunu tetikledi.
   emergencySos,
+
+  /// Hastanın planlanan bir ilaç dozu kaçırıldı veya gecikti.
   medicationMissed,
+
+  /// Hasta cihazında çalan yerel veya uzak ilaç hatırlatıcısı.
   medicationReminder,
+
+  /// Bakım ekibinde yönetici yetkisi devredildi.
   roleUpdated,
+
+  /// Bakım ekibine yeni bir üye katıldı.
   careTeamJoined,
+
+  /// Kullanıcı bir hastanın bakım ekibinden çıkarıldı.
   careTeamRemoved,
+
+  /// Arayüzün sessizce yenilenmesini isteyen ağ güncelleme sinyali.
   networkUpdated,
+
+  /// Desteklenmeyen veya sınıflandırılmamış bildirim türü.
   unknown,
 }
 
+/// FCM `data` haritasından veya yerel bildirim JSON'undan üretilen,
+/// tip güvenli bildirim yükü (payload) varlığıdır.
 class NotificationPayload extends Equatable {
+  /// Çözümlenmiş bildirim aksiyon türü.
   final NotificationActionType actionType;
+
+  /// Payload içindeki ham `type` dizesi.
   final String rawType;
+
+  /// İlgili hastanın benzersiz kimliği.
   final String? patientId;
+
+  /// İlgili hastanın görünen adı.
   final String? patientName;
+
+  /// İhlal veya dönüş yaşanan güvenli bölgenin adı.
   final String? zoneName;
+
+  /// Kaçırılan doz kaydının kimliği.
   final String? medicineLogId;
+
+  /// İlaç tanımının kimliği.
   final String? medicineId;
+
+  /// İlacın görünen adı.
   final String? medicineName;
+
+  /// Dozun planlanan saati (`HH:mm`).
   final String? scheduledTime;
+
+  /// Backend uyarı merkezi kaydının kimliği (okundu işaretleme için).
   final String? alertId;
+
+  /// Bakım ekibine katılan üyenin adı.
   final String? memberName;
+
+  /// Olayın alt değişim türü (varsa).
   final String? change;
+
+  /// Bildirimle gelen ek açıklama veya özel mesaj.
   final String? message;
+
+  /// Bildirim anındaki enlem bilgisi.
   final double? latitude;
+
+  /// Bildirim anındaki boylam bilgisi.
   final double? longitude;
+
+  /// Güvenli bölge dışı bildiriminin tekrar hatırlatma olup olmadığı.
   final bool isReminder;
+
+  /// Hastanın kaç dakikadır güvenli bölge dışında olduğu.
   final int? minutesOutside;
+
+  /// Hastadan son konum alınan yerel zaman damgası.
   final DateTime? lastSeenAt;
+
+  /// Konum sessizliğinin kaç dakikadır sürdüğü.
   final int? minutesSilent;
+
+  /// Bildirim anındaki hasta cihazı pil yüzdesi.
   final int? batteryLevel;
+
+  /// Değiştirilemez ham payload verisi.
   final Map<String, dynamic> rawData;
 
+  /// Tüm bildirim alanlarıyla yeni bir [NotificationPayload] oluşturur.
   const NotificationPayload({
     required this.actionType,
     required this.rawType,
@@ -63,6 +131,7 @@ class NotificationPayload extends Equatable {
     this.rawData = const {},
   });
 
+  /// Ham [data] haritasını tip güvenli [NotificationPayload] nesnesine dönüştürür.
   factory NotificationPayload.fromMap(Map<String, dynamic> data) {
     final rawType = data['type']?.toString().trim() ?? '';
     final actionType = switch (rawType) {
@@ -109,6 +178,8 @@ class NotificationPayload extends Equatable {
     );
   }
 
+  /// JSON dizgesi olarak verilen [rawJson] değerini ayrıştırır; geçersizse
+  /// `null` döndürür.
   static NotificationPayload? tryFromJsonString(String? rawJson) {
     if (rawJson == null || rawJson.trim().isEmpty) return null;
     try {
@@ -127,18 +198,21 @@ class NotificationPayload extends Equatable {
     return null;
   }
 
+  /// Boş veya yalnızca boşluk içeren değerleri `null` olarak normalize eder.
   static String? _readNonEmptyString(dynamic value) {
     if (value == null) return null;
     final str = value.toString().trim();
     return str.isEmpty ? null : str;
   }
 
+  /// Dinamik değeri güvenli biçimde `double` türüne çevirir.
   static double? _parseDouble(dynamic value) {
     if (value == null) return null;
     if (value is num) return value.toDouble();
     return double.tryParse(value.toString().trim());
   }
 
+  /// Dinamik değeri güvenli biçimde `int` türüne çevirir.
   static int? _parseInt(dynamic value) {
     if (value == null) return null;
     if (value is int) return value;
@@ -146,16 +220,19 @@ class NotificationPayload extends Equatable {
     return int.tryParse(value.toString().trim());
   }
 
+  /// Dinamik boolean veya `'true'` dizgesini `bool` değerine çevirir.
   static bool _parseBool(dynamic value) {
     if (value is bool) return value;
     return value?.toString().trim().toLowerCase() == 'true';
   }
 
+  /// ISO tarih dizgesini yerel saat diliminde `DateTime` nesnesine çevirir.
   static DateTime? _parseDateTime(dynamic value) {
     if (value == null) return null;
     return DateTime.tryParse(value.toString().trim())?.toLocal();
   }
 
+  /// Bildirimin yalnızca takipçi (caregiver) rolüne yönelik olup olmadığı.
   bool get isCaregiverAction => switch (actionType) {
     NotificationActionType.safeZoneExit ||
     NotificationActionType.safeZoneReturn ||
@@ -169,9 +246,11 @@ class NotificationPayload extends Equatable {
     _ => false,
   };
 
+  /// Bildirimin yalnızca hasta (patient) rolüne yönelik olup olmadığı.
   bool get isPatientAction =>
       actionType == NotificationActionType.medicationReminder;
 
+  /// Bildirimin uyarı merkezinde yeni kayıt olarak gösterilmesi gerekip gerekmediği.
   bool get isAlertCenterEvent => switch (actionType) {
     NotificationActionType.safeZoneExit => !isReminder,
     NotificationActionType.emergencySos ||
@@ -180,6 +259,7 @@ class NotificationPayload extends Equatable {
     _ => false,
   };
 
+  /// Bildirimin hastanın konum veya güvenli bölge durumunu değiştirip değiştirmediği.
   bool get isLocationStatusEvent => switch (actionType) {
     NotificationActionType.safeZoneExit ||
     NotificationActionType.safeZoneReturn ||
@@ -188,6 +268,7 @@ class NotificationPayload extends Equatable {
     _ => false,
   };
 
+  /// Bildirimin bakım ekibi üyeliği veya rol değişimiyle ilgili olup olmadığı.
   bool get isCareTeamEvent => switch (actionType) {
     NotificationActionType.roleUpdated ||
     NotificationActionType.careTeamJoined ||
@@ -196,6 +277,7 @@ class NotificationPayload extends Equatable {
     _ => false,
   };
 
+  /// Aynı bildirime art arda gelen çift tıklamaları ayırt etmek için kullanılan anahtar.
   String get dedupKey {
     final base =
         '$rawType|${alertId ?? medicineLogId ?? medicineId ?? patientId ?? ''}';
@@ -208,6 +290,8 @@ class NotificationPayload extends Equatable {
     return base;
   }
 
+  /// Verilen kullanıcı [role] değerine göre bildirime tıklandığında gidilecek
+  /// `go_router` yolunu hesaplar; uyumsuzsa `null` döndürür.
   String? resolveRouteForRole(String role, {DateTime? now}) {
     if (role == 'caregiver') {
       return switch (actionType) {
@@ -272,6 +356,8 @@ class NotificationPayload extends Equatable {
         : '/caregiver/medications';
   }
 
+  /// Gece yarısı geçişlerinde kaçırılan dozun hangi güne ait olduğunu
+  /// [referenceNow] ile [scheduledTime] değerini karşılaştırarak tahmin eder.
   DateTime _estimateMissedDoseDate(DateTime referenceNow) {
     final timeStr = scheduledTime?.trim();
     if (timeStr != null && timeStr.isNotEmpty) {
@@ -282,6 +368,7 @@ class NotificationPayload extends Equatable {
         if (hour != null && minute != null) {
           final scheduledMinutes = hour * 60 + minute;
           final nowMinutes = referenceNow.hour * 60 + referenceNow.minute;
+          // Doz saati şu anki saatten büyükse doz bir önceki güne aittir.
           if (scheduledMinutes > nowMinutes) {
             return referenceNow.subtract(const Duration(days: 1));
           }
@@ -291,6 +378,7 @@ class NotificationPayload extends Equatable {
     return referenceNow;
   }
 
+  /// `Equatable` eşitlik karşılaştırmasında kullanılan alan listesi.
   @override
   List<Object?> get props => [
     actionType,

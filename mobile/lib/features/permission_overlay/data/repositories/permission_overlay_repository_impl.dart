@@ -9,13 +9,27 @@ import 'package:mobile/features/notifications/service/notification_service.dart'
 import '../../domain/entities/permission_guard_snapshot.dart';
 import '../../domain/repositories/permission_overlay_repository.dart';
 
+/// Kullanıcının rolüne göre zorunlu konum ve bildirim izinlerini denetleyen
+/// repository uygulamasıdır.
+///
+/// İzinler tamamlandığında hasta cihazında arka plan konum servisini otomatik
+/// olarak başlatır, takipçi cihazında veya eksik izinde servisi durdurur ve
+/// bildirim izni varsa FCM token senkronizasyonunu tetikler.
 @LazySingleton(as: PermissionOverlayRepository)
 class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
+  /// GPS servisi ve ön/arka plan konum izinlerini sorgulayan servis.
   final LocationPermissionService _locationPermissionService;
+
+  /// Sistem bildirim iznini ve FCM izin akışını yöneten repository.
   final NotificationRepository _notificationRepository;
+
+  /// Bildirim izni verildiğinde FCM token'ı backend'e senkronize eden servis.
   final NotificationService _notificationService;
 
+  /// Oturum boyunca arka plan konum izninin en az bir kez sorulup sorulmadığı.
   bool _requestedAlwaysLocationOnce = false;
+
+  /// Oturum boyunca bildirim izninin en az bir kez sorulup sorulmadığı.
   bool _requestedNotificationOnce = false;
 
   PermissionOverlayRepositoryImpl(
@@ -24,12 +38,19 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
     this._notificationService,
   );
 
+  /// Oturum içi tek seferlik izin isteme bayraklarını sıfırlar.
   @override
   void resetSessionState() {
     _requestedAlwaysLocationOnce = false;
     _requestedNotificationOnce = false;
   }
 
+  /// Verilen [role] için eksik zorunlu izinleri tespit eder ve yan etki olarak
+  /// konum servisi ile FCM token senkronizasyonunu güncel duruma hizalar.
+  ///
+  /// Hasta rolünde "Her Zaman" konum izni verildiğinde
+  /// `LocationBgService.startTrackingIfNeeded` çağrılır; izin eksikse veya
+  /// kullanıcı takipçi ise `LocationBgService.stopTracking` çalıştırılır.
   @override
   Future<PermissionGuardSnapshot> checkRequiredPermissions(
     UserPermissionRole role,
@@ -39,6 +60,7 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
     final bool isNotificationGranted;
 
     if (role == UserPermissionRole.patient) {
+      // Hasta rolünde arka plan takibi zorunlu olduğu için requireAlways=true kullanılır.
       locationStatus = await _locationPermissionService.checkStatus(
         requireAlways: true,
       );
@@ -58,12 +80,14 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
         missingPermissions.add(RequiredPermissionType.notification);
       }
 
+      // Tüm konum izinleri tamamsa arka plan takip servisini başlat, değilse durdur.
       if (locationStatus == LocationAccessStatus.granted) {
         unawaited(LocationBgService.startTrackingIfNeeded());
       } else {
         unawaited(LocationBgService.stopTracking());
       }
 
+      // Bildirim izni verildiyse FCM token'ı backend ile eşitle.
       if (isNotificationGranted) {
         unawaited(_notificationService.syncFcmTokenIfAuthenticated());
       }
@@ -74,6 +98,7 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
         missingPermissions.add(RequiredPermissionType.notification);
       }
 
+      // Takipçi cihazında arka plan konum gönderim servisi asla çalışmamalıdır.
       unawaited(LocationBgService.stopTracking());
 
       if (isNotificationGranted) {
@@ -109,6 +134,8 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
     );
   }
 
+  /// İstenen [type] izni için sistem penceresini veya ayarlar ekranını açar ve
+  /// ardından [checkRequiredPermissions] ile güncel durumu döndürür.
   @override
   Future<PermissionGuardSnapshot> requestPermission(
     UserPermissionRole role,
@@ -163,6 +190,7 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
     return checkRequiredPermissions(role);
   }
 
+  /// Eksik olan [type] iznine karşılık gelen cihaz ayarları ekranını açar.
   @override
   Future<void> openSettingsFor(RequiredPermissionType type) async {
     switch (type) {

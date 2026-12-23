@@ -17,72 +17,117 @@ import '../domain/entities/notification_payload.dart';
 import '../domain/repository/notification_repository.dart';
 import '../domain/usecases/mark_alert_as_read.dart';
 
+/// Uygulama genelinde uzak (FCM) ve yerel bildirim yaşam döngüsünü orkestre
+/// eden merkezi servistir.
+///
+/// Görevleri şunlardır:
+/// - Uygulama başlangıcında ön plan, arka plan, kapalı durum (terminated) ve
+///   token yenileme dinleyicilerini tek merkezde bağlamak.
+/// - Ön planda gelen FCM mesajlarını rol ve oturum kontrolünden geçirip uygun
+///   yerel bildirim kanalında göstermek ve ilgili broadcast stream'leri beslemek.
+/// - Bildirim tıklamalarını 1500 ms dedup ile süzüp ilgili uyarıyı okundu
+///   işaretlemek ve `go_router` üzerinden güvenli biçimde yönlendirmek.
 @lazySingleton
 class NotificationService {
+  /// Uzak/yerel bildirim işlemlerini soyutlayan repository bağımlılığı.
   final NotificationRepository _repository;
+
+  /// JWT oturum token'ını doğrulamak için kullanılan güvenli depolama.
   final FlutterSecureStorage _secureStorage;
 
+  /// Bakım ekibi değişikliklerinde ham bildirim `type` değerini yayan controller.
   final StreamController<String> _careTeamUpdatedController =
       StreamController<String>.broadcast();
+
+  /// Bakım ekibi değişikliklerinde yapılandırılmış payload yayan controller.
   final StreamController<NotificationPayload> _careTeamEventController =
       StreamController<NotificationPayload>.broadcast();
+
+  /// Ön planda uyarı merkezi kapsamındaki bildirimleri yayan controller.
   final StreamController<NotificationPayload> _alertReceivedController =
       StreamController<NotificationPayload>.broadcast();
+
+  /// Konum ve güvenli bölge durumu değişimlerini yayan controller.
   final StreamController<NotificationPayload> _locationStatusUpdatedController =
       StreamController<NotificationPayload>.broadcast();
+
+  /// Kullanıcı uzak veya yerel bir bildirime tıkladığında tetiklenen controller.
   final StreamController<NotificationPayload> _notificationTapController =
       StreamController<NotificationPayload>.broadcast();
 
+  /// `initialize` metodunun yalnızca bir kez çalışmasını sağlayan bayrak.
   bool _initialized = false;
+
+  /// Mevcut oturumda FCM token'ın backend'e en az bir kez eşitlenip eşitlenmediği.
   bool _hasSyncedFcmToken = false;
+
+  /// Uygulama oturum doğrulaması tamamlanmadan tıklanan bekleyen bildirim yükü.
   NotificationPayload? _pendingPayload;
+
+  /// Çift tıklamayı engellemek için son işlenen bildirimin dedup anahtarı.
   String? _lastHandledTapKey;
+
+  /// Son bildirim tıklamasının işlendiği zaman damgası.
   DateTime? _lastHandledTapAt;
+
+  /// Aynı milisaniye içinde çakışmayı önleyen yerel bildirim sıra sayacı.
   int _localNotificationSeq = 0;
 
-  /// Emits FCM `type` (`ROLE_UPDATED`, `CARE_TEAM_REMOVED`, `CARE_TEAM_JOINED`)
-  /// when care-team membership or primary-admin status changes.
+  /// Bakım ekibi üyeliği veya ana yönetici yetkisi değiştiğinde FCM `type`
+  /// değerini (`ROLE_UPDATED`, `CARE_TEAM_REMOVED`, `CARE_TEAM_JOINED`) yayınlar.
   Stream<String> get onCareTeamUpdated => _careTeamUpdatedController.stream;
 
-  /// Emits structured payload when care-team membership or primary-admin status changes.
+  /// Bakım ekibi üyeliği veya rol değişimlerinde yapılandırılmış
+  /// `NotificationPayload` nesnesini yayınlar.
   Stream<NotificationPayload> get onCareTeamEvent =>
       _careTeamEventController.stream;
 
-  /// Emits structured payload when a foreground alert (`SAFEZONE_EXIT` non-reminder,
-  /// `LOCATION_LOST`, `EMERGENCY_SOS`, `MEDICATION_MISSED`) arrives.
+  /// Ön planda yeni bir uyarı (`SAFEZONE_EXIT` hatırlatma dışı,
+  /// `LOCATION_LOST`, `EMERGENCY_SOS`, `MEDICATION_MISSED`) ulaştığında yayınlar.
   Stream<NotificationPayload> get onAlertReceived =>
       _alertReceivedController.stream;
 
-  /// Emits structured payload when a foreground location/zone status event
-  /// (`SAFEZONE_EXIT`, `SAFEZONE_RETURN`, `LOCATION_RESTORED`) arrives.
+  /// Ön planda konum veya güvenli bölge durum olayı (`SAFEZONE_EXIT`,
+  /// `SAFEZONE_RETURN`, `LOCATION_RESTORED`) geldiğinde yayınlar.
   Stream<NotificationPayload> get onLocationStatusUpdated =>
       _locationStatusUpdatedController.stream;
 
-  /// Emits structured payload when the user taps a notification (remote or local).
+  /// Kullanıcı uzak veya yerel herhangi bir bildirime tıkladığında yayınlar.
   Stream<NotificationPayload> get onNotificationTap =>
       _notificationTapController.stream;
 
+  /// Verilen [_repository] ve [_secureStorage] ile servis örneğini oluşturur.
   NotificationService(this._repository, this._secureStorage);
 
+  /// Bildirim dinleyicilerini ve kapalı durumdan açılış (terminated) kontrolünü
+  /// idempotent biçimde başlatır.
+  ///
+  /// Uygulama açılışında (`main.dart`) bir kez çağrılır ve 5 adımı bağlar:
+  /// 1. Token yenilenme dinleyicisi.
+  /// 2. Ön planda (foreground) gelen FCM mesajları.
+  /// 3. Arka plandayken FCM bildirimine tıklanma olayı.
+  /// 4. Yerel bildirime (ön plan banner veya ilaç alarmı) tıklanma olayı.
+  /// 5. Uygulama tamamen kapalıyken tıklanan ilk uzak veya yerel mesajın yakalanması.
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
 
+    // Ön planda çift banner oluşmaması için sistem sunumunu kapat.
     await _repository.configureForegroundPresentation();
 
-    // 1. Token Değişimi Dinleyicisi
+    // 1. Token değişimi dinleyicisi.
     _repository.onTokenRefresh.listen(_handleTokenRefresh);
 
-    // 2. Uygulama ÖN PLANDAYKEN (Foreground) Gelen Mesajlar
+    // 2. Uygulama ön plandayken (foreground) gelen FCM mesajları.
     _repository.onForegroundMessage.listen(_handleForegroundMessage);
 
-    // 3. Uygulama ARKAPLANDAYKEN Bildirime Tıklanarak Açılma (FCM)
+    // 3. Uygulama arka plandayken FCM bildirimine tıklanarak açılma.
     _repository.onMessageOpenedApp.listen(_handleRemoteNotificationClick);
 
-    // 4. Yerel Bildirime Tıklanarak Açılma (Foreground FCM yerel banner veya ilaç alarmı)
+    // 4. Yerel bildirime tıklanarak açılma (ön plan FCM banner veya ilaç alarmı).
     _repository.onLocalNotificationTap.listen(_handleLocalNotificationClick);
 
-    // 5. Uygulama TAMAMEN KAPALIYKEN (Terminated) Bildirime Tıklanarak Açılma
+    // 5. Uygulama tamamen kapalıyken (terminated) bildirime tıklanarak açılma.
     final initialRemote = await _repository.getInitialRemoteMessage();
     if (initialRemote != null && initialRemote.data.isNotEmpty) {
       _pendingPayload = NotificationPayload.fromMap(initialRemote.data);
@@ -95,7 +140,10 @@ class NotificationService {
     }
   }
 
-  /// Kullanıcı giriş yapmışsa ve bildirim izni verilmişse mevcut FCM token'ı backend ile senkronize eder.
+  /// Kullanıcı giriş yapmışsa ve bildirim izni verilmişse mevcut FCM token'ını
+  /// backend ile senkronize eder.
+  ///
+  /// [force] değeri `false` ise aynı oturumda tekrar senkronizasyon yapılmaz.
   Future<void> syncFcmTokenIfAuthenticated({bool force = false}) async {
     if (_hasSyncedFcmToken && !force) return;
 
@@ -116,12 +164,20 @@ class NotificationService {
     }
   }
 
+  /// Çıkış (logout) veya yeni oturum durumunda token senkronizasyon bayrağını sıfırlar.
   void resetFcmSyncState() => _hasSyncedFcmToken = false;
 
+  /// Bekleyen (henüz yönlendirilmemiş) bildirim tıklama yükünü temizler.
   void clearPendingNotification() {
     _pendingPayload = null;
   }
 
+  /// Oturum doğrulandığında [authState] ile uyumlu bekleyen bildirim rotasını
+  /// tek seferlik tüketip döndürür.
+  ///
+  /// Kurulum tamamlanmadıysa veya rol rota ile uyumsuzsa `null` döner.
+  /// Uyumluysa uyarıyı arka planda okundu işaretler ve gerekiyorsa bakım ekibi
+  /// stream'lerini bilgilendirir.
   String? consumePendingRouteIfCompatible(AuthAuthenticated authState) {
     final payload = _pendingPayload;
     if (payload == null) return null;
@@ -132,6 +188,7 @@ class NotificationService {
     final route = payload.resolveRouteForRole(authState.user.role);
     if (route == null) return null;
 
+    // Aynı payload'un hemen ardından ikinci kez işlenmesini önle.
     _lastHandledTapKey = payload.dedupKey;
     _lastHandledTapAt = DateTime.now();
 
@@ -144,6 +201,8 @@ class NotificationService {
     return route;
   }
 
+  /// Zaman damgası ve sıra sayacını birleştirerek çakışmayan pozitif 31-bit
+  /// bir yerel bildirim kimliği üretir.
   int _nextNotificationId() {
     _localNotificationSeq = (_localNotificationSeq + 1) & 0x0FFFFFFF;
     return ((DateTime.now().millisecondsSinceEpoch & 0x0FFFFFFF) +
@@ -151,6 +210,8 @@ class NotificationService {
         0x7FFFFFFF;
   }
 
+  /// Bakım ekibi değişim olayını hem ham `type` hem de yapılandırılmış payload
+  /// stream'lerine yayınlar.
   void _emitCareTeam(NotificationPayload payload) {
     if (payload.rawType.isNotEmpty) {
       _careTeamUpdatedController.add(payload.rawType);
@@ -158,7 +219,8 @@ class NotificationService {
     _careTeamEventController.add(payload);
   }
 
-  // Token yenilenirse ve kullanıcı login ise backend'e gönder
+  /// FCM token yenilendiğinde aktif oturum varsa [newToken] değerini backend'e
+  /// günceller.
   Future<void> _handleTokenRefresh(String newToken) async {
     final authState = getIt<AuthBloc>().state;
     if (authState is! AuthAuthenticated) return;
@@ -175,8 +237,14 @@ class NotificationService {
     }
   }
 
-  // Kullanıcı uygulamayı kullanırken bildirim geldiğinde
+  /// Uygulama ön plandayken gelen FCM [message] nesnesini oturum ve rol
+  /// süzgecinden geçirip ilgili stream'leri tetikler ve uygun yerel kanalda
+  /// banner gösterir.
+  ///
+  /// `NETWORK_UPDATED` mesajı yalnızca sessiz veri yenilemesi tetikler ve
+  /// kullanıcıya görünür bir banner üretmez.
   Future<void> _handleForegroundMessage(RemoteMessage message) async {
+    // Oturum kapalıysa gelen ön plan bildirimlerini yoksay.
     final authState = getIt<AuthBloc>().state;
     if (authState is! AuthAuthenticated) {
       debugPrint(
@@ -185,6 +253,7 @@ class NotificationService {
       return;
     }
 
+    // Payload'u çözümle ve kullanıcı rolüyle uyumsuz bildirimleri filtrele.
     final payload = NotificationPayload.fromMap(message.data);
     if ((payload.isCaregiverAction && authState.user.role != 'caregiver') ||
         (payload.isPatientAction && authState.user.role != 'patient')) {
@@ -201,6 +270,7 @@ class NotificationService {
     final encodedPayload = jsonEncode(message.data);
 
     switch (payload.actionType) {
+      // Güvenli bölge dışı: hatırlatma değilse uyarı merkezine de ekle.
       case NotificationActionType.safeZoneExit:
         if (!payload.isReminder) {
           _alertReceivedController.add(payload);
@@ -228,6 +298,7 @@ class NotificationService {
           channel: LocalNotificationChannel.safeZone,
         );
 
+      // Güvenli bölgeye dönüş: yalnızca durum güncelleme kanalında bilgilendir.
       case NotificationActionType.safeZoneReturn:
         _locationStatusUpdatedController.add(payload);
         final patientName = payload.patientName ?? 'Takip edilen kişi';
@@ -246,6 +317,7 @@ class NotificationService {
           channel: LocalNotificationChannel.statusUpdate,
         );
 
+      // Konum alınamıyor: uyarı merkezi stream'i ve yüksek öncelikli kanal.
       case NotificationActionType.locationLost:
         _alertReceivedController.add(payload);
         final patientName = payload.patientName ?? 'Hasta';
@@ -261,6 +333,7 @@ class NotificationService {
           channel: LocalNotificationChannel.safeZone,
         );
 
+      // Konum tekrar alınıyor: harita/durum akışını güncelle ve bilgilendir.
       case NotificationActionType.locationRestored:
         _locationStatusUpdatedController.add(payload);
         final patientName = payload.patientName ?? 'Hasta';
@@ -276,6 +349,7 @@ class NotificationService {
           channel: LocalNotificationChannel.statusUpdate,
         );
 
+      // Acil durum SOS: alarm kategorili ve özel titreşimli acil durum kanalı.
       case NotificationActionType.emergencySos:
         _alertReceivedController.add(payload);
         final patientName = payload.patientName ?? 'Hasta';
@@ -291,6 +365,7 @@ class NotificationService {
           channel: LocalNotificationChannel.emergencySos,
         );
 
+      // Kaçırılan ilaç (takipçi tarafı): uyarı merkezi + ilaç kanalı.
       case NotificationActionType.medicationMissed:
         _alertReceivedController.add(payload);
         final patientName = payload.patientName ?? 'Hasta';
@@ -310,6 +385,7 @@ class NotificationService {
           channel: LocalNotificationChannel.medication,
         );
 
+      // İlaç hatırlatıcısı (hasta tarafı): ilaç kanalıyla göster.
       case NotificationActionType.medicationReminder:
         final medicineName = payload.medicineName ?? 'İlaç';
         final timePrefix = payload.scheduledTime != null
@@ -327,6 +403,7 @@ class NotificationService {
           channel: LocalNotificationChannel.medication,
         );
 
+      // Yönetici rol devri: bakım ekibi stream'lerini tetikle + careTeam kanalı.
       case NotificationActionType.roleUpdated:
         _emitCareTeam(payload);
         final patientName = payload.patientName ?? 'Hasta';
@@ -342,6 +419,7 @@ class NotificationService {
           channel: LocalNotificationChannel.careTeam,
         );
 
+      // Ekibe yeni üye katılımı: bakım ekibi stream'lerini tetikle + careTeam kanalı.
       case NotificationActionType.careTeamJoined:
         _emitCareTeam(payload);
         final memberName = payload.memberName ?? 'Yeni üye';
@@ -358,6 +436,7 @@ class NotificationService {
           channel: LocalNotificationChannel.careTeam,
         );
 
+      // Ekipten çıkarılma: bakım ekibi stream'lerini tetikle + careTeam kanalı.
       case NotificationActionType.careTeamRemoved:
         _emitCareTeam(payload);
         final patientName = payload.patientName ?? 'bu';
@@ -373,9 +452,11 @@ class NotificationService {
           channel: LocalNotificationChannel.careTeam,
         );
 
+      // Sessiz ağ güncellemesi: banner göstermeden yalnızca veri yenilemesini tetikle.
       case NotificationActionType.networkUpdated:
         _emitCareTeam(payload);
 
+      // Tanımlanmamış tipte notification bloğu varsa genel kanaldan göster.
       case NotificationActionType.unknown:
         if (message.notification != null) {
           await _repository.showLocalNotification(
@@ -391,12 +472,16 @@ class NotificationService {
     }
   }
 
+  /// Arka plandaki bir FCM [message] bildirimine tıklandığında veriyi
+  /// çözümleyip [_handlePayloadTap] akışına aktarır.
   void _handleRemoteNotificationClick(RemoteMessage message) {
     debugPrint('FCM bildirime tıklandı: ${message.data}');
     if (message.data.isEmpty) return;
     _handlePayloadTap(NotificationPayload.fromMap(message.data));
   }
 
+  /// Yerel bir bildirime tıklandığında gelen [rawPayload] JSON dizgesini
+  /// ayrıştırıp [_handlePayloadTap] akışına aktarır.
   void _handleLocalNotificationClick(String rawPayload) {
     debugPrint('Yerel bildirime tıklandı: $rawPayload');
     final payload = NotificationPayload.tryFromJsonString(rawPayload);
@@ -404,8 +489,14 @@ class NotificationService {
     _handlePayloadTap(payload);
   }
 
+  /// Tıklanan [payload] için 1500 ms dedup uygular, oturum hazırsa uyarıyı
+  /// okundu işaretler ve rolüne uygun rotaya güvenli biçimde yönlendirir.
+  ///
+  /// Oturum henüz yükleniyorsa payload [_pendingPayload] içine alınır ve giriş
+  /// tamamlandığında [consumePendingRouteIfCompatible] ile tüketilir.
   void _handlePayloadTap(NotificationPayload payload) {
     final now = DateTime.now();
+    // 1.5 saniye içindeki mükerrer tıklamaları yoksay.
     if (_lastHandledTapKey == payload.dedupKey &&
         _lastHandledTapAt != null &&
         now.difference(_lastHandledTapAt!) < const Duration(milliseconds: 1500)) {
@@ -438,6 +529,8 @@ class NotificationService {
     _notificationTapController.add(payload);
   }
 
+  /// [payload] içinde `alertId` varsa ilgili uyarıyı backend'de okundu olarak
+  /// işaretler.
   Future<void> _markAlertAsReadIfPresent(NotificationPayload payload) async {
     final alertId = payload.alertId;
     if (alertId == null || alertId.isEmpty) return;
@@ -456,6 +549,8 @@ class NotificationService {
     }
   }
 
+  /// `appRouter.go` yönlendirmesini Flutter frame zamanlayıcısının güvenli
+  /// fazında (`idle` veya `postFrameCallbacks`) çalıştırır.
   void _navigateSafely(String route) {
     void go() {
       try {

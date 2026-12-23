@@ -11,32 +11,64 @@ import '../widgets/map_status_alert_banner.dart';
 import 'initial_map_camera_resolver.dart';
 import 'maplibre_geo_adapter.dart';
 
-/// Manages camera movements, native GPU animations, auto-centering, and
-/// zoom/focus state for [TrackerMapPage].
+/// Harita ekranı (`TrackerMapPage`) için kamera hareketlerini, native GPU
+/// animasyonlarını, otomatik odaklamayı ve zoom/yön durumunu yönetir.
+///
+/// Uzun konum atlamalarında (`> 2500 m`) `CameraAnimation.fly`, kısa mesafe
+/// geçişlerinde `CameraAnimation.ease` kullanarak pürüzsüz ve boş kare
+/// bırakmayan bir kamera deneyimi sunar.
 class TrackerMapCameraController {
+  /// Varsayılan odaklanma yakınlaştırma seviyesi.
   static const double defaultFocusZoom =
       InitialMapCameraResolver.followerFocusZoom;
+
+  /// `ease` yerine `fly` animasyonuna geçilen mesafe eşiği (metre).
   static const double _flyAnimationThresholdMeters = 2500.0;
+
+  /// Çoklu nokta veya güvenli bölge bounds sığdırmasında üst zoom sınırı.
   static const double _maxBoundsFitZoom = 15.5;
+
+  /// Tek bir güvenli bölgeye odaklanırken izin verilen en yüksek zoom.
   static const double _maxSafeZoneFocusZoom = 19.0;
+
+  /// İki koordinat arasındaki metre mesafesini ve ofseti hesaplayan yardımcı.
   static const Distance _distance = Distance();
 
+  /// Bağlı widget'ın hâlâ ağaçta olup olmadığını doğrulayan geri çağırım.
   final bool Function() isMounted;
 
+  /// Aktif MapLibre native harita kontrolcüsü.
   MapController? _mapController;
+
+  /// Haritanın ilk çiziminde kilitlenen (latched) başlangıç kamera hedefi.
   InitialMapCameraTarget? initialCameraTarget;
 
+  /// Bilinen son kamera merkez koordinatı.
   LatLng _lastCenter = InitialMapCameraResolver.turkeyFallbackCenter;
+
+  /// Bilinen son zoom seviyesi.
   double _lastZoom = InitialMapCameraResolver.turkeyFallbackZoom;
+
+  /// Bilinen son harita dönme açısı (derece).
   double _lastBearing = 0.0;
 
+  /// MapLibre kontrolcüsünün hazır olup olmadığı.
   bool isMapReady = false;
+
+  /// İlk otomatik odaklama işleminin tamamlanıp tamamlanmadığı.
   bool hasAutoCentered = false;
+
+  /// Kullanıcının haritayı elle kaydırıp/yakınlaştırıp etkileşime girip girmediği.
   bool hasUserInteracted = false;
+
+  /// Kameranın o an takipçi konumuna kilitli olup olmadığı.
   bool isCenteredOnFollower = false;
 
+  /// [isMounted] kontrol geri çağırımıyla kamera yöneticisini başlatır.
   TrackerMapCameraController({required this.isMounted});
 
+  /// MapLibre'den gelen [controller] örneğini bağlar ve ilk kamera anlık
+  /// görüntüsünü günceller.
   void attachController(MapController controller) {
     _mapController = controller;
     final cam = controller.camera;
@@ -47,6 +79,8 @@ class TrackerMapCameraController {
     }
   }
 
+  /// Her kamera hareketinde son [center], [zoom] ve [bearing] bilgisini
+  /// bellekte senkron tutar.
   void updateCameraSnapshot({
     required LatLng center,
     required double zoom,
@@ -57,6 +91,7 @@ class TrackerMapCameraController {
     _lastBearing = bearing;
   }
 
+  /// Haritanın güncel merkez koordinatı.
   LatLng get currentCenter {
     final cam = _mapController?.camera;
     if (cam != null) {
@@ -65,12 +100,17 @@ class TrackerMapCameraController {
     return _lastCenter;
   }
 
+  /// Haritanın güncel zoom seviyesi.
   double get currentZoom => _mapController?.camera?.zoom ?? _lastZoom;
 
+  /// Haritanın güncel kuzey açısı (bearing, derece).
   double get currentBearing => _mapController?.camera?.bearing ?? _lastBearing;
 
-  /// Returns the exact geographic coordinate at the geometric center of the
-  /// map viewport, unaffected by any active [CameraPosition.padding].
+  /// Aktif kamera padding değerinden etkilenmeden ekranın geometrik ortasına
+  /// karşılık gelen gerçek coğrafi koordinatı döndürür.
+  ///
+  /// Güvenli bölge kurulum çemberinin tam ortasındaki koordinatı almak için
+  /// kullanılır.
   LatLng viewportCenter(Size viewportSize) {
     final controller = _mapController;
     if (controller != null &&
@@ -86,6 +126,7 @@ class TrackerMapCameraController {
     return currentCenter;
   }
 
+  /// Harita kamerasına uygulanmış aktif padding değerini sıfırlar.
   void clearCameraPadding() {
     final controller = _mapController;
     if (controller == null || !isMounted()) return;
@@ -96,6 +137,8 @@ class TrackerMapCameraController {
     );
   }
 
+  /// Üstte gösterilen uyarı banner sayısına göre dinamik üst padding değerini
+  /// hesaplar; böylece odaklanan konum banner altında kalmaz.
   double topBannerPadding(TrackerMapState state) {
     final alerts = MapStatusAlertBanner.resolveAlerts(
       patients: state.patients,
@@ -106,6 +149,12 @@ class TrackerMapCameraController {
     return 120;
   }
 
+  /// Harita ilk kez oluşturulurken başlangıç hedefini çözer ve bir kez
+  /// kilitler ([initialCameraTarget]).
+  ///
+  /// Uygun bir hedef henüz yoksa `null` döndürür; böylece `TrackerMapPage`
+  /// geçici olarak yükleme ekranı gösterip haritanın yanlış konumda açılmasını
+  /// önler.
   InitialMapCameraTarget? resolveOrLatchInitialTarget(
     TrackerMapState state, {
     required String? initialPatientId,
@@ -139,6 +188,7 @@ class TrackerMapCameraController {
     return resolved;
   }
 
+  /// Harita hazırsa ve [patientId] listede varsa kamerayı ilgili hastaya odaklar.
   void focusPatientIfReady(TrackerMapState state, String patientId) {
     if (!isMapReady) return;
     final target = state.patients.cast<PatientEntity?>().firstWhere(
@@ -150,6 +200,10 @@ class TrackerMapCameraController {
     }
   }
 
+  /// Kamerayı [patient] hastasının anlık konumuna animasyonlu biçimde taşır.
+  ///
+  /// Mevcut zoom hasta odak seviyesinin altındaysa en az
+  /// [InitialMapCameraResolver.patientFocusZoom] değerine yaklaştırılır.
   void focusOnPatientLocation(
     PatientEntity patient, {
     required double topPadding,
@@ -168,6 +222,8 @@ class TrackerMapCameraController {
     }
   }
 
+  /// Kamerayı seçilen [zone] güvenli bölgesinin dört uç noktasını ekrana
+  /// sığdıracak şekilde animasyonlu biçimde odaklar.
   void focusOnSafeZone(
     SafeZoneEntity zone, {
     required double topPadding,
@@ -189,6 +245,8 @@ class TrackerMapCameraController {
     );
   }
 
+  /// Kullanıcı henüz haritayla etkileşime girmediyse ve güvenli bölge
+  /// düzenlenmiyorsa, gerçek veri geldiğinde kamerayı bir kez otomatik odaklar.
   void tryAutoCenter(
     TrackerMapState state, {
     required String? initialPatientId,
@@ -210,6 +268,7 @@ class TrackerMapCameraController {
     );
     if (target == null || target.isFallback) return;
 
+    // Dashboard ipucu zaten hedefe 50m'den yakınsa gereksiz ikinci animasyon yapma.
     if (initialCameraTarget?.source ==
             InitialCameraSource.dashboardSummaryLocation &&
         target.bounds == null) {
@@ -241,12 +300,18 @@ class TrackerMapCameraController {
     }
   }
 
+  /// Devam eden herhangi bir native kamera animasyonunu anında durdurur.
   void cancelActiveMoveAnimation() {
     final controller = _mapController;
     if (controller == null || !isMounted()) return;
     unawaited(controller.stopCamera());
   }
 
+  /// Mesafeye göre en uygun native GPU animasyon profilini seçer.
+  ///
+  /// 2500 m üzerindeki sıçramalarda `fly` (1400 ms) geçişi kullanarak ani
+  /// kare değişimi ve boş tile hissini azaltır; kısa mesafelerde `ease` (550 ms)
+  /// tercih eder.
   CameraAnimation _animationForDistance(double distanceMeters) {
     if (distanceMeters > _flyAnimationThresholdMeters) {
       return const CameraAnimation.fly(
@@ -259,6 +324,8 @@ class TrackerMapCameraController {
     );
   }
 
+  /// Kamerayı [destLocation] koordinatına ve [destZoom] seviyesine mesafeye
+  /// duyarlı native animasyonla taşır.
   void animatedMapMove(
     LatLng destLocation,
     double destZoom, {
@@ -287,6 +354,8 @@ class TrackerMapCameraController {
     );
   }
 
+  /// Kamerayı verilen [bounds] sınır kutusunu [padding] boşluklarıyla ekrana
+  /// sığdıracak şekilde animasyonlu olarak taşır.
   void animatedBoundsMove(
     MapGeoBounds bounds, {
     required EdgeInsets padding,
@@ -314,6 +383,7 @@ class TrackerMapCameraController {
     );
   }
 
+  /// Haritanın dönüş açısını yumuşak animasyonla tekrar kuzeye (`0°`) hizalar.
   void resetNorth() {
     final controller = _mapController;
     if (controller == null || !isMounted()) return;
@@ -329,6 +399,8 @@ class TrackerMapCameraController {
     );
   }
 
+  /// Kamerayı takipçinin [followerLocation] konumuna ortalar; zaten merkezdeyse
+  /// zoom seviyesini en az `15.0` değerine yaklaştırır.
   void centerOnFollower(LatLng? followerLocation) {
     final controller = _mapController;
     if (followerLocation == null || !isMapReady || controller == null) return;
@@ -352,6 +424,7 @@ class TrackerMapCameraController {
     }
   }
 
+  /// Native harita kontrolcüsü referansını serbest bırakır.
   void dispose() {
     _mapController = null;
   }

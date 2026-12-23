@@ -6,35 +6,67 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:injectable/injectable.dart';
 import 'package:signalr_netcore/signalr_client.dart';
 
+/// Gerçek zamanlı konum ve güvenli bölge güncellemelerini SignalR üzerinden
+/// dinleyen veri kaynağı sözleşmesidir.
 abstract class LocationHubDataSource {
+  /// Backend'den gelen anlık hasta konum güncellemeleri akışı.
   Stream<Map<String, dynamic>> get locationUpdates;
+
+  /// Backend'den gelen anlık güvenli bölge listesi güncellemeleri akışı.
   Stream<Map<String, dynamic>> get safeZonesUpdates;
+
+  /// SignalR hub'ına bağlanır ve belirtilen [patientIds] hastalarına abone olur.
   Future<void> connectAndSubscribe(Iterable<String> patientIds);
+
+  /// Aktif SignalR bağlantısını kapatır ve abonelik durumunu temizler.
   Future<void> disconnect();
 }
 
+/// SignalR (`/hubs/location`) istemcisini yöneten [LocationHubDataSource] uygulamasıdır.
+///
+/// Bağlantı kopması durumunda otomatik yeniden bağlanır ve yeniden bağlandığında
+/// `_resubscribe` ile takip edilen hastalara tekrar abone olur. Yarış durumlarını
+/// engellemek için [_connectionGeneration] nesil sayacını kullanır.
 @LazySingleton(as: LocationHubDataSource)
 class LocationHubDataSourceImpl implements LocationHubDataSource {
+  /// SignalR JWT kimlik doğrulaması için kullanılan güvenli depolama.
   final FlutterSecureStorage _secureStorage;
 
+  /// Aktif SignalR hub bağlantı nesnesi.
   HubConnection? _hub;
+
+  /// Eski asenkron bağlantı/abonelik çağrılarını geçersiz kılan nesil sayacı.
   int _connectionGeneration = 0;
+
+  /// Abone olunan hasta kimliklerinin güncel kümesi.
   final Set<String> _subscribedPatientIds = {};
+
+  /// `ReceiveLocationUpdate` olaylarını yayınlayan broadcast controller.
   final StreamController<Map<String, dynamic>> _locationUpdatesController =
       StreamController<Map<String, dynamic>>.broadcast();
+
+  /// `SafeZonesUpdated` olaylarını yayınlayan broadcast controller.
   final StreamController<Map<String, dynamic>> _safeZonesUpdatesController =
       StreamController<Map<String, dynamic>>.broadcast();
 
+  /// Verilen [_secureStorage] bağımlılığıyla veri kaynağını oluşturur.
   LocationHubDataSourceImpl(this._secureStorage);
 
+  /// Anlık hasta konum güncellemelerini yayınlayan akış.
   @override
   Stream<Map<String, dynamic>> get locationUpdates =>
       _locationUpdatesController.stream;
 
+  /// Anlık güvenli bölge güncellemelerini yayınlayan akış.
   @override
   Stream<Map<String, dynamic>> get safeZonesUpdates =>
       _safeZonesUpdatesController.stream;
 
+  /// `/hubs/location` SignalR hub'ına JWT ile bağlanır ve [patientIds]
+  /// listesindeki hastaların canlı takibine abone olur.
+  ///
+  /// Zaten aynı hasta kümesiyle bağlıysa gereksiz yeniden bağlantı açmaz;
+  /// listeden hasta çıkarıldıysa eski bağlantıyı kapatıp temiz abonelik kurar.
   @override
   Future<void> connectAndSubscribe(Iterable<String> patientIds) async {
     final rawBaseUrl = dotenv.env['BASE_URL'] ?? '';
@@ -53,6 +85,7 @@ class LocationHubDataSourceImpl implements LocationHubDataSource {
       return;
     }
 
+    // Aynı hasta setiyle zaten bağlıysa bağlantıyı yeniden kurma.
     final hadRemovedPatient = _subscribedPatientIds.any(
       (id) => !nextIds.contains(id),
     );
@@ -79,6 +112,7 @@ class LocationHubDataSourceImpl implements LocationHubDataSource {
           .withUrl(
             '$cleanBaseUrl/hubs/location',
             options: HttpConnectionOptions(
+              // Her bağlantı/yeniden bağlanma denemesinde güncel JWT token'ı oku.
               accessTokenFactory: () async =>
                   (await _secureStorage.read(key: 'jwt_token')) ?? '',
             ),
@@ -86,6 +120,7 @@ class LocationHubDataSourceImpl implements LocationHubDataSource {
           .withAutomaticReconnect()
           .build();
 
+      // Sunucunun yayınladığı anlık konum güncellemelerini stream'e aktar.
       createdHub.on('ReceiveLocationUpdate', (args) {
         if (args == null || args.isEmpty) return;
         final raw = args[0];
@@ -94,6 +129,7 @@ class LocationHubDataSourceImpl implements LocationHubDataSource {
         }
       });
 
+      // Sunucunun yayınladığı güvenli bölge değişikliklerini stream'e aktar.
       createdHub.on('SafeZonesUpdated', (args) {
         if (args == null || args.isEmpty) return;
         final raw = args[0];
@@ -102,6 +138,7 @@ class LocationHubDataSourceImpl implements LocationHubDataSource {
         }
       });
 
+      // Yeniden bağlantı tamamlandığında tüm hastalara otomatik tekrar abone ol.
       createdHub.onreconnected(({String? connectionId}) {
         if (!identical(_hub, createdHub)) return;
         debugPrint('LocationHubDataSource: Yeniden bağlandı ($connectionId).');
@@ -124,6 +161,7 @@ class LocationHubDataSourceImpl implements LocationHubDataSource {
       debugPrint('LocationHubDataSource: Bağlandı (${hub.connectionId}).');
     }
 
+    // Bekleme sırasında daha yeni bir bağlantı/disconnect gerçekleştiyse çık.
     if (generation != _connectionGeneration || !identical(_hub, hub)) {
       if (hub.state != HubConnectionState.Disconnected) {
         try {
@@ -136,6 +174,11 @@ class LocationHubDataSourceImpl implements LocationHubDataSource {
     await _resubscribe(hub, generation);
   }
 
+  /// Bağlı [hub] üzerinden [_subscribedPatientIds] kümesindeki her hasta için
+  /// `SubscribeToPatientTracking` sunucu metodunu çağırır.
+  ///
+  /// [generation] değeri güncel nesille eşleşmezse veya bağlantı kapanırsa
+  /// döngüyü erken sonlandırır.
   Future<void> _resubscribe(HubConnection hub, int generation) async {
     if (generation != _connectionGeneration ||
         !identical(_hub, hub) ||
@@ -158,6 +201,7 @@ class LocationHubDataSourceImpl implements LocationHubDataSource {
     }
   }
 
+  /// Aktif SignalR bağlantısını sonlandırır ve abonelik listesini sıfırlar.
   @override
   Future<void> disconnect() async {
     _connectionGeneration++;

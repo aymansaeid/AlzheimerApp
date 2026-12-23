@@ -75,6 +75,8 @@ class _TrackerMapViewState extends State<_TrackerMapView>
   int _savedAlertBannerPage = 0;
   StreamSubscription<NotificationPayload>? _notificationTapSubscription;
 
+  /// Yaşam döngüsü gözlemcisini, kamera yöneticisini ve bildirim tıklama
+  /// odaklanma dinleyicisini kurar; harita ilk yüklemesini tetikler.
   @override
   void initState() {
     super.initState();
@@ -97,6 +99,8 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     );
   }
 
+  /// Konum veya güvenli bölge bildirimine tıklandığında ilgili hastayı seçip
+  /// harita kamerasını o hastaya odaklar.
   void _onNotificationTap(NotificationPayload payload) {
     if (!mounted) return;
     if (payload.actionType != NotificationActionType.safeZoneExit &&
@@ -131,6 +135,8 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     }
   }
 
+  /// Takipçinin kendi konum iznini (`requireAlways: false`) denetler; izin
+  /// varsa GPS akışını başlatır, yoksa gerekirse izin alt sayfasını açar.
   Future<void> _checkFollowerLocationPermission({
     required bool promptIfDenied,
   }) async {
@@ -247,6 +253,8 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     }
   }
 
+  /// Harita ilk açılırken tam liste yüklenmeden önce dashboard özetindeki son
+  /// konum bilgisini geçici kamera ipucu olarak okur.
   LatLng? _readDashboardHintLocation(BuildContext context) {
     final targetId = widget.initialPatientId;
     if (targetId == null || targetId.isEmpty) return null;
@@ -266,6 +274,8 @@ class _TrackerMapViewState extends State<_TrackerMapView>
     return null;
   }
 
+  /// BLoC durum değişimlerinde güvenli bölge yarıçapını, ilk otomatik
+  /// odaklamayı, bekleyen bildirim odağını ve hata snackbar'larını yönetir.
   void _onBlocStateChanged(BuildContext context, TrackerMapState state) {
     if (state.isEditingSafeZone && !_wasEditingSafeZone) {
       final editingZone = state.editingSafeZone;
@@ -323,6 +333,7 @@ class _TrackerMapViewState extends State<_TrackerMapView>
       body: BlocConsumer<TrackerMapBloc, TrackerMapState>(
         listener: _onBlocStateChanged,
         builder: (context, state) {
+          // Başlangıç hedefi netleşmeden MapLibreMap'i oluşturma; ani konum atlamasını önler.
           final initialTarget = _cameraController.resolveOrLatchInitialTarget(
             state,
             initialPatientId: widget.initialPatientId,

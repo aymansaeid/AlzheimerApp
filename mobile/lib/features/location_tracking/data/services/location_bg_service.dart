@@ -17,18 +17,41 @@ import 'package:mobile/features/location_tracking/data/services/adaptive_locatio
 import 'package:mobile/features/location_tracking/domain/usecases/log_location_usecase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// iOS arka plan gönderimleri arasında korunan son gönderim zamanının tercih anahtarı.
 const String _lastSentTimestampPrefsKey = 'location_bg_last_sent_at_ms';
+
+/// iOS arka plan uyandırmalarında ardışık gönderimler arasındaki asgari bekleme süresi.
 const Duration _iosBackgroundMinGap = Duration(seconds: 60);
+
+/// İzole arka plan servisinde JWT hasta oturumu doğrulamasının önbellek süresi.
 const Duration _sessionCacheTtl = Duration(seconds: 60);
 
+/// Hastanın konum ve pil bilgisini uygulama kapalıyken de arka planda takip edip
+/// backend'e ileten servis yöneticisidir.
+///
+/// Android'de kalıcı bildirimli foreground service (`FOREGROUND_SERVICE_LOCATION`)
+/// ve `autoStartOnBoot` ile çalışır; iOS'ta `onForeground` ve periyodik arka plan
+/// uyandırma (`onIosBackground`) akışlarını yapılandırır.
 class LocationBgService {
+  /// Android kalıcı ön plan servisi bildiriminin kanal kimliği.
   static const String _notificationChannelId = 'location_channel';
+
+  /// Android ön plan servisi bildiriminin benzersiz kimlik numarası.
   static const int _foregroundNotificationId = 888;
+
+  /// Servisin aynı uygulama oturumunda tekrar yapılandırılmasını önleyen bayrak.
   static bool _isInitialized = false;
 
+  /// Android bildirim kanalını oluşturur ve `FlutterBackgroundService`
+  /// platform yapılandırmasını idempotent biçimde tamamlar.
+  ///
+  /// Uygulama başlangıcında (`main.dart`) bir kez çağrılır; servisin kendisi
+  /// burada başlatılmaz (`autoStart: false`). Gerçek başlatma yalnızca hasta
+  /// rolü ve konum izni doğrulandığında [startTrackingIfNeeded] ile yapılır.
   static Future<void> initializeService() async {
     if (_isInitialized) return;
 
+    // Android 8+ için foreground service bildiriminin bağlanacağı düşük öncelikli kanal.
     final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
     final androidPlugin = flutterLocalNotificationsPlugin
         .resolvePlatformSpecificImplementation<
@@ -68,6 +91,8 @@ class LocationBgService {
     _isInitialized = true;
   }
 
+  /// Servis yapılandırmasını garanti eder ve henüz çalışmıyorsa arka plan konum
+  /// takip servisini başlatır.
   static Future<void> startTrackingIfNeeded() async {
     await initializeService();
     final service = FlutterBackgroundService();
@@ -77,6 +102,8 @@ class LocationBgService {
     }
   }
 
+  /// Yalnızca Android/iOS platformlarında çalışan arka plan konum servisine
+  /// `stop` komutu göndererek servisi güvenli biçimde sonlandırır.
   static Future<void> stopTracking() async {
     if (!Platform.isAndroid && !Platform.isIOS) return;
     final service = FlutterBackgroundService();
@@ -87,28 +114,72 @@ class LocationBgService {
   }
 }
 
+/// Arka plan isolate giriş noktası; konum, pil, bağlantı ve periyodik yoklama
+/// akışlarının tamamını izole bellek alanında orkestre eder.
+///
+/// Ana Flutter UI isolate'ından tamamen bağımsız çalıştığı için kendi `.env`
+/// yüklemesini ve hafifletilmiş `bgGetIt` bağımlılık kurulumunu yapar.
+/// Gönderim şartları [AdaptiveLocationTrackerPolicy] tarafından belirlenir ve
+/// şu 5 tetikleyiciden biri gerçekleştiğinde sunucuya konum iletilir:
+/// 1. Servis ilk açıldığında alınan başlangıç konumu.
+/// 2. GPS akışından gelen gerçek hareket (veya throttle bitiminde trailing flush).
+/// 3. İnternet bağlantısı geri geldiğinde bekleyen/taze konum.
+/// 4. Şarj durumu değiştiğinde (30 sn debounce sonrası) sıfır GPS maliyetiyle.
+/// 5. 2 dakikalık bakım zamanlayıcısında heartbeat süresi dolduğunda.
 @pragma('vm:entry-point')
 void onStart(ServiceInstance service) async {
   DartPluginRegistrant.ensureInitialized();
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Aktif GPS konum akışı aboneliği.
   StreamSubscription<Position>? positionSubscription;
+
+  // Cihaz GPS servisinin açılıp kapanmasını izleyen abonelik.
   StreamSubscription<ServiceStatus>? serviceStatusSubscription;
+
+  // Şarj/deşarj durumu değişimlerini dinleyen abonelik.
   StreamSubscription<BatteryState>? batteryStateSubscription;
+
+  // Ağ bağlantısı (Wi-Fi/mobil/çevrimdışı) değişimlerini dinleyen abonelik.
   StreamSubscription<List<ConnectivityResult>>? connectivitySubscription;
+
+  // Hareketsiz moda geçiş ve heartbeat kontrolünü yürüten periyodik zamanlayıcı.
   Timer? maintenanceTimer;
+
+  // Throttle nedeniyle ertelenen gerçek hareketin gönderim zamanlayıcısı.
   Timer? trailingFlushTimer;
+
+  // Servisin durdurulduğunu işaretleyen yaşam döngüsü bayrağı.
   bool isStopped = false;
+
+  // Aynı anda birden fazla HTTP gönderiminin çakışmasını önleyen kilit.
   bool isSending = false;
+
+  // Heartbeat gönderiminin devam ettiğini belirten kilit.
   bool isHeartbeatInFlight = false;
+
+  // Cihazdan alınan veya başarıyla gönderilen en son konum kaydı.
   Position? lastKnownPosition;
+
+  // Ağ yokluğu, hata veya throttle nedeniyle bellekte bekletilen konum.
   Position? pendingPosition;
+
+  // Eski async stream yeniden başlatmalarını elemek için nesil sayacı.
   int streamEpoch = 0;
+
+  // Halihazırda dinlenen GPS akışının güç modu.
   TrackingPowerMode? activeStreamMode;
+
+  // Halihazırda dinlenen GPS akışının düşük pil profilinde olup olmadığı.
   bool activeStreamLowBattery = false;
+
+  // Son hasta oturumu doğrulamasının yapıldığı zaman damgası.
   DateTime? lastSessionVerifiedAt;
+
+  // Önbellekte tutulan son oturum geçerlilik sonucu.
   bool cachedSessionValid = false;
 
+  // Tüm abonelik ve zamanlayıcıları kapatıp arka plan servisini güvenli biçimde sonlandırır.
   Future<void> stopAll() async {
     if (isStopped) return;
     isStopped = true;
@@ -123,13 +194,16 @@ void onStart(ServiceInstance service) async {
 
   service.on('stop').listen((_) => unawaited(stopAll()));
 
+  // İzole alanda ortam değişkenlerini ve hafifletilmiş DI container'ını hazırla.
   await dotenv.load(fileName: '.env');
   if (!bgGetIt.isRegistered<LogLocationUseCase>()) {
     configureBackgroundDependencies();
   }
 
+  // Oturum JWT doğrulaması için arka plan secure storage örneği.
   final secureStorage = bgGetIt<FlutterSecureStorage>();
 
+  // Aktif bir hasta oturumu olup olmadığını 60 sn önbellekle doğrular.
   Future<bool> isSessionActive({bool forceRefresh = false}) async {
     final now = DateTime.now();
     if (!forceRefresh &&
@@ -142,6 +216,7 @@ void onStart(ServiceInstance service) async {
     return cachedSessionValid;
   }
 
+  // Aktif hasta oturumu yoksa servisi hiç GPS açmadan hemen sonlandır.
   if (!await isSessionActive(forceRefresh: true)) {
     debugPrint(
       'LocationBgService: Aktif hasta oturumu yok, servis durduruluyor.',
@@ -150,11 +225,13 @@ void onStart(ServiceInstance service) async {
     return;
   }
 
+  // Arka plan isolate'ından çözümlenen konum, pil, bağlantı ve karar nesneleri.
   final logLocation = bgGetIt<LogLocationUseCase>();
   final battery = bgGetIt<Battery>();
   final connectivity = bgGetIt<Connectivity>();
   final policy = AdaptiveLocationTrackerPolicy();
 
+  // Cihazda en az bir ağ taşıyıcısının (Wi-Fi/mobil vb.) etkin olup olmadığını kontrol eder.
   Future<bool> hasNetworkTransport() async {
     try {
       final results = await connectivity.checkConnectivity();
@@ -165,6 +242,7 @@ void onStart(ServiceInstance service) async {
     }
   }
 
+  // Son başarılı gönderim zamanını iOS background fetch ile paylaşmak için diske yazar.
   Future<void> persistLastSentTimestamp(DateTime now) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -175,6 +253,7 @@ void onStart(ServiceInstance service) async {
     } catch (_) {}
   }
 
+  // Önce canlı GPS okuması dener; zaman aşımı veya hata olursa son bilinen konuma düşer.
   Future<Position?> resolveBestPosition({
     required LocationAccuracy accuracy,
     required Duration timeLimit,
@@ -195,6 +274,7 @@ void onStart(ServiceInstance service) async {
     }
   }
 
+  // Birbirini çağıran yerel fonksiyonların önceden bildirimi.
   late Future<void> Function(
     TrackingPowerMode mode, {
     bool forceRestart,
@@ -207,6 +287,7 @@ void onStart(ServiceInstance service) async {
   sendSample;
   late void Function(Position position, Duration delay) scheduleTrailingFlush;
 
+  // Throttle süresinin bitiminde bekleyen konumu politika üzerinden yeniden değerlendirip gönderir.
   Future<void> flushPendingPosition() async {
     if (isStopped || pendingPosition == null || isSending) return;
     final candidate = pendingPosition!;
@@ -222,18 +303,21 @@ void onStart(ServiceInstance service) async {
     }
   }
 
+  // Gerçek hareket kaybolmasın diye konumu [delay] kadar sonra kuyruktan göndermek üzere planlar.
   scheduleTrailingFlush = (Position position, Duration delay) {
     pendingPosition = position;
     trailingFlushTimer?.cancel();
     trailingFlushTimer = Timer(delay, () => unawaited(flushPendingPosition()));
   };
 
+  // Konum ve güncel pil bilgisini oturum/ağ kontrollerinden geçirip backend'e gönderir.
   sendSample =
       (
         Position position, {
         bool fromBatteryEvent = false,
       }) async {
         if (isStopped) return;
+        // Başka bir gönderim sürüyorsa yeni konumu beklemeye al.
         if (isSending) {
           if (!fromBatteryEvent) {
             pendingPosition = position;
@@ -246,6 +330,7 @@ void onStart(ServiceInstance service) async {
           return;
         }
 
+        // İnternet yoksa ağı yormadan backoff başlat ve konumu bellekte beklet.
         if (!await hasNetworkTransport()) {
           if (!fromBatteryEvent) {
             pendingPosition = position;
@@ -259,6 +344,7 @@ void onStart(ServiceInstance service) async {
 
         isSending = true;
         try {
+          // Her gönderimde güncel pil yüzdesi ve şarj durumunu ekle; profil değişirse stream'i yenile.
           final batteryInfo = await _readBattery(battery);
           final batteryProfileChanged = policy.updateBatteryState(
             level: batteryInfo.level,
@@ -288,6 +374,7 @@ void onStart(ServiceInstance service) async {
                 pendingPosition = position;
               }
               debugPrint('Konum gönderilemedi: ${f.message}');
+              // Token geçersizleştiyse oturumu tazeleyip gerekirse servisi durdur.
               if (f is UnauthorizedFailure &&
                   !await isSessionActive(forceRefresh: true)) {
                 await stopAll();
@@ -318,6 +405,7 @@ void onStart(ServiceInstance service) async {
           debugPrint('Konum gönderim hatası: $e');
         } finally {
           isSending = false;
+          // Gönderim sırasında daha yeni bir konum geldiyse kısa gecikmeyle kuyruktan gönder.
           if (!isStopped &&
               pendingPosition != null &&
               pendingPosition != position) {
@@ -326,6 +414,7 @@ void onStart(ServiceInstance service) async {
         }
       };
 
+  // GPS stream'inden gelen her konumu politika motoruna sokup mod geçişi veya gönderim kararı alır.
   Future<void> handlePosition(Position position) async {
     if (isStopped) return;
     lastKnownPosition = position;
@@ -334,6 +423,7 @@ void onStart(ServiceInstance service) async {
       _toSample(position),
       DateTime.now(),
     );
+    // Hedef güç modu değiştiyse GPS stream ayarlarını yeni profile güncelle.
     if (decision.desiredMode != policy.currentMode) {
       unawaited(startPositionStream(decision.desiredMode, forceRestart: false));
     }
@@ -350,6 +440,7 @@ void onStart(ServiceInstance service) async {
     }
   }
 
+  // İstenen [mode] ve mevcut pil profiline göre GPS akışını başlatır veya yeniden kurar.
   startPositionStream =
       (
         TrackingPowerMode mode, {
@@ -364,6 +455,7 @@ void onStart(ServiceInstance service) async {
           return;
         }
 
+        // Çakışan asenkron çağrılardan yalnızca en güncel epoch'un abonelik açmasını sağla.
         final epoch = ++streamEpoch;
         policy.setMode(mode);
         final previousSubscription = positionSubscription;
@@ -389,14 +481,14 @@ void onStart(ServiceInstance service) async {
             );
       };
 
-  // Başlangıç pil profilini yükle
+  // Başlangıç pil profilini yükle.
   final initialBattery = await _readBattery(battery);
   policy.updateBatteryState(
     level: initialBattery.level,
     isCharging: initialBattery.charging,
   );
 
-  // Servis başladığında ilk konumu beklemeden gönder
+  // Tetikleyici 1: Servis başladığında ilk konumu stream beklemeden hemen gönder.
   final initialPosition = await resolveBestPosition(
     accuracy: policy.isLowBatteryMode
         ? LocationAccuracy.medium
@@ -410,7 +502,7 @@ void onStart(ServiceInstance service) async {
 
   await startPositionStream(TrackingPowerMode.active, forceRestart: true);
 
-  // GPS kapatılıp tekrar açılırsa stream'i otomatik yenile
+  // GPS kapatılıp tekrar açılırsa konum akışını otomatik olarak yeniden başlat.
   serviceStatusSubscription = Geolocator.getServiceStatusStream().listen(
     (status) {
       if (!isStopped && status == ServiceStatus.enabled) {
@@ -422,7 +514,7 @@ void onStart(ServiceInstance service) async {
     },
   );
 
-  // İnternet bağlantısı geri geldiğinde backoff'u sıfırla ve taze konumu gönder
+  // Tetikleyici 3: İnternet bağlantısı geri geldiğinde backoff'u sıfırla ve bekleyen/taze konumu gönder.
   connectivitySubscription = connectivity.onConnectivityChanged.listen((
     results,
   ) async {
@@ -446,7 +538,7 @@ void onStart(ServiceInstance service) async {
     }
   });
 
-  // Şarj durumu değiştiğinde sıfır GPS maliyetiyle son bilinen konum + pil gönder
+  // Tetikleyici 4: Şarj durumu değiştiğinde sıfır GPS maliyetiyle son bilinen konum ve pili gönder.
   batteryStateSubscription = battery.onBatteryStateChanged.listen((
     state,
   ) async {
@@ -477,7 +569,7 @@ void onStart(ServiceInstance service) async {
     }
   });
 
-  // Sabit durumda kademeli düşük güç moduna geçiş ve periyodik yoklama (heartbeat)
+  // Tetikleyici 5: Her 2 dakikada hareketsiz güç modunu denetle ve heartbeat süresi dolduysa konum gönder.
   maintenanceTimer = Timer.periodic(const Duration(minutes: 2), (_) async {
     if (isStopped) return;
     final now = DateTime.now();
@@ -510,6 +602,11 @@ void onStart(ServiceInstance service) async {
   });
 }
 
+/// iOS arka plan yenileme (background fetch) uyandırmalarında çalışan giriş noktasıdır.
+///
+/// Aktif hasta oturumu varsa, son gönderimden bu yana en az [_iosBackgroundMinGap]
+/// (60 sn) geçtiyse ve ağ bağlantısı mevcutsa tek seferlik konum ve pil verisini
+/// backend'e gönderir; başarılı olursa zaman damgasını diske kaydeder.
 @pragma('vm:entry-point')
 Future<bool> onIosBackground(ServiceInstance service) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -526,6 +623,7 @@ Future<bool> onIosBackground(ServiceInstance service) async {
       return true;
     }
 
+    // Ardışık arka plan uyandırmalarında gereksiz gönderimleri 60 sn ile sınırla.
     try {
       final prefs = await SharedPreferences.getInstance();
       final lastSentMs = prefs.getInt(_lastSentTimestampPrefsKey);
@@ -539,6 +637,7 @@ Future<bool> onIosBackground(ServiceInstance service) async {
       }
     } catch (_) {}
 
+    // Çevrimdışıyken GPS harcamadan çık.
     try {
       final results = await bgGetIt<Connectivity>().checkConnectivity();
       if (results.isNotEmpty &&
@@ -589,6 +688,8 @@ Future<bool> onIosBackground(ServiceInstance service) async {
   return true;
 }
 
+/// `geolocator` [position] nesnesini politika motorunun kullandığı
+/// [LocationSample] modeline dönüştürür.
 LocationSample _toSample(Position position) {
   return LocationSample(
     latitude: position.latitude,
@@ -598,6 +699,8 @@ LocationSample _toSample(Position position) {
   );
 }
 
+/// Verilen [battery] servisinden geçerli pil yüzdesini (`0-100`) ve şarj
+/// durumunu güvenli biçimde okur.
 Future<({int? level, bool? charging})> _readBattery(Battery battery) async {
   int? level;
   bool? charging;
@@ -614,6 +717,8 @@ Future<({int? level, bool? charging})> _readBattery(Battery battery) async {
   return (level: level, charging: charging);
 }
 
+/// [secureStorage] içindeki `jwt_token` kaydını çözümleyerek aktif oturumun
+/// `patient` (veya enum kodu `0`) rolüne ait olup olmadığını doğrular.
 Future<bool> _isActivePatientSession(
   FlutterSecureStorage secureStorage,
 ) async {
@@ -633,6 +738,8 @@ Future<bool> _isActivePatientSession(
   }
 }
 
+/// Verilen [mode] ve [isLowBattery] durumuna göre platforma özgü GPS doğruluk,
+/// mesafe filtresi ve örnekleme aralığı ayarlarını döndürür.
 LocationSettings _locationSettings(
   TrackingPowerMode mode, {
   bool isLowBattery = false,
@@ -646,12 +753,14 @@ LocationSettings _locationSettings(
   switch (mode) {
     case TrackingPowerMode.active:
       if (isLowBattery) {
+        // Aktif + düşük pil: orta doğruluk, 35m filtre, 30sn aralık.
         accuracy = LocationAccuracy.medium;
         androidDistanceFilter = 35;
         androidInterval = const Duration(seconds: 30);
         iosDistanceFilter = 35;
         iosActivityType = ActivityType.other;
       } else {
+        // Aktif + normal pil: yüksek doğruluk, 25m filtre, 15sn aralık.
         accuracy = LocationAccuracy.high;
         androidDistanceFilter = 25;
         androidInterval = const Duration(seconds: 15);
@@ -659,12 +768,14 @@ LocationSettings _locationSettings(
         iosActivityType = ActivityType.otherNavigation;
       }
     case TrackingPowerMode.stationary:
+      // Sabit mod: orta doğruluk, Android 40m/60sn, iOS 50m.
       accuracy = LocationAccuracy.medium;
       androidDistanceFilter = 40;
       androidInterval = const Duration(seconds: 60);
       iosDistanceFilter = 50;
       iosActivityType = ActivityType.other;
     case TrackingPowerMode.deepStationary:
+      // Derin sabit mod: orta doğruluk, Android 50m/60sn, iOS 100m.
       accuracy = LocationAccuracy.medium;
       androidDistanceFilter = 50;
       androidInterval = const Duration(seconds: 60);

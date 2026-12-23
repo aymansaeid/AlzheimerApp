@@ -45,6 +45,7 @@ class MedicineRepositoryImpl implements MedicineRepository {
     }
   }
 
+  /// Verilen [patientId] değerinin şu an oturum açmış hastaya ait olup olmadığını kontrol eder.
   bool _isCurrentPatient(String patientId) {
     final authState = getIt<AuthBloc>().state;
     return authState is AuthAuthenticated &&
@@ -52,18 +53,21 @@ class MedicineRepositoryImpl implements MedicineRepository {
         authState.user.id == patientId;
   }
 
+  /// Oturum açmış kullanıcının hasta rolünde olup olmadığını döndürür.
   bool get _isAuthenticatedPatient {
     final authState = getIt<AuthBloc>().state;
     return authState is AuthAuthenticated && authState.user.role == 'patient';
   }
 
+  /// [patientId] hastasının ilaç listesini getirir; yalnızca hasta cihazında
+  /// yerel ilaç hatırlatıcılarını (`syncMedicationReminders`) arka planda eşitler.
   @override
   Future<Either<Failure, List<Medicine>>> getMedicines(
     String patientId,
   ) async {
     try {
       final medicines = await remoteDataSource.getMedicines(patientId);
-      // Yalnızca hasta cihazında yerel bildirimleri senkronize et
+      // Takipçi cihazında hasta ilaç alarmı kurulmaması için rol kontrolü yap.
       if (_isCurrentPatient(patientId)) {
         unawaited(notificationRepository.syncMedicationReminders(medicines));
       }
@@ -115,11 +119,13 @@ class MedicineRepositoryImpl implements MedicineRepository {
     }
   }
 
+  /// Belirtilen [id] ilacını siler; işlem hasta cihazındaysa o ilaca ait
+  /// planlı yerel hatırlatıcıları da iptal eder.
   @override
   Future<Either<Failure, void>> deleteMedicine(String id) async {
     try {
       await remoteDataSource.deleteMedicine(id);
-      // Hasta cihazındaysa silinen ilacın yerel bildirimini de temizle
+      // Silinen ilacın yerel alarmının gelecekte çalmasını engelle.
       if (_isAuthenticatedPatient) {
         unawaited(notificationRepository.cancelMedicationReminders(id));
       }

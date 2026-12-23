@@ -1,13 +1,15 @@
 import '../../domain/entities/patient_entity.dart';
 
-/// Orders patients for map painting/hit-testing so higher-priority markers
-/// (and safe zone overlays) are rendered last and therefore appear on top.
+/// Harita üzerindeki hasta işaretçilerini (marker) ve güvenli bölge çizimlerini
+/// önem önceliğine göre alt-üst (z-order) sırasında dizer.
 ///
-/// Paint order (bottom -> top):
-/// 1. Normal, non-selected patients (preserving original relative order)
-/// 2. Out-of-safe-zone, non-selected patients (preserving original relative order)
-/// 3. Selected patient (always on top, regardless of safe zone status)
+/// Çizim ve tıklama önceliği (alttan üste):
+/// 1. Güvenli bölgede olan, seçili olmayan hastalar (orijinal sıra korunur).
+/// 2. Güvenli bölge dışındaki, seçili olmayan hastalar (orijinal sıra korunur).
+/// 3. Seçili hasta (durumdan bağımsız olarak her zaman en üstte).
 abstract final class PatientMarkerZOrder {
+  /// Verilen [patients] listesini [selectedPatientId] üstte kalacak şekilde
+  /// çizim sırasına göre yeni bir liste halinde döndürür.
   static List<PatientEntity> sortForRendering(
     List<PatientEntity> patients, {
     required String? selectedPatientId,

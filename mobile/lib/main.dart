@@ -23,16 +23,20 @@ import 'features/connectivity_overlay/presentation/widgets/connectivity_overlay_
 import 'features/permission_overlay/presentation/widgets/permission_overlay_host.dart';
 import 'firebase_options.dart';
 
-// Arka planda bildirimleri yakalayan fonksiyon
+/// Uygulama arka plandayken veya tamamen kapalıyken gelen FCM [message]
+/// bildirimlerini izole arka plan giriş noktasında işler.
+///
+/// Backend tüm push bildirimlerinde `notification` + `data` gönderdiği için
+/// banner işletim sistemi tarafından otomatik gösterilir; burada tekrar yerel
+/// bildirim üretilmez ve çift bildirim önlenir. Yalnızca `NETWORK_UPDATED`
+/// olayında ön plan isolate'ının okuyacağı yenileme bayrağı diske yazılır.
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  // Backend tüm push bildirimlerinde `notification` + `data` gönderdiği için
-  // arka planda/kapalı durumda banner sistem tarafından otomatik gösterilir;
-  // burada tekrar yerel bildirim göstermeyerek çift bildirimi önleriz.
+  // Arka plandayken bakım ekibi değiştiyse uygulama açılınca sessiz yenileme yap.
   if (message.data['type']?.toString().trim() == 'NETWORK_UPDATED') {
     await NetworkSyncFlagStorage.markPending(
       patientId: message.data['patientId']?.toString(),
@@ -43,29 +47,36 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   );
 }
 
+/// Uygulamanın giriş noktası; ortam değişkenlerini, Firebase'i, DI container'ını,
+/// yerel/uzak bildirim altyapısını ve arka plan konum servisini sırayla başlatır.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
+  // 1. Ortam değişkenlerini (.env) ve Firebase çekirdeğini başlat.
   await dotenv.load(fileName: '.env');
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
+  // 2. Arka plan / kapalı durum FCM yakalayıcısını runApp öncesinde kaydet.
   FirebaseMessaging.onBackgroundMessage(
     _firebaseMessagingBackgroundHandler,
   );
 
+  // 3. Ön plan GetIt bağımlılıklarını ve kalıcı ses süresi önbelleğini yükle.
   await configureDependencies();
-  // Kalıcı ses süresi önbelleğini uygulama açılışında belleğe yükle.
   AppAudioCacheManager.init(getIt<SharedPreferences>());
 
+  // 4. Sırasıyla yerel bildirim kanallarını, arka plan konum servisi ayarını
+  // ve FCM bildirim orkestrasyonunu başlat.
   await getIt<AppOnboardingRepository>().hasCompletedOnboarding();
   await getIt<NotificationLocalDataSource>().init();
   await LocationBgService.initializeService();
   await getIt<NotificationService>().initialize();
 
+  // 5. Mevcut oturumu kontrol et ve uygulama arayüzünü başlat.
   getIt<AuthBloc>().add(AuthCheckRequested());
 
   runApp(const AlzheimerApp());

@@ -13,13 +13,43 @@ import '../utils/patient_marker_z_order.dart';
 import 'expandable_patient_marker.dart';
 import 'follower_location_marker.dart';
 
+/// Takipçi haritasını render eden ana harita bileşenidir.
+///
+/// Sınıf ve dosya adı geçmişten `TrackerFlutterMap` olarak kalmış olsa da,
+/// mevcut mimari `flutter_map` **kullanmaz**; bunun yerine **`MapLibreMap`**
+/// (`package:maplibre`) ve **OpenFreeMap vektör tile'ları** üzerine kuruludur.
+///
+/// `flutter_map`'te ani kaydırma veya uzun konum atlamalarında görülen gri/boş
+/// karelerin burada oluşmamasının temel sebepleri şunlardır:
+/// - **Native GPU Vektör Render:** Raster PNG karolar yerine vektör tile'lar
+///   OpenGL/Metal üzerinde doğrudan GPU ile çizilir.
+/// - **Yerel Disk/Bellek Tile Önbelleği ve Overzooming:** İndirilen vektör
+///   tile'lar MapLibre Native tarafından otomatik önbelleklenir; yeni zoom
+///   seviyesi indirilene kadar mevcut üst/alt tile ölçeklenerek boş kare
+///   oluşması engellenir.
+/// - **Yalıtılmış Overlay Katmanları:** Güvenli bölge çemberleri ekran dışı
+///   eleme (culling) yapan `CustomPaint` + `RepaintBoundary` katmanında, hasta
+///   işaretçileri ise kendi `RepaintBoundary` sınırlarında çizilir.
 class TrackerFlutterMap extends StatelessWidget {
+  /// Haritanın ilk çiziminde kullanılacak kilitli kamera hedefi.
   final InitialMapCameraTarget initialTarget;
+
+  /// Takip edilen hastaları, takipçi konumunu ve düzenleme modunu tutan durum.
   final TrackerMapState state;
+
+  /// Üst uyarı banner'larının yüksekliğine göre dinamik üst kamera boşluğu.
   final double topPadding;
+
+  /// Seçili hasta için vurgulanan güvenli bölgenin kimliği.
   final String? focusedSafeZoneId;
+
+  /// Marker ölçeklendirmesini tüm haritayı rebuild etmeden güncelleyen zoom dinleyicisi.
   final ValueListenable<double> mapZoomNotifier;
+
+  /// Native `MapController` hazır olduğunda üst katmana bildiren geri çağırım.
   final ValueChanged<MapController> onMapCreated;
+
+  /// Her kamera hareketinde merkez, zoom, yön ve jest bilgisini ileten geri çağırım.
   final void Function(
     LatLng center,
     double zoom,
@@ -27,9 +57,14 @@ class TrackerFlutterMap extends StatelessWidget {
     bool hasGesture,
   )
   onPositionChanged;
+
+  /// Haritanın boş bir alanına dokunulduğunda tetiklenen geri çağırım.
   final VoidCallback onTapEmptyMap;
+
+  /// Bir hasta işaretçisine dokunulduğunda tetiklenen geri çağırım.
   final ValueChanged<PatientEntity> onPatientMarkerTap;
 
+  /// Harita bileşenini gerekli durum ve geri çağırımlarla oluşturur.
   const TrackerFlutterMap({
     super.key,
     required this.initialTarget,
@@ -43,13 +78,16 @@ class TrackerFlutterMap extends StatelessWidget {
     required this.onPatientMarkerTap,
   });
 
+  /// Açık/koyu temaya uygun OpenFreeMap vektör stiliyle `MapLibreMap` ağacını oluşturur.
   @override
   Widget build(BuildContext context) {
     final selectedPatient = state.selectedPatient;
+    // Tema parlaklığına göre bright (açık) veya fiord (koyu) vektör stilini seç.
     final styleUrl = MapLibreStyleConfig.styleUrlForBrightness(
       Theme.of(context).brightness,
     );
 
+    // Başlangıç kamerasını bounds (çoklu nokta/alan) veya tek merkez konumuna göre kur.
     final initCamera = initialTarget.bounds != null
         ? CameraUpdate.bounds(
             initialTarget.bounds!.toGeoBox(),
@@ -76,6 +114,7 @@ class TrackerFlutterMap extends StatelessWidget {
         maxZoom: 19.0,
         minPitch: 0.0,
         maxPitch: 0.0,
+        // Haritanın kutup ve sınır dışına kaymasını engelle.
         maxBounds: const GeoBox(
           west: -180.0,
           south: -85.0,
@@ -107,6 +146,11 @@ class TrackerFlutterMap extends StatelessWidget {
     );
   }
 
+  /// Görünür olması gereken güvenli bölgeleri renk, dolgu saydamlığı ve
+  /// çizgi kalınlığıyla birlikte [_SafeZoneCircleSpec] listesine toplar.
+  ///
+  /// Yalnızca seçili hastanın veya güvenli bölge dışındaki hastaların bölgeleri
+  /// çizilir; aktif olarak düzenlenen bölge çift çizilmemesi için atlanır.
   List<_SafeZoneCircleSpec> _collectSafeZoneSpecs(BuildContext context) {
     final appColors = Theme.of(context).appColors;
     final specs = <_SafeZoneCircleSpec>[];
@@ -166,6 +210,8 @@ class TrackerFlutterMap extends StatelessWidget {
     return specs;
   }
 
+  /// Takipçi ve z-order'a göre sıralanmış hasta işaretçilerini içeren
+  /// etkileşimli `WidgetLayer` katmanını oluşturur.
   Widget _buildMarkerLayer() {
     final orderedPatients = PatientMarkerZOrder.sortForRendering(
       state.patients
@@ -183,6 +229,7 @@ class TrackerFlutterMap extends StatelessWidget {
     );
   }
 
+  /// Takipçinin kendi cihaz konumunu gösteren sabit boyutlu marker'ı üretir.
   Marker _buildFollowerMarker() {
     return Marker(
       point: MapLibreGeoAdapter.toGeographic(state.followerLocation!),
@@ -193,6 +240,11 @@ class TrackerFlutterMap extends StatelessWidget {
     );
   }
 
+  /// Verilen [patient] için zoom seviyesine göre ölçeklenen ve
+  /// `RepaintBoundary` ile yalıtılmış işaretçi (marker) nesnesi oluşturur.
+  ///
+  /// Güvenli bölge düzenleme modunda işaretçiler dokunmayı engellemeyecek
+  /// kompakt referans modunda çizilir.
   Marker _buildPatientMarker(PatientEntity patient) {
     final isEditing = state.isEditingSafeZone;
     if (isEditing) {
@@ -242,6 +294,7 @@ class TrackerFlutterMap extends StatelessWidget {
         child: ValueListenableBuilder<double>(
           valueListenable: mapZoomNotifier,
           builder: (context, zoom, _) {
+            // Marker ölçeğini zoom 7.0..17.5 aralığında pürüzsüz enterpolasyonla ayarla.
             final t = ((zoom - 7.0) / 10.5).clamp(0.0, 1.0);
             final markerScale = (0.55 + 0.60 * t) * focusFactor;
             return ExpandablePatientMarker(
@@ -257,11 +310,16 @@ class TrackerFlutterMap extends StatelessWidget {
   }
 }
 
+/// Güvenli bölge çemberlerini MapLibre kamerasının güncel projeksiyonuyla
+/// ekran piksel koordinatlarına çevirip `CustomPaint` üzerinde çizen katmandır.
 class _SafeZoneCanvasLayer extends StatelessWidget {
+  /// Çizilecek güvenli bölge çemberlerinin coğrafi ve stil özellikleri.
   final List<_SafeZoneCircleSpec> specs;
 
+  /// Verilen [specs] listesiyle katmanı oluşturur.
   const _SafeZoneCanvasLayer({required this.specs});
 
+  /// Coğrafi merkezleri ve metre yarıçaplarını ekran piksellerine yansıtır.
   @override
   Widget build(BuildContext context) {
     if (specs.isEmpty) return const SizedBox.shrink();
@@ -272,12 +330,14 @@ class _SafeZoneCanvasLayer extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    // Tüm çember merkezlerini tek native köprü çağrısıyla ekran pikseline dönüştür.
     final points = specs.map((s) => s.center).toList(growable: false);
     final offsets = controller.toScreenLocations(points);
     final circles = <_ProjectedSafeZoneCircle>[];
 
     for (var i = 0; i < specs.length; i++) {
       final spec = specs[i];
+      // İlgili enlem ve zoom'da piksel başına düşen metre değerini sorgula.
       final metersPerPixel = controller.getMetersPerPixelAtLatitude(
         spec.center.lat,
       );
@@ -311,13 +371,24 @@ class _SafeZoneCanvasLayer extends StatelessWidget {
   }
 }
 
+/// Bir güvenli bölge çemberinin projeksiyon öncesi coğrafi ve stil tanımıdır.
 class _SafeZoneCircleSpec {
+  /// Çemberin MapLibre coğrafi merkezi.
   final Geographic center;
+
+  /// Çemberin gerçek dünya yarıçapı (metre).
   final double radiusInMeters;
+
+  /// Çember iç dolgu rengi.
   final Color fillColor;
+
+  /// Çember kenarlık rengi.
   final Color borderColor;
+
+  /// Kenarlık çizgi kalınlığı (piksel).
   final double strokeWidth;
 
+  /// Güvenli bölge çizim tanımını oluşturur.
   const _SafeZoneCircleSpec({
     required this.center,
     required this.radiusInMeters,
@@ -327,13 +398,24 @@ class _SafeZoneCircleSpec {
   });
 }
 
+/// Ekran piksel uzayına dönüştürülmüş tek bir güvenli bölge çemberidir.
 class _ProjectedSafeZoneCircle {
+  /// Ekran üzerindeki merkez piksel konumu.
   final Offset center;
+
+  /// Ekran üzerindeki piksel yarıçapı.
   final double radiusPx;
+
+  /// Dolgu rengi.
   final Color fillColor;
+
+  /// Kenarlık rengi.
   final Color borderColor;
+
+  /// Kenarlık kalınlığı.
   final double strokeWidth;
 
+  /// Projeksiyonu tamamlanmış çember verisini oluşturur.
   const _ProjectedSafeZoneCircle({
     required this.center,
     required this.radiusPx,
@@ -342,6 +424,7 @@ class _ProjectedSafeZoneCircle {
     required this.strokeWidth,
   });
 
+  /// Gereksiz repaint'i önlemek için değer tabanlı eşitlik karşılaştırması.
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -352,22 +435,29 @@ class _ProjectedSafeZoneCircle {
           borderColor == other.borderColor &&
           strokeWidth == other.strokeWidth;
 
+  /// Eşitlik karşılaştırmasıyla uyumlu karma kodu.
   @override
   int get hashCode =>
       Object.hash(center, radiusPx, fillColor, borderColor, strokeWidth);
 }
 
+/// Projeksiyonu tamamlanmış güvenli bölge çemberlerini tuvale çizen painter'dır.
 class _SafeZoneCirclePainter extends CustomPainter {
+  /// Çizilecek ekran-uzayı çember listesi.
   final List<_ProjectedSafeZoneCircle> circles;
 
+  /// Verilen [circles] listesiyle painter örneğini oluşturur.
   const _SafeZoneCirclePainter({required this.circles});
 
+  /// Görünür ekran sınırları dışındaki çemberleri eleyerek (viewport culling)
+  /// dolgu ve kenarlık çizimlerini gerçekleştirir.
   @override
   void paint(Canvas canvas, Size size) {
     final fillPaint = Paint()..style = PaintingStyle.fill;
     final strokePaint = Paint()..style = PaintingStyle.stroke;
 
     for (final circle in circles) {
+      // Ekranın tamamen dışında kalan çemberleri çizimden atla.
       final margin = circle.radiusPx + circle.strokeWidth;
       if (circle.center.dx + margin < 0 ||
           circle.center.dx - margin > size.width ||
@@ -386,6 +476,7 @@ class _SafeZoneCirclePainter extends CustomPainter {
     }
   }
 
+  /// Yalnızca çember listesinin içeriği gerçekten değiştiğinde yeniden çizim yapar.
   @override
   bool shouldRepaint(covariant _SafeZoneCirclePainter oldDelegate) {
     return !listEquals(oldDelegate.circles, circles);
