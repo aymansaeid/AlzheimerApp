@@ -368,9 +368,10 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
 
   /// Tek bir [alarm] kaydını `zonedSchedule` ile işletim sistemine planlar.
   ///
-  /// Önce `AndroidScheduleMode.exactAllowWhileIdle` denenir; Android exact
-  /// alarm izni yoksa `PlatformException` yakalanıp güvenli fallback olarak
-  /// `inexactAllowWhileIdle` moduna düşülür.
+  /// Doze ve üretici (Huawei, Xiaomi, Samsung vb.) uyku kısıtlamalarında
+  /// gecikmeyi önlemek için önce `AndroidScheduleMode.alarmClock` denenir;
+  /// `PlatformException` alınırsa sırasıyla `exactAllowWhileIdle` ve son çare
+  /// olarak `inexactAllowWhileIdle` moduna düşülür.
   Future<void> _scheduleAlarm(PlannedMedicationAlarm alarm) async {
     final DateTimeComponents? matchComponents = switch (alarm.repeatMode) {
       MedicationAlarmRepeatMode.none => null,
@@ -398,32 +399,32 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
       ),
     );
 
-    try {
-      await _localPlugin.zonedSchedule(
-        id: alarm.id,
-        title: alarm.title,
-        body: alarm.body,
-        scheduledDate: alarm.scheduledDate,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        matchDateTimeComponents: matchComponents,
-        payload: alarm.payloadJson,
-      );
-    } on PlatformException catch (e) {
-      // Exact alarm izni kısıtlıysa alarmın tamamen kaybolmaması için inexact moda düş.
-      debugPrint(
-        'Exact alarm scheduling failed ($e), falling back to inexact.',
-      );
-      await _localPlugin.zonedSchedule(
-        id: alarm.id,
-        title: alarm.title,
-        body: alarm.body,
-        scheduledDate: alarm.scheduledDate,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: matchComponents,
-        payload: alarm.payloadJson,
-      );
+    const scheduleModes = [
+      AndroidScheduleMode.alarmClock,
+      AndroidScheduleMode.exactAllowWhileIdle,
+      AndroidScheduleMode.inexactAllowWhileIdle,
+    ];
+
+    for (var i = 0; i < scheduleModes.length; i++) {
+      final mode = scheduleModes[i];
+      try {
+        await _localPlugin.zonedSchedule(
+          id: alarm.id,
+          title: alarm.title,
+          body: alarm.body,
+          scheduledDate: alarm.scheduledDate,
+          notificationDetails: details,
+          androidScheduleMode: mode,
+          matchDateTimeComponents: matchComponents,
+          payload: alarm.payloadJson,
+        );
+        return;
+      } on PlatformException catch (e) {
+        if (i == scheduleModes.length - 1) rethrow;
+        debugPrint(
+          'Alarm scheduling failed with $mode ($e), trying ${scheduleModes[i + 1]}.',
+        );
+      }
     }
   }
 

@@ -8,9 +8,10 @@ import 'package:mobile/features/notifications/service/notification_service.dart'
 
 import '../../domain/entities/permission_guard_snapshot.dart';
 import '../../domain/repositories/permission_overlay_repository.dart';
+import '../../services/android_alarm_power_service.dart';
 
-/// Kullanıcının rolüne göre zorunlu konum ve bildirim izinlerini denetleyen
-/// repository uygulamasıdır.
+/// Kullanıcının rolüne göre zorunlu konum, bildirim, kesin alarm ve pil
+/// optimizasyonu izinlerini denetleyen repository uygulamasıdır.
 ///
 /// İzinler tamamlandığında hasta cihazında arka plan konum servisini otomatik
 /// olarak başlatır, takipçi cihazında veya eksik izinde servisi durdurur ve
@@ -26,6 +27,9 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
   /// Bildirim izni verildiğinde FCM token'ı backend'e senkronize eden servis.
   final NotificationService _notificationService;
 
+  /// Android kesin alarm ve pil optimizasyonu muafiyet izinlerini yöneten servis.
+  final AndroidAlarmPowerService _androidAlarmPowerService;
+
   /// Oturum boyunca arka plan konum izninin en az bir kez sorulup sorulmadığı.
   bool _requestedAlwaysLocationOnce = false;
 
@@ -36,6 +40,7 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
     this._locationPermissionService,
     this._notificationRepository,
     this._notificationService,
+    this._androidAlarmPowerService,
   );
 
   /// Oturum içi tek seferlik izin isteme bayraklarını sıfırlar.
@@ -58,6 +63,8 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
     final missingPermissions = <RequiredPermissionType>[];
     var locationStatus = LocationAccessStatus.granted;
     final bool isNotificationGranted;
+    var isExactAlarmGranted = true;
+    var isBatteryOptimizationIgnored = true;
 
     if (role == UserPermissionRole.patient) {
       // Hasta rolünde arka plan takibi zorunlu olduğu için requireAlways=true kullanılır.
@@ -78,6 +85,18 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
           .checkPermissionStatus();
       if (!isNotificationGranted) {
         missingPermissions.add(RequiredPermissionType.notification);
+      }
+
+      isExactAlarmGranted = await _androidAlarmPowerService
+          .isExactAlarmGranted();
+      if (!isExactAlarmGranted) {
+        missingPermissions.add(RequiredPermissionType.exactAlarm);
+      }
+
+      isBatteryOptimizationIgnored = await _androidAlarmPowerService
+          .isBatteryOptimizationIgnored();
+      if (!isBatteryOptimizationIgnored) {
+        missingPermissions.add(RequiredPermissionType.batteryOptimization);
       }
 
       // Tüm konum izinleri tamamsa arka plan takip servisini başlat, değilse durdur.
@@ -122,6 +141,8 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
       RequiredPermissionType.notification =>
         _requestedNotificationOnce ||
             await _notificationRepository.isPermissionPermanentlyDenied(),
+      RequiredPermissionType.exactAlarm => false,
+      RequiredPermissionType.batteryOptimization => false,
     };
 
     return PermissionGuardSnapshot(
@@ -130,7 +151,9 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
       isCurrentPermanentlyDenied: isCurrentPermanentlyDenied,
       locationStatus: locationStatus,
       isNotificationGranted: isNotificationGranted,
-      totalRequiredSteps: role == UserPermissionRole.patient ? 2 : 1,
+      isExactAlarmGranted: isExactAlarmGranted,
+      isBatteryOptimizationIgnored: isBatteryOptimizationIgnored,
+      totalRequiredSteps: role == UserPermissionRole.patient ? 4 : 1,
     );
   }
 
@@ -185,6 +208,10 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
             await _notificationRepository.openNotificationSettings();
           }
         }
+      case RequiredPermissionType.exactAlarm:
+        await _androidAlarmPowerService.requestExactAlarmPermission();
+      case RequiredPermissionType.batteryOptimization:
+        await _androidAlarmPowerService.requestIgnoreBatteryOptimization();
     }
 
     return checkRequiredPermissions(role);
@@ -201,6 +228,9 @@ class PermissionOverlayRepositoryImpl implements PermissionOverlayRepository {
         await _locationPermissionService.openAppSettingsPage();
       case RequiredPermissionType.notification:
         await _notificationRepository.openNotificationSettings();
+      case RequiredPermissionType.exactAlarm:
+      case RequiredPermissionType.batteryOptimization:
+        await _androidAlarmPowerService.openAppSettingsPage();
     }
   }
 }

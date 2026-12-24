@@ -164,6 +164,58 @@ class PermissionOverlayContent {
                   ),
                 ],
         );
+
+      case RequiredPermissionType.exactAlarm:
+        return PermissionOverlayContent(
+          icon: Icons.alarm_on_rounded,
+          accentColor: colorScheme.primary,
+          title: 'Zamanında Hatırlatıcı İzni',
+          description:
+              'İlaç bildirimlerinin telefon uyku modundayken ve internet kapalıyken bile tam dakikasında gelmesi için bu izin gereklidir.',
+          primaryButtonLabel: 'İzni Aç',
+          settingsPathCallout:
+              'Ayarlar → Alarmlar ve hatırlatıcılar → İzin ver',
+          bullets: const [
+            PermissionBulletItem(
+              icon: Icons.schedule_rounded,
+              title: 'Gecikmesiz İlaç Bildirimleri',
+              subtitle:
+                  'Sistem bildirimlerinizi gece boyunca uyku modunda ertelemeden tam saatinde gösterir.',
+            ),
+            PermissionBulletItem(
+              icon: Icons.wifi_off_rounded,
+              title: 'İnternet Olmadan da Çalışır',
+              subtitle:
+                  'Tablet veya telefon çevrimdışı olsa bile yerel ilaç bildirimleri zamanında ulaşır.',
+            ),
+          ],
+        );
+
+      case RequiredPermissionType.batteryOptimization:
+        return PermissionOverlayContent(
+          icon: Icons.battery_saver_rounded,
+          accentColor: colorScheme.primary,
+          title: 'Pil Optimizasyonunu Kapatın',
+          description:
+              'Uzun süre uygulama kapalı kaldığında işletim sisteminin ilaç bildirimlerini ve konum takibini durdurmaması için pil kısıtlamasının kaldırılması gerekir.',
+          primaryButtonLabel: 'Pil Kısıtlamasını Kaldır',
+          settingsPathCallout:
+              'Huawei / Xiaomi cihazlarda ayrıca Uygulama Başlatma → Manuel Yönet (Arka planda çalış) ayarını açın.',
+          bullets: const [
+            PermissionBulletItem(
+              icon: Icons.bedtime_off_outlined,
+              title: 'Uyku Modunda Kesintisiz Çalışma',
+              subtitle:
+                  'Sabah ve gece ilaç hatırlatıcıları uygulama saatlerdir kapalı olsa da zamanında gelir.',
+            ),
+            PermissionBulletItem(
+              icon: Icons.location_searching_rounded,
+              title: 'Güvenilir Arka Plan Takibi',
+              subtitle:
+                  'Konum ve güvenli bölge kontrollerinin pil tasarrufu nedeniyle durdurulmasını önler.',
+            ),
+          ],
+        );
     }
   }
 }

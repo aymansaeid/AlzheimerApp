@@ -8,6 +8,8 @@ enum RequiredPermissionType {
   locationForeground,
   locationAlways,
   notification,
+  exactAlarm,
+  batteryOptimization,
 }
 
 class PermissionGuardSnapshot extends Equatable {
@@ -16,6 +18,8 @@ class PermissionGuardSnapshot extends Equatable {
   final bool isCurrentPermanentlyDenied;
   final LocationAccessStatus locationStatus;
   final bool isNotificationGranted;
+  final bool isExactAlarmGranted;
+  final bool isBatteryOptimizationIgnored;
   final int totalRequiredSteps;
 
   const PermissionGuardSnapshot({
@@ -24,6 +28,8 @@ class PermissionGuardSnapshot extends Equatable {
     required this.isCurrentPermanentlyDenied,
     required this.locationStatus,
     required this.isNotificationGranted,
+    this.isExactAlarmGranted = true,
+    this.isBatteryOptimizationIgnored = true,
     required this.totalRequiredSteps,
   });
 
@@ -37,7 +43,9 @@ class PermissionGuardSnapshot extends Equatable {
       return isNotificationGranted ? 1 : 0;
     }
     return (locationStatus == LocationAccessStatus.granted ? 1 : 0) +
-        (isNotificationGranted ? 1 : 0);
+        (isNotificationGranted ? 1 : 0) +
+        (isExactAlarmGranted ? 1 : 0) +
+        (isBatteryOptimizationIgnored ? 1 : 0);
   }
 
   @override
@@ -47,6 +55,8 @@ class PermissionGuardSnapshot extends Equatable {
         isCurrentPermanentlyDenied,
         locationStatus,
         isNotificationGranted,
+        isExactAlarmGranted,
+        isBatteryOptimizationIgnored,
         totalRequiredSteps,
       ];
 }

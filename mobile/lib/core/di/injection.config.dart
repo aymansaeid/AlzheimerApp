@@ -238,6 +238,8 @@ import '../../features/permission_overlay/domain/usecases/request_required_permi
     as _i431;
 import '../../features/permission_overlay/presentation/bloc/permission_overlay_cubit.dart'
     as _i920;
+import '../../features/permission_overlay/services/android_alarm_power_service.dart'
+    as _i9;
 import '../../features/profile/data/datasources/profile_remote_data_source.dart'
     as _i847;
 import '../../features/profile/data/repositories/profile_repository_impl.dart'
@@ -357,6 +359,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i165.PermissionService>(
       () => _i165.PermissionServiceImpl(),
+    );
+    gh.lazySingleton<_i9.AndroidAlarmPowerService>(
+      () => _i9.AndroidAlarmPowerServiceImpl(),
     );
     gh.lazySingleton<_i472.MemoryRepository>(
       () => _i405.MemoryRepositoryImpl(gh<_i399.MemoryRemoteDataSource>()),
@@ -581,13 +586,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i647.GetPatientDashboardUseCase>(
       () => _i647.GetPatientDashboardUseCase(gh<_i233.PatientRepository>()),
     );
-    gh.lazySingleton<_i261.PermissionOverlayRepository>(
-      () => _i723.PermissionOverlayRepositoryImpl(
-        gh<_i960.LocationPermissionService>(),
-        gh<_i1068.NotificationRepository>(),
-        gh<_i105.NotificationService>(),
-      ),
-    );
     gh.lazySingleton<_i702.AcceptInviteUseCase>(
       () => _i702.AcceptInviteUseCase(gh<_i1019.FollowerRepository>()),
     );
@@ -644,6 +642,14 @@ extension GetItInjectableX on _i174.GetIt {
         alertRepository: gh<_i376.AlertRepository>(),
         notificationService: gh<_i105.NotificationService>(),
         locationHubDataSource: gh<_i168.LocationHubDataSource>(),
+      ),
+    );
+    gh.lazySingleton<_i261.PermissionOverlayRepository>(
+      () => _i723.PermissionOverlayRepositoryImpl(
+        gh<_i960.LocationPermissionService>(),
+        gh<_i1068.NotificationRepository>(),
+        gh<_i105.NotificationService>(),
+        gh<_i9.AndroidAlarmPowerService>(),
       ),
     );
     gh.factory<_i304.CheckRequiredPermissionsUseCase>(
