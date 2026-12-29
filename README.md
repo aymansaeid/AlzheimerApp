@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icon/app_icon.png" alt="AlzCare Logo" width="110" />
+<img src="mobile/assets/icon/app_icon.png" alt="AlzCare Logo" width="110" />
 
 # AlzCare
 
@@ -122,15 +122,13 @@ Mobil uygulama backend ile REST API (Dio), SignalR (`/hubs/location`) ve Firebas
 
 ## Ekran Görüntüleri
 
-> Aşağıdaki tablo ekran görüntüleri için yer tutucu olarak hazırlanmıştır. Görselleri `docs/screenshots/` altına ekleyip yolları güncelleyebilirsiniz.
-
 | Hasta Modu — Ana Ekran & SOS | Hasta Modu — İlaçlar | Hasta Modu — Anı Akışı |
 | :---: | :---: | :---: |
-| *Yer tutucu (`patient_home.png`)* | *Yer tutucu (`patient_medications.png`)* | *Yer tutucu (`patient_memory.png`)* |
+| <img src="screenshots/patient_dashboard.png" alt="Hasta Modu — Ana Ekran ve SOS" width="240" /> | <img src="screenshots/patient_medicine_screen.png" alt="Hasta Modu — İlaçlar" width="240" /> | <img src="screenshots/patient_memories.png" alt="Hasta Modu — Anı Akışı" width="240" /> |
 
 | Bakım Veren — Kontrol Paneli | Bakım Veren — Canlı Harita | Bakım Veren — Bakım Ağı |
 | :---: | :---: | :---: |
-| *Yer tutucu (`caregiver_dashboard.png`)* | *Yer tutucu (`caregiver_map.png`)* | *Yer tutucu (`caregiver_network.png`)* |
+| <img src="screenshots/caregiver_dashboard.png" alt="Bakım Veren — Kontrol Paneli" width="240" /> | <img src="screenshots/caregiver_map.png" alt="Bakım Veren — Canlı Harita" width="240" /> | <img src="screenshots/caregiver_network.png" alt="Bakım Veren — Bakım Ağı" width="240" /> |
 
 ---
 
@@ -739,9 +737,9 @@ flutter run
 
 | Ad Soyad | Rol | GitHub |
 |---|---|---|
-| [EKRAM BAŞ](https://www.linkedin.com/in/ekrem-bas/) | `Frontend Developer (Mobile)` | [@ekrem-bas](https://github.com/ekrem-bas) |
-| [EYMEN SAİTOĞLU](https://www.linkedin.com/in/ayman-saeid-/) | `Backend Developer` | [@aymansaeid](https://github.com/aymansaeid) |
+| [Ekrem Baş](https://www.linkedin.com/in/ekrem-bas/) | `Frontend Developer (Mobile)` | [@ekrem-bas](https://github.com/ekrem-bas) |
+| [Eymen Saitoğlu](https://www.linkedin.com/in/ayman-saeid-/) | `Backend Developer` | [@aymansaeid](https://github.com/aymansaeid) |
 
 ### Lisans
 
-Bu proje **[MIT Lisansı](LICENSE)** kapsamında lisanslanabilir. Deponuza uygun lisans dosyasını (`LICENSE`) eklediğinizde bu bölüm otomatik olarak geçerlilik kazanacaktır.
+Bu proje **[MIT Lisansı](LICENSE)** ile lisanslanmıştır.
